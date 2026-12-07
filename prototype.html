@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SchemaDesk – Prototype</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      display: flex;
+      gap: 8px;
+      padding: 8px;
+      font-family: sans-serif;
+      font-size: 14px;
+    }
+
+    .tabs {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      border: 1px solid #999;
+    }
+
+    #left {
+      flex: 0 0 30%;
+    }
+
+    .tabs > nav {
+      display: flex;
+      border-bottom: 1px solid #999;
+      background: #eee;
+    }
+
+    .tabs > nav button {
+      padding: 6px 12px;
+      border: none;
+      border-right: 1px solid #999;
+      background: none;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    #left > nav button {
+      flex: 1;
+    }
+
+    #left > nav button:last-child {
+      border-right: none;
+    }
+
+    .tabs > nav button[aria-selected="true"] {
+      background: #fff;
+    }
+
+    .tabs > section {
+      flex: 1;
+      padding: 8px;
+      overflow: auto;
+    }
+
+    .tabs > section[hidden] {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="left" class="tabs">
+    <nav>
+      <button>Schema</button>
+      <button>Data</button>
+    </nav>
+    <section></section>
+    <section></section>
+  </div>
+
+  <div id="right" class="tabs">
+    <nav></nav>
+  </div>
+
+  <script>
+    function selectTab(container, index) {
+      const buttons = container.querySelectorAll(':scope > nav button');
+      const panels = container.querySelectorAll(':scope > section');
+      buttons.forEach((button, i) => button.setAttribute('aria-selected', i === index));
+      panels.forEach((panel, i) => panel.hidden = i !== index);
+    }
+
+    function initTabs(container) {
+      const nav = container.querySelector(':scope > nav');
+      nav.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        selectTab(container, [...nav.children].indexOf(button));
+      });
+      if (nav.children.length) selectTab(container, 0);
+    }
+
+    // Opens a new tab in the right panel. To be called from the left panel.
+    function openTab(title) {
+      const right = document.getElementById('right');
+      const button = document.createElement('button');
+      button.textContent = title;
+      right.querySelector(':scope > nav').append(button);
+      right.append(document.createElement('section'));
+      selectTab(right, right.querySelectorAll(':scope > section').length - 1);
+    }
+
+    initTabs(document.getElementById('left'));
+    initTabs(document.getElementById('right'));
+  </script>
+</body>
+</html>

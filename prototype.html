@@ -73,7 +73,7 @@
                         padding: var(--space-xs) var(--space-sm);
                         text-decoration: none;
 
-                        &.tab-panel--tab_active {
+                        &[aria-selected="true"] {
                             background-color: var(--background-color-active);
                             border-color: var(--border-color-active);
                         }
@@ -96,18 +96,18 @@
             const tabPanelHeaders = document.querySelectorAll('.tab-panel--header');
 
             tabPanelHeaders.forEach(header => {
-                const tabs = header.querySelectorAll('a');
+                const tabs = header.querySelectorAll('[role="tab"]');
                 const tabContents = header.parentElement.querySelectorAll('.tab-panel--content');
 
                 tabs.forEach(tab => {
                     tab.addEventListener('click', () => {
-                        // Remove active class from all tabs and contents
-                        tabs.forEach(t => t.classList.remove('tab-panel--tab_active'));
+                        // Deselect all tabs and hide all contents
+                        tabs.forEach(t => t.setAttribute('aria-selected', 'false'));
                         tabContents.forEach(content => content.classList.remove('tab-panel--content_active'));
 
-                        // Add active class to the clicked tab and corresponding content
-                        tab.classList.add('tab-panel--tab_active');
-                        const targetContentId = tab.getAttribute('data-tab');
+                        // Select the clicked tab and show the content it controls
+                        tab.setAttribute('aria-selected', 'true');
+                        const targetContentId = tab.getAttribute('aria-controls');
                         const targetContent = document.getElementById(targetContentId);
                         if (targetContent) {
                             targetContent.classList.add('tab-panel--content_active');
@@ -121,19 +121,19 @@
 <body>
     <section class="tab-panel">
         <nav class="tab-panel--header">
-            <ul>
-                <li>
-                    <a href="javascript:void(0)" class="tab-panel--tab_active" data-tab="Schema-Tab-Content">Schema</a>
+            <ul role="tablist">
+                <li role="presentation">
+                    <a href="javascript:void(0)" role="tab" id="Schema-Tab" aria-selected="true" aria-controls="Schema-Tab-Content">Schema</a>
                 </li>
-                <li>
-                    <a href="javascript:void(0)" data-tab="Data-Tab-Content">Data</a>
+                <li role="presentation">
+                    <a href="javascript:void(0)" role="tab" id="Data-Tab" aria-selected="false" aria-controls="Data-Tab-Content">Data</a>
                 </li>
             </ul>
         </nav>
-        <div class="tab-panel--content tab-panel--content_active" id="Schema-Tab-Content">
+        <div class="tab-panel--content tab-panel--content_active" id="Schema-Tab-Content" role="tabpanel" aria-labelledby="Schema-Tab">
             Schema
         </div>
-        <div class="tab-panel--content" id="Data-Tab-Content">
+        <div class="tab-panel--content" id="Data-Tab-Content" role="tabpanel" aria-labelledby="Data-Tab">
             Data
         </div>
     </section>

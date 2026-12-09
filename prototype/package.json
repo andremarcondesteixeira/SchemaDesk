@@ -4,6 +4,7 @@
   "private": true,
   "description": "SchemaDesk wireframe prototype and its Playwright e2e suite",
   "scripts": {
+    "start": "node serve.mjs",
     "test": "playwright test",
     "test:update-snapshots": "playwright test --update-snapshots",
     "typecheck": "tsc --noEmit"

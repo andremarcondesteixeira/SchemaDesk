@@ -1,0 +1,113 @@
+/* The Schema and Data folder trees (behavior: src/folder-tree/) */
+.folder-tree {
+    --icon-size: 16px;
+    /* Each nesting level shifts by one chevron, so children line up under their folder's icon */
+    --nesting-indent: calc(var(--icon-size) + var(--space-xs));
+
+    /* Fill the panel, so clicking the empty space below the items is a click in the tree */
+    flex: 1;
+    margin-top: var(--space-sm);
+
+    ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+
+        /* A folder's children: the padding builds the tree's indentation, level by level */
+        ul {
+            padding-left: var(--nesting-indent);
+        }
+    }
+
+    svg {
+        fill: none;
+        flex: none;
+        height: var(--icon-size);
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.25;
+        width: var(--icon-size);
+    }
+
+    [role="treeitem"] {
+        outline: none;
+
+        &:focus-visible > .folder-tree--row {
+            outline: 2px solid var(--border-color-active);
+            outline-offset: -2px;
+        }
+
+        > .folder-tree--row {
+            cursor: pointer;
+
+            &:hover {
+                background-color: var(--background-color-hover);
+            }
+        }
+
+        &[aria-selected="true"] > .folder-tree--row {
+            background-color: var(--background-color-active);
+        }
+
+        &[aria-expanded="true"] > .folder-tree--row .folder-tree--chevron {
+            rotate: 90deg;
+        }
+    }
+
+    .folder-tree--row {
+        align-items: center;
+        border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
+        display: flex;
+        gap: var(--space-xs);
+    }
+
+    .folder-tree--chevron {
+        color: var(--font-color-muted);
+        flex: none;
+        width: var(--icon-size);
+    }
+
+    .folder-tree--name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .folder-tree--input {
+        border: var(--border-width) solid var(--border-color-active);
+        border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
+        color: inherit;
+        flex: 1;
+        font: inherit;
+        min-width: 0;
+        padding: 0 var(--space-xs);
+
+        &[aria-invalid="true"] {
+            border-color: var(--font-color-error);
+        }
+    }
+
+    .folder-tree--error {
+        color: var(--font-color-error);
+        font-size: 0.875em;
+        /* Align with the input: icon + gap */
+        padding-left: calc(var(--icon-size) + var(--space-xs));
+
+        &:empty {
+            display: none;
+        }
+    }
+
+    .folder-tree--empty {
+        color: var(--font-color-muted);
+        margin: 0;
+        padding: var(--space-xs) var(--space-sm);
+    }
+
+    /* Shown inside an expanded folder that has no children; the group's padding indents it */
+    .folder-tree--folder-empty {
+        color: var(--font-color-muted);
+        font-style: italic;
+    }
+}

@@ -1,0 +1,32 @@
+/* The handle between the two panels (behavior: src/resize-handle.js) */
+.resize-handle {
+    align-items: center;
+    border-radius: var(--border-radius-default);
+    color: var(--border-color-active);
+    cursor: col-resize;
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: center;
+    position: relative;
+    /* Stop touch devices from scrolling instead of dragging */
+    touch-action: none;
+
+    /* Invisible grab area extending into the gaps, so the slim handle stays easy to grab */
+    &::before {
+        content: '';
+        inset: 0 calc(-1 * var(--space-xs));
+        position: absolute;
+    }
+
+    &:hover,
+    &:focus-visible,
+    .is-resizing & {
+        color: var(--font-color-default);
+    }
+}
+
+/* While dragging the resize handle: keep the resize cursor everywhere and don't select text */
+body.is-resizing {
+    cursor: col-resize;
+    user-select: none;
+}

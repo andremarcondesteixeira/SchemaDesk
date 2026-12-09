@@ -1,0 +1,26 @@
+/* Design tokens shared by every component */
+:root {
+    /* Typography */
+    --font-color-default: #222;
+    --font-color-muted: #666;
+    --font-color-error: #b3261e;
+    --font-family-default: 'Atkinson Hyperlegible', system-ui, sans-serif;
+
+    /* Borders */
+    --border-width: 1px;
+    --border-default: var(--border-width) solid #ccc;
+    --border-radius-default: 0.5rem;
+    --border-color-active: #888;
+
+    /* Backgrounds */
+    --background-color-active: #e6e6e6;
+    --background-color-hover: #f2f2f2;
+
+    /* Spacing */
+    --space-xs: 0.25rem;
+    --space-sm: 0.5rem;
+    --space-md: 1rem;
+
+    /* Layout */
+    --left-panel-width: 24rem;
+}

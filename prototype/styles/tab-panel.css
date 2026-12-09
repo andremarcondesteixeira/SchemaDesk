@@ -1,0 +1,70 @@
+/* Panels with a tab header (behavior: src/tabs.js) */
+.tab-panel {
+    border: var(--border-default);
+    border-radius: var(--border-radius-default);
+    /* Column, so the active content can fill the panel's height */
+    display: flex;
+    flex-direction: column;
+    /* Let panels shrink below their content width; scroll instead of overflowing */
+    min-width: 0;
+    overflow: auto;
+
+    /* Explicit modifiers, not :first-child/:last-child, so other elements in <body> can't break the layout */
+    &.tab-panel_navigation {
+        /* Fixed width, so switching tabs doesn't resize the panel */
+        flex: 0 0 var(--left-panel-width);
+
+        /* Tabs share the full header width */
+        .tab-panel--header {
+            li {
+                flex: 1;
+            }
+
+            a {
+                text-align: center;
+            }
+        }
+    }
+
+    &.tab-panel_main {
+        flex: 1;
+    }
+
+    .tab-panel--header {
+        padding: var(--space-xs);
+
+        ul {
+            display: flex;
+            gap: var(--space-xs);
+            list-style: none;
+            margin: 0;
+            padding: 0;
+
+            a {
+                border: var(--border-default);
+                color: var(--font-color-default);
+                /* Concentric with the panel: outer radius minus the panel border and header padding */
+                border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
+                display: block;
+                padding: var(--space-xs) var(--space-sm);
+                text-decoration: none;
+
+                &[aria-selected="true"] {
+                    background-color: var(--background-color-active);
+                    border-color: var(--border-color-active);
+                }
+            }
+        }
+    }
+
+    .tab-panel--content {
+        display: none;
+        padding: var(--space-xs);
+
+        &.tab-panel--content_active {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+        }
+    }
+}

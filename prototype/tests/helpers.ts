@@ -1,20 +1,20 @@
 import { test as base, expect, Locator, Page } from '@playwright/test';
-import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 export { expect };
 
-export const APP_URL = pathToFileURL(path.join(__dirname, '..', 'prototype.html')).href;
+// Relative to baseURL: the page is served by serve.mjs (see playwright.config.ts)
+export const APP_URL = '/prototype.html';
 
 /**
  * Every test starts with the prototype open, the web font loaded (so screenshots are stable),
- * and fails if the page threw an uncaught error.
+ * and fails if the page threw an uncaught error or logged one (e.g. a module that failed to load).
  */
 export const test = base.extend<{ pageErrors: string[] }>({
   pageErrors: [
     async ({ page }, use) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
       await page.goto(APP_URL);
       await page.evaluate(() => document.fonts.ready);
       await use(errors);

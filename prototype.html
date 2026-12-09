@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SchemaDesk</title>
+    <style>
+        :root {
+            /* Borders */
+            --border-default: 1px solid #ccc;
+
+            /* Spacing */
+            --space-xs: 0.25rem;
+            --space-sm: 0.5rem;
+            --space-md: 1rem;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100dvh;
+            margin: 0;
+            width: 100dvw;
+        }
+
+        body {
+            display: flex;
+            gap: var(--space-sm);
+            padding: var(--space-sm);
+        }
+
+        .tab-panel {
+            border: var(--border-default);
+
+            &:last-child {
+                flex: 1;
+            }
+
+            .tab-panel--header {
+                ul {
+                    display: flex;
+                    list-style: none;
+                    margin: 0;
+                    padding: 0;
+
+                    a {
+                        border: var(--border-default);
+                        display: block;
+                        padding: var(--space-xs) var(--space-sm);
+                        text-decoration: none;
+                    }
+                }
+            }
+
+            .tab-panel--content {
+                display: none;
+                padding: var(--space-sm);
+
+                &.tab-panel--content_active {
+                    display: block;
+                }
+            }
+        }
+    </style>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const tabPanelHeaders = document.querySelectorAll('.tab-panel--header');
+
+            tabPanelHeaders.forEach(header => {
+                const tabs = header.querySelectorAll('a');
+                const tabContents = header.parentElement.querySelectorAll('.tab-panel--content');
+
+                tabs.forEach(tab => {
+                    tab.addEventListener('click', () => {
+                        // Remove active class from all tabs and contents
+                        tabs.forEach(t => t.classList.remove('active'));
+                        tabContents.forEach(content => content.classList.remove('tab-panel--content_active'));
+
+                        // Add active class to the clicked tab and corresponding content
+                        tab.classList.add('active');
+                        const targetContentId = tab.getAttribute('data-tab');
+                        const targetContent = document.getElementById(targetContentId);
+                        if (targetContent) {
+                            targetContent.classList.add('tab-panel--content_active');
+                        }
+                    });
+                });
+            });
+        });
+    </script>
+</head>
+<body>
+    <section class="tab-panel">
+        <nav class="tab-panel--header">
+            <ul>
+                <li>
+                    <a href="javascript:void(0)" data-tab="Schema-Tab-Content">Schema</a>
+                </li>
+                <li>
+                    <a href="javascript:void(0)" data-tab="Data-Tab-Content">Data</a>
+                </li>
+            </ul>
+        </nav>
+        <div class="tab-panel--content tab-panel--content_active" id="Schema-Tab-Content">
+            Schema
+        </div>
+        <div class="tab-panel--content" id="Data-Tab-Content">
+            Data
+        </div>
+    </section>
+    <section class="tab-panel">
+        ...
+    </section>
+</body>
+</html>

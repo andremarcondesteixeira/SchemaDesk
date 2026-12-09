@@ -26,6 +26,9 @@
             --space-xs: 0.25rem;
             --space-sm: 0.5rem;
             --space-md: 1rem;
+
+            /* Layout */
+            --left-panel-width: 24rem;
         }
 
         * {
@@ -44,6 +47,32 @@
             font-family: var(--font-family-default);
             gap: var(--space-sm);
             padding: var(--space-sm);
+
+            /* While dragging the resize handle: keep the resize cursor everywhere and don't select text */
+            &.is-resizing {
+                cursor: col-resize;
+                user-select: none;
+            }
+        }
+
+        .resize-handle {
+            align-items: center;
+            border-radius: var(--border-radius-default);
+            color: var(--border-color-active);
+            cursor: col-resize;
+            display: flex;
+            flex: 0 0 auto;
+            justify-content: center;
+            padding-inline: var(--space-xs);
+            /* Stop touch devices from scrolling instead of dragging */
+            touch-action: none;
+
+            &:hover,
+            &:focus-visible,
+            .is-resizing & {
+                background-color: var(--background-color-active);
+                color: var(--font-color-default);
+            }
         }
 
         button {
@@ -69,8 +98,14 @@
         .tab-panel {
             border: var(--border-default);
             border-radius: var(--border-radius-default);
+            /* Let panels shrink below their content width; scroll instead of overflowing */
+            min-width: 0;
+            overflow: auto;
 
             &:first-child {
+                /* Fixed width, so switching tabs doesn't resize the panel */
+                flex: 0 0 var(--left-panel-width);
+
                 /* Tabs share the full header width */
                 .tab-panel--header {
                     li {
@@ -175,11 +210,69 @@
                 // Sync tabindex with the initially selected tab
                 selectTab(tabs.find(tab => tab.getAttribute('aria-selected') === 'true') ?? tabs[0]);
             });
+
+            setUpResizeHandle(document.querySelector('.resize-handle'));
         });
+
+        function setUpResizeHandle(handle) {
+            const MIN_PANEL_WIDTH = 160; // px
+            const KEYBOARD_STEP = 16; // px per arrow key press
+
+            const leftPanel = handle.previousElementSibling;
+            const rightPanel = handle.nextElementSibling;
+
+            const setLeftPanelWidth = width => {
+                const totalWidth = leftPanel.offsetWidth + rightPanel.offsetWidth;
+                const clampedWidth = Math.min(Math.max(width, MIN_PANEL_WIDTH), totalWidth - MIN_PANEL_WIDTH);
+
+                leftPanel.style.setProperty('--left-panel-width', `${clampedWidth}px`);
+                handle.setAttribute('aria-valuenow', Math.round((clampedWidth / totalWidth) * 100));
+            };
+
+            // Mouse, pen and touch dragging
+            handle.addEventListener('pointerdown', event => {
+                const startX = event.clientX;
+                const startWidth = leftPanel.offsetWidth;
+
+                // Keep receiving pointer events even when the pointer leaves the handle
+                handle.setPointerCapture(event.pointerId);
+                document.body.classList.add('is-resizing');
+
+                const onPointerMove = moveEvent => setLeftPanelWidth(startWidth + moveEvent.clientX - startX);
+
+                handle.addEventListener('pointermove', onPointerMove);
+                // Fires after pointerup and pointercancel alike
+                handle.addEventListener('lostpointercapture', () => {
+                    handle.removeEventListener('pointermove', onPointerMove);
+                    document.body.classList.remove('is-resizing');
+                }, { once: true });
+            });
+
+            // Keyboard resizing
+            handle.addEventListener('keydown', event => {
+                const width = leftPanel.offsetWidth;
+                const newWidth = {
+                    ArrowLeft: width - KEYBOARD_STEP,
+                    ArrowRight: width + KEYBOARD_STEP,
+                    Home: 0,
+                    End: Infinity,
+                }[event.key];
+
+                if (newWidth === undefined) {
+                    return;
+                }
+
+                event.preventDefault();
+                setLeftPanelWidth(newWidth);
+            });
+
+            // Fill in the initial aria-valuenow
+            setLeftPanelWidth(leftPanel.offsetWidth);
+        }
     </script>
 </head>
 <body>
-    <section class="tab-panel">
+    <section class="tab-panel" id="Left-Panel">
         <nav class="tab-panel--header">
             <ul role="tablist">
                 <li role="presentation">
@@ -201,6 +294,16 @@
             Data
         </div>
     </section>
+    <div class="resize-handle" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="Left-Panel" aria-label="Resize panels" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+        <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor" aria-hidden="true">
+            <circle cx="2" cy="3" r="1.25" />
+            <circle cx="6" cy="3" r="1.25" />
+            <circle cx="2" cy="7" r="1.25" />
+            <circle cx="6" cy="7" r="1.25" />
+            <circle cx="2" cy="11" r="1.25" />
+            <circle cx="6" cy="11" r="1.25" />
+        </svg>
+    </div>
     <section class="tab-panel">
         ...
     </section>

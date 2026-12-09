@@ -211,7 +211,8 @@
             min-width: 0;
             overflow: auto;
 
-            &:first-child {
+            /* Explicit modifiers, not :first-child/:last-child, so other elements in <body> can't break the layout */
+            &.tab-panel_navigation {
                 /* Fixed width, so switching tabs doesn't resize the panel */
                 flex: 0 0 var(--left-panel-width);
 
@@ -227,7 +228,7 @@
                 }
             }
 
-            &:last-child {
+            &.tab-panel_main {
                 flex: 1;
             }
 
@@ -747,7 +748,7 @@
         </symbol>
     </svg>
 
-    <section class="tab-panel" id="Left-Panel">
+    <section class="tab-panel tab-panel_navigation" id="Left-Panel">
         <nav class="tab-panel--header">
             <ul role="tablist">
                 <li role="presentation">
@@ -785,7 +786,7 @@
             <circle cx="6" cy="11" r="1.25" />
         </svg>
     </div>
-    <section class="tab-panel">
+    <section class="tab-panel tab-panel_main">
         ...
     </section>
 </body>

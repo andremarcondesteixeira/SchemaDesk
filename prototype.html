@@ -46,6 +46,26 @@
             padding: var(--space-sm);
         }
 
+        button {
+            background-color: transparent;
+            border: var(--border-default);
+            border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
+            color: var(--font-color-default);
+            cursor: pointer;
+            font: inherit;
+            padding: var(--space-xs) var(--space-sm);
+
+            &:hover {
+                background-color: var(--background-color-active);
+            }
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--space-xs);
+        }
+
         .tab-panel {
             border: var(--border-default);
             border-radius: var(--border-radius-default);
@@ -157,8 +177,12 @@
                 </li>
             </ul>
         </nav>
-        <div class="tab-panel--content tab-panel--content_active" id="Schema-Tab-Content" role="tabpanel" tabindex="0" aria-labelledby="Schema-Tab">
-            Schema
+        <div class="tab-panel--content tab-panel--content_active" id="Schema-Tab-Content" role="tabpanel" aria-labelledby="Schema-Tab">
+            <div class="toolbar">
+                <button type="button">+ Enumeration</button>
+                <button type="button">+ Composite</button>
+                <button type="button">+ Folder</button>
+            </div>
         </div>
         <div class="tab-panel--content" id="Data-Tab-Content" role="tabpanel" tabindex="0" aria-labelledby="Data-Tab">
             Data

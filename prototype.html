@@ -7,7 +7,8 @@
     <style>
         :root {
             /* Borders */
-            --border-default: 1px solid #ccc;
+            --border-width: 1px;
+            --border-default: var(--border-width) solid #ccc;
             --border-radius-default: 0.5rem;
 
             /* Spacing */
@@ -41,6 +42,8 @@
             }
 
             .tab-panel--header {
+                padding: var(--space-xs);
+
                 ul {
                     display: flex;
                     list-style: none;
@@ -49,6 +52,8 @@
 
                     a {
                         border: var(--border-default);
+                        /* Concentric with the panel: outer radius minus the panel border and header padding */
+                        border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
                         display: block;
                         padding: var(--space-xs) var(--space-sm);
                         text-decoration: none;

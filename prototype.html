@@ -104,16 +104,23 @@
         }
 
         .folder-tree {
-            /* Shared by every row, so the input row and the error message line up with the items */
-            --row-indent: calc(var(--space-sm) + var(--depth, 0) * var(--space-md));
             --icon-size: 16px;
+            /* Each nesting level shifts by one chevron, so children line up under their folder's icon */
+            --nesting-indent: calc(var(--icon-size) + var(--space-xs));
 
+            /* Fill the panel, so clicking the empty space below the items is a click in the tree */
+            flex: 1;
             margin-top: var(--space-sm);
 
             ul {
                 list-style: none;
                 margin: 0;
                 padding: 0;
+
+                /* A folder's children: the padding builds the tree's indentation, level by level */
+                ul {
+                    padding-left: var(--nesting-indent);
+                }
             }
 
             svg {
@@ -188,8 +195,8 @@
             .folder-tree--error {
                 color: var(--font-color-error);
                 font-size: 0.875em;
-                /* Align with the input: indent + icon + gap (the input row has no chevron) */
-                padding-left: calc(var(--row-indent) + var(--icon-size) + var(--space-xs));
+                /* Align with the input: icon + gap */
+                padding-left: calc(var(--icon-size) + var(--space-xs));
 
                 &:empty {
                     display: none;
@@ -201,11 +208,20 @@
                 margin: 0;
                 padding: var(--space-xs) var(--space-sm);
             }
+
+            /* Shown inside an expanded folder that has no children; the group's padding indents it */
+            .folder-tree--folder-empty {
+                color: var(--font-color-muted);
+                font-style: italic;
+            }
         }
 
         .tab-panel {
             border: var(--border-default);
             border-radius: var(--border-radius-default);
+            /* Column, so the active content can fill the panel's height */
+            display: flex;
+            flex-direction: column;
             /* Let panels shrink below their content width; scroll instead of overflowing */
             min-width: 0;
             overflow: auto;
@@ -263,7 +279,9 @@
                 padding: var(--space-xs);
 
                 &.tab-panel--content_active {
-                    display: block;
+                    display: flex;
+                    flex: 1;
+                    flex-direction: column;
                 }
             }
         }
@@ -366,7 +384,7 @@
             #itemsById = new Map();
             #nextId = 1;
             #selectedId = null;
-            #focusedId = null;
+            #focusedId = null; // the item the user last focused; decides where new entries go
             #pending = null; // the entry being named: { parent, kind, returnFocusTo }
 
             constructor(element, { label, kinds, emptyMessage }) {
@@ -380,12 +398,28 @@
                 this.#render();
             }
 
-            /** Shows a name input in the root folder; the entry is added when the user presses Enter. */
+            /**
+             * Shows a name input in the folder the user last focused (see #targetFolder);
+             * the entry is added when the user presses Enter.
+             */
             startCreating(kind, { returnFocusTo = null } = {}) {
                 this.#assertAllowedKind(kind);
-                this.#pending = { parent: this.#root, kind, returnFocusTo };
+                const parent = this.#targetFolder();
+                if (parent !== this.#root) {
+                    parent.expanded = true; // the input is shown inside the folder
+                }
+                this.#pending = { parent, kind, returnFocusTo };
                 this.#render();
                 this.#element.querySelector('.folder-tree--input').focus();
+            }
+
+            // The focused folder, the folder containing the focused item, or the root if nothing is focused
+            #targetFolder() {
+                const item = this.#itemsById.get(this.#focusedId);
+                if (!item) {
+                    return this.#root;
+                }
+                return item.children ? item : item.parent;
             }
 
             #assertAllowedKind(kind) {
@@ -424,10 +458,10 @@
                 }
 
                 this.#pending = null;
-                const item = this.#add(pending.kind, name, pending.parent);
-                this.#selectedId = item.id;
+                this.#add(pending.kind, name, pending.parent);
                 this.#render();
-                this.#focusItem(item.id);
+                // Back to the button, so the next entry goes into the same folder
+                pending.returnFocusTo?.focus();
             }
 
             #cancel({ restoreFocus }) {
@@ -439,10 +473,11 @@
                 }
             }
 
-            // Folders first, then everything by name
-            #sorted(items) {
-                return [...items].sort((a, b) =>
-                    Number(!!b.children) - Number(!!a.children) || a.name.localeCompare(b.name));
+            // Natural order: "Item 2" before "Item 10", ignoring case
+            static #collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+            #sortedByName(items) {
+                return [...items].sort((a, b) => FolderTree.#collator.compare(a.name, b.name));
             }
 
             // ----- Rendering -----
@@ -454,27 +489,39 @@
                 }
 
                 const tree = createElement('ul', { role: 'tree', 'aria-label': this.#label });
-                this.#renderChildren(this.#root, tree, 0);
+                this.#renderChildren(this.#root, tree);
                 this.#element.replaceChildren(tree);
 
-                // Roving tabindex: only one item is reachable with Tab
+                // Roving tabindex: only one item is reachable with Tab.
+                // Until the user focuses an item, that's the first one.
                 const items = this.#visibleItems();
-                if (!items.some(li => li.dataset.id === this.#focusedId)) {
-                    this.#focusedId = items[0]?.dataset.id ?? null;
-                }
-                items.forEach(li => li.tabIndex = li.dataset.id === this.#focusedId ? 0 : -1);
+                const tabbable = items.find(li => li.dataset.id === this.#focusedId) ?? items[0];
+                items.forEach(li => li.tabIndex = li === tabbable ? 0 : -1);
             }
 
-            #renderChildren(parent, list, depth) {
-                if (this.#pending?.parent === parent) {
-                    list.append(this.#renderInput(depth));
+            // Folders first, then the other items, each sorted by name.
+            // A new folder's input goes before the folders; any other new entry's input goes right after them.
+            #renderChildren(parent, list) {
+                const folders = this.#sortedByName(parent.children.filter(item => item.children));
+                const others = this.#sortedByName(parent.children.filter(item => !item.children));
+                const pending = this.#pending?.parent === parent ? this.#pending : null;
+                const pendingIsFolder = pending && FOLDER_TREE_KINDS[pending.kind].isFolder;
+
+                if (pendingIsFolder) {
+                    list.append(this.#renderInput());
                 }
-                for (const item of this.#sorted(parent.children)) {
-                    list.append(this.#renderItem(item, depth));
+                folders.forEach(item => list.append(this.#renderItem(item)));
+                if (pending && !pendingIsFolder) {
+                    list.append(this.#renderInput());
+                }
+                others.forEach(item => list.append(this.#renderItem(item)));
+
+                if (parent !== this.#root && parent.children.length === 0 && !pending) {
+                    list.append(createElement('li', { role: 'none', class: 'folder-tree--folder-empty' }, 'Empty'));
                 }
             }
 
-            #renderItem(item, depth) {
+            #renderItem(item) {
                 const kind = FOLDER_TREE_KINDS[item.kind];
                 const li = createElement('li', {
                     role: 'treeitem',
@@ -483,7 +530,6 @@
                     'aria-label': `${item.name}, ${kind.label}`,
                     'aria-selected': String(item.id === this.#selectedId),
                 });
-                li.style.setProperty('--depth', depth);
 
                 // Only folders have a chevron; other rows don't reserve space for one
                 const chevron = kind.isFolder ? [createIcon('icon-chevron', 'folder-tree--chevron')] : [];
@@ -496,15 +542,16 @@
                 if (kind.isFolder) {
                     li.setAttribute('aria-expanded', String(item.expanded));
                     if (item.expanded) {
+                        // Children are a nested list, indented by the nested list's padding
                         const group = createElement('ul', { role: 'group' });
-                        this.#renderChildren(item, group, depth + 1);
+                        this.#renderChildren(item, group);
                         li.append(group);
                     }
                 }
                 return li;
             }
 
-            #renderInput(depth) {
+            #renderInput() {
                 const pending = this.#pending;
                 const kind = FOLDER_TREE_KINDS[pending.kind];
                 const messageId = `${this.#element.id}-new-item-error`;
@@ -548,7 +595,6 @@
                         createIcon(kind.icon),
                         input),
                     message);
-                li.style.setProperty('--depth', depth);
                 return li;
             }
 
@@ -581,8 +627,15 @@
             }
 
             #onClick(event) {
-                const li = event.target.closest('[role="treeitem"]');
+                // Only an item's own row counts: a folder's <li> also contains its children and "Empty"
+                const li = event.target.closest('[role="treeitem"] > .folder-tree--row')?.parentElement;
                 if (!li) {
+                    // A click on empty space in the tree: new entries go to the root again
+                    if (!event.target.closest('li')) {
+                        this.#focusedId = null;
+                        this.#selectedId = null;
+                        this.#render();
+                    }
                     return;
                 }
                 const item = this.#itemsById.get(li.dataset.id);

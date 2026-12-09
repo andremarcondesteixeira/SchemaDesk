@@ -17,6 +17,13 @@ import {
   treeItemNames,
   treeItems,
 } from './helpers';
+import type { Locator } from '@playwright/test';
+
+/** The entries shown inside an expanded folder: items, the name input row, or "Empty". */
+/** An item's own row; clicking the <li> itself could hit a child of an expanded folder. */
+const row = (item: Locator) => item.locator(':scope > .folder-tree--row');
+
+const folderEntries = (folder: Locator) => folder.locator(':scope > ul[role="group"] > li');
 
 // Both layers share the same folder tree component, so they share the same behavior tests.
 for (const layer of ['Schema', 'Data'] as Layer[]) {
@@ -56,12 +63,11 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
       });
     }
 
-    test('the new item is selected and focused', async ({ page }) => {
+    test('after adding, focus returns to the button that started it', async ({ page }) => {
       const kind = LAYER_KINDS[layer][0];
       await addItem(page, layer, kind, 'Example');
-      const item = treeItem(page, layer, 'Example', kind);
-      await expect(item).toHaveAttribute('aria-selected', 'true');
-      await expect(item).toBeFocused();
+      await expect(addButton(page, layer, kind)).toBeFocused();
+      await expect(treeItem(page, layer, 'Example', kind)).toHaveAttribute('aria-selected', 'false');
     });
 
     test('surrounding whitespace is trimmed from the name', async ({ page }) => {
@@ -152,12 +158,195 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
       ]);
     });
 
+    test('names are sorted in natural order', async ({ page }) => {
+      const kind = LAYER_KINDS[layer].find((k) => k !== 'Folder')!;
+      await addItem(page, layer, kind, 'Item 10');
+      await addItem(page, layer, kind, 'item 2');
+      await addItem(page, layer, kind, 'Item 1');
+
+      expect(await treeItemNames(page, layer)).toEqual([`Item 1, ${kind}`, `item 2, ${kind}`, `Item 10, ${kind}`]);
+    });
+
+    test('an expanded empty folder shows "Empty"', async ({ page }) => {
+      await addItem(page, layer, 'Folder', 'Box');
+      const folder = treeItem(page, layer, 'Box', 'Folder');
+      await expect(folder).not.toContainText('Empty');
+
+      await row(folder).click();
+      await expect(folderEntries(folder)).toHaveText(['Empty']);
+    });
+
+    test('"Empty" is indented further than its folder', async ({ page }) => {
+      await addItem(page, layer, 'Folder', 'Box');
+      const folder = treeItem(page, layer, 'Box', 'Folder');
+      await row(folder).click();
+
+      const folderRow = (await folder.locator('.folder-tree--row').boundingBox())!;
+      const empty = (await folderEntries(folder).first().boundingBox())!;
+      expect(empty.x).toBeGreaterThan(folderRow.x);
+    });
+
+    test('"Empty" disappears once the folder has an item', async ({ page }) => {
+      const kind = LAYER_KINDS[layer].find((k) => k !== 'Folder')!;
+      await addItem(page, layer, 'Folder', 'Box');
+      const folder = treeItem(page, layer, 'Box', 'Folder');
+      await row(folder).click();
+
+      await addItem(page, layer, kind, 'Inside');
+      await expect(folder).not.toContainText('Empty');
+    });
+
+    test('clicking "Empty" does not collapse its folder', async ({ page }) => {
+      await addItem(page, layer, 'Folder', 'Box');
+      const folder = treeItem(page, layer, 'Box', 'Folder');
+      await row(folder).click();
+
+      await folderEntries(folder).first().click();
+      await expect(folder).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    test('a folder\'s children are a nested list, indented by its padding', async ({ page }) => {
+      const kind = LAYER_KINDS[layer].find((k) => k !== 'Folder')!;
+      await addItem(page, layer, 'Folder', 'Box');
+      await row(treeItem(page, layer, 'Box', 'Folder')).click();
+      await addItem(page, layer, kind, 'Inside');
+
+      const group = treeItem(page, layer, 'Box', 'Folder').locator(':scope > ul[role="group"]');
+      await expect(group.getByRole('treeitem', { name: `Inside, ${kind}` })).toBeVisible();
+      const paddingLeft = await group.evaluate((ul) => parseFloat(getComputedStyle(ul).paddingLeft));
+      expect(paddingLeft).toBeGreaterThan(0);
+    });
+
+    test('indentation grows with each nesting level', async ({ page }) => {
+      await addItem(page, layer, 'Folder', 'Outer');
+      await row(treeItem(page, layer, 'Outer', 'Folder')).click();
+      await addItem(page, layer, 'Folder', 'Middle');
+      await row(treeItem(page, layer, 'Middle', 'Folder')).click();
+      await addItem(page, layer, 'Folder', 'Inner');
+
+      const x = async (name: string) =>
+        (await treeItem(page, layer, name, 'Folder').locator(':scope > .folder-tree--row').boundingBox())!.x;
+      const [outer, middle, inner] = [await x('Outer'), await x('Middle'), await x('Inner')];
+      expect(middle - outer).toBeGreaterThan(0);
+      expect(inner - middle).toBeCloseTo(middle - outer, 0);
+    });
+
+    test('with nothing focused, new entries go to the root folder', async ({ page }) => {
+      await addItem(page, layer, 'Folder', 'Box');
+      await addItem(page, layer, 'Folder', 'Crate');
+      await expect(tree(page, layer).locator(':scope > [role="treeitem"]')).toHaveCount(2);
+    });
+
+    test('a new folder\'s input is the first entry inside the focused folder', async ({ page }) => {
+      const kind = LAYER_KINDS[layer].find((k) => k !== 'Folder')!;
+      await addItem(page, layer, 'Folder', 'Box');
+      const folder = treeItem(page, layer, 'Box', 'Folder');
+      await row(folder).click();
+      await addItem(page, layer, 'Folder', 'Existing folder');
+      await addItem(page, layer, kind, 'Existing item');
+
+      await addButton(page, layer, 'Folder').click();
+      await expect(folderEntries(folder)).toHaveText(['', 'Existing folder', 'Existing item']);
+      await expect(folderEntries(folder).first().getByRole('textbox')).toBeFocused();
+    });
+
+    test('any other new entry\'s input comes right after the existing folders', async ({ page }) => {
+      const kind = LAYER_KINDS[layer].find((k) => k !== 'Folder')!;
+      await addItem(page, layer, 'Folder', 'Box');
+      const folder = treeItem(page, layer, 'Box', 'Folder');
+      await row(folder).click();
+      await addItem(page, layer, 'Folder', 'Existing folder');
+      await addItem(page, layer, kind, 'Existing item');
+
+      await addButton(page, layer, kind).click();
+      await expect(folderEntries(folder)).toHaveText(['Existing folder', '', 'Existing item']);
+      await expect(folderEntries(folder).nth(1).getByRole('textbox')).toBeFocused();
+    });
+
+    test('a non-folder input in the root also comes after the root folders', async ({ page }) => {
+      const kind = LAYER_KINDS[layer].find((k) => k !== 'Folder')!;
+      await addItem(page, layer, 'Folder', 'Box');
+      await addItem(page, layer, kind, 'Loose item');
+
+      await addButton(page, layer, kind).click();
+      await expect(tree(page, layer).locator(':scope > li')).toHaveText(['Box', '', 'Loose item']);
+    });
+
+    test('the new entry is inserted into the focused folder in sorted order', async ({ page }) => {
+      await addItem(page, layer, 'Folder', 'Box');
+      const folder = treeItem(page, layer, 'Box', 'Folder');
+      await row(folder).click();
+      await addItem(page, layer, 'Folder', 'Charlie');
+      await addItem(page, layer, 'Folder', 'Alpha');
+      await addItem(page, layer, 'Folder', 'Bravo');
+
+      await expect(folderEntries(folder)).toHaveText(['Alpha', 'Bravo', 'Charlie']);
+      await expect(tree(page, layer).locator(':scope > [role="treeitem"]')).toHaveCount(1);
+    });
+
+    test('a collapsed focused folder is expanded to show the input', async ({ page }) => {
+      await addItem(page, layer, 'Folder', 'Box');
+      const folder = treeItem(page, layer, 'Box', 'Folder');
+      await row(folder).click(); // expands
+      await row(folder).click(); // collapses, still focused
+      await expect(folder).toHaveAttribute('aria-expanded', 'false');
+
+      await addButton(page, layer, 'Folder').click();
+      await expect(folder).toHaveAttribute('aria-expanded', 'true');
+      await expect(folderEntries(folder).first().getByRole('textbox')).toBeVisible();
+    });
+
+    test('with a non-folder item focused, new entries go to its folder', async ({ page }) => {
+      const kind = LAYER_KINDS[layer].find((k) => k !== 'Folder')!;
+      await addItem(page, layer, 'Folder', 'Box');
+      const folder = treeItem(page, layer, 'Box', 'Folder');
+      await row(folder).click();
+      await addItem(page, layer, kind, 'Inside');
+      await row(treeItem(page, layer, 'Inside', kind)).click();
+
+      await addItem(page, layer, kind, 'Sibling');
+      await expect(folderEntries(folder)).toHaveText(['Inside', 'Sibling']);
+    });
+
+    test('several entries in a row go into the same folder', async ({ page }) => {
+      await addItem(page, layer, 'Folder', 'Box');
+      const folder = treeItem(page, layer, 'Box', 'Folder');
+      await row(folder).click();
+      await addItem(page, layer, 'Folder', 'First');
+      await addItem(page, layer, 'Folder', 'Second');
+
+      await expect(folderEntries(folder)).toHaveText(['First', 'Second']);
+    });
+
+    test('clicking empty space in the tree makes new entries go to the root again', async ({ page }) => {
+      await addItem(page, layer, 'Folder', 'Box');
+      await row(treeItem(page, layer, 'Box', 'Folder')).click();
+
+      const container = (await treeContainer(page, layer).boundingBox())!;
+      await page.mouse.click(container.x + 50, container.y + container.height - 20);
+      await addItem(page, layer, 'Folder', 'Crate');
+
+      await expect(tree(page, layer).locator(':scope > [role="treeitem"]')).toHaveCount(2);
+    });
+
+    test('the same name can be used in different folders', async ({ page }) => {
+      await addItem(page, layer, 'Folder', 'Box');
+      await row(treeItem(page, layer, 'Box', 'Folder')).click();
+      // Not addItem: its visibility check would match both folders named "Box"
+      await addButton(page, layer, 'Folder').click();
+      await nameInput(page, layer).fill('Box');
+      await nameInput(page, layer).press('Enter');
+
+      await expect(nameError(page, layer)).toHaveCount(0);
+      await expect(tree(page, layer).getByRole('treeitem', { name: 'Box, Folder', exact: true })).toHaveCount(2);
+    });
+
     test('clicking an item selects it', async ({ page }) => {
       const kind = LAYER_KINDS[layer].find((k) => k !== 'Folder')!;
       await addItem(page, layer, kind, 'First');
       await addItem(page, layer, kind, 'Second');
 
-      await treeItem(page, layer, 'First', kind).click();
+      await row(treeItem(page, layer, 'First', kind)).click();
       await expect(treeItem(page, layer, 'First', kind)).toHaveAttribute('aria-selected', 'true');
       await expect(treeItem(page, layer, 'Second', kind)).toHaveAttribute('aria-selected', 'false');
     });
@@ -167,9 +356,9 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
       const folder = treeItem(page, layer, 'Box', 'Folder');
       await expect(folder).toHaveAttribute('aria-expanded', 'false');
 
-      await folder.click();
+      await row(folder).click();
       await expect(folder).toHaveAttribute('aria-expanded', 'true');
-      await folder.click();
+      await row(folder).click();
       await expect(folder).toHaveAttribute('aria-expanded', 'false');
     });
 
@@ -238,6 +427,21 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
       await nameInput(page, layer).press('Enter');
       await page.mouse.move(0, 0); // no hover effects in the snapshot
       await expect(layerPanel(page, layer)).toHaveScreenshot(`${layer.toLowerCase()}-name-input-error.png`);
+    });
+
+    test('visual: nested folders, an expanded empty folder and an input inside a folder', async ({ page }) => {
+      const kind = LAYER_KINDS[layer].find((k) => k !== 'Folder')!;
+      await addItem(page, layer, 'Folder', 'Outer');
+      await addItem(page, layer, kind, 'Top-level item');
+      await row(treeItem(page, layer, 'Outer', 'Folder')).click();
+      await addItem(page, layer, 'Folder', 'Empty folder');
+      await addItem(page, layer, kind, 'Nested item');
+      await row(treeItem(page, layer, 'Empty folder', 'Folder')).click();
+      await row(treeItem(page, layer, 'Outer', 'Folder')).click(); // collapses Outer
+      await row(treeItem(page, layer, 'Outer', 'Folder')).click(); // expands it again
+      await addButton(page, layer, kind).click();
+      await page.mouse.move(0, 0); // no hover effects in the snapshot
+      await expect(layerPanel(page, layer)).toHaveScreenshot(`${layer.toLowerCase()}-nested-tree.png`);
     });
 
     test('visual: tree with one item of each kind', async ({ page }) => {

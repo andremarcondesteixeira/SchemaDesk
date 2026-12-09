@@ -11,6 +11,8 @@
         :root {
             /* Typography */
             --font-color-default: #222;
+            --font-color-muted: #666;
+            --font-color-error: #b3261e;
             --font-family-default: 'Atkinson Hyperlegible', system-ui, sans-serif;
 
             /* Borders */
@@ -21,6 +23,7 @@
 
             /* Backgrounds */
             --background-color-active: #e6e6e6;
+            --background-color-hover: #f2f2f2;
 
             /* Spacing */
             --space-xs: 0.25rem;
@@ -98,6 +101,107 @@
             display: flex;
             flex-wrap: wrap;
             gap: var(--space-xs);
+        }
+
+        .folder-tree {
+            /* Shared by every row, so the input row and the error message line up with the items */
+            --row-indent: calc(var(--space-sm) + var(--depth, 0) * var(--space-md));
+            --icon-size: 16px;
+
+            margin-top: var(--space-sm);
+
+            ul {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            svg {
+                fill: none;
+                flex: none;
+                height: var(--icon-size);
+                stroke: currentColor;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+                stroke-width: 1.25;
+                width: var(--icon-size);
+            }
+
+            [role="treeitem"] {
+                outline: none;
+
+                &:focus-visible > .folder-tree--row {
+                    outline: 2px solid var(--border-color-active);
+                    outline-offset: -2px;
+                }
+
+                > .folder-tree--row {
+                    cursor: pointer;
+
+                    &:hover {
+                        background-color: var(--background-color-hover);
+                    }
+                }
+
+                &[aria-selected="true"] > .folder-tree--row {
+                    background-color: var(--background-color-active);
+                }
+
+                &[aria-expanded="true"] > .folder-tree--row .folder-tree--chevron {
+                    rotate: 90deg;
+                }
+            }
+
+            .folder-tree--row {
+                align-items: center;
+                border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
+                display: flex;
+                gap: var(--space-xs);
+                padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--row-indent);
+            }
+
+            .folder-tree--chevron {
+                color: var(--font-color-muted);
+                flex: none;
+                width: var(--icon-size);
+            }
+
+            .folder-tree--name {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .folder-tree--input {
+                border: var(--border-width) solid var(--border-color-active);
+                border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
+                color: inherit;
+                flex: 1;
+                font: inherit;
+                min-width: 0;
+                padding: 0 var(--space-xs);
+
+                &[aria-invalid="true"] {
+                    border-color: var(--font-color-error);
+                }
+            }
+
+            .folder-tree--error {
+                color: var(--font-color-error);
+                font-size: 0.875em;
+                /* Align with the name: indent + chevron + icon + the two gaps */
+                padding-left: calc(var(--row-indent) + 2 * var(--icon-size) + 2 * var(--space-xs));
+
+                &:empty {
+                    display: none;
+                }
+            }
+
+            .folder-tree--empty {
+                color: var(--font-color-muted);
+                margin: 0;
+                padding: var(--space-xs) var(--space-sm);
+            }
         }
 
         .tab-panel {
@@ -217,7 +321,349 @@
             });
 
             setUpResizeHandle(document.querySelector('.resize-handle'));
+
+            const folderTrees = {
+                'Schema-Tree': new FolderTree(document.getElementById('Schema-Tree'), {
+                    label: 'Schema',
+                    kinds: ['folder', 'composite', 'enumeration'],
+                    emptyMessage: 'No schema items yet.',
+                }),
+                'Data-Tree': new FolderTree(document.getElementById('Data-Tree'), {
+                    label: 'Data',
+                    kinds: ['collection', 'chart'],
+                    emptyMessage: 'No collections or charts yet.',
+                }),
+            };
+
+            // Buttons declare which tree they add to and what kind of item they add
+            document.querySelectorAll('button[data-tree]').forEach(button => {
+                button.addEventListener('click', () => {
+                    folderTrees[button.dataset.tree].startCreating(button.dataset.kind, { returnFocusTo: button });
+                });
+            });
         });
+
+        // Every kind of item any folder tree can hold. Each tree picks the subset it allows.
+        const FOLDER_TREE_KINDS = {
+            folder: { label: 'Folder', icon: 'icon-folder', isFolder: true },
+            composite: { label: 'Composite', icon: 'icon-composite' },
+            enumeration: { label: 'Enumeration', icon: 'icon-enumeration' },
+            collection: { label: 'Collection', icon: 'icon-collection' },
+            chart: { label: 'Chart', icon: 'icon-chart' },
+        };
+
+        /**
+         * A tree of items following the ARIA tree view pattern.
+         * Shared by the Schema and Data layers so both look and behave the same.
+         * The tree is re-rendered from its data on every structural change.
+         */
+        class FolderTree {
+            #element;
+            #label;
+            #kinds;
+            #emptyMessage;
+            #root = { children: [] };
+            #itemsById = new Map();
+            #nextId = 1;
+            #selectedId = null;
+            #focusedId = null;
+            #pending = null; // the entry being named: { parent, kind, returnFocusTo }
+
+            constructor(element, { label, kinds, emptyMessage }) {
+                this.#element = element;
+                this.#label = label;
+                this.#kinds = kinds;
+                this.#emptyMessage = emptyMessage;
+
+                element.addEventListener('click', event => this.#onClick(event));
+                element.addEventListener('keydown', event => this.#onKeyDown(event));
+                this.#render();
+            }
+
+            /** Shows a name input in the root folder; the entry is added when the user presses Enter. */
+            startCreating(kind, { returnFocusTo = null } = {}) {
+                this.#assertAllowedKind(kind);
+                this.#pending = { parent: this.#root, kind, returnFocusTo };
+                this.#render();
+                this.#element.querySelector('.folder-tree--input').focus();
+            }
+
+            #assertAllowedKind(kind) {
+                if (!this.#kinds.includes(kind)) {
+                    throw new Error(`The ${this.#label} tree cannot contain items of kind "${kind}".`);
+                }
+            }
+
+            #add(kind, name, parent) {
+                this.#assertAllowedKind(kind);
+                const item = { id: `${this.#element.id}-item-${this.#nextId++}`, kind, name, parent };
+                if (FOLDER_TREE_KINDS[kind].isFolder) {
+                    item.children = [];
+                    item.expanded = false;
+                }
+                parent.children.push(item);
+                this.#itemsById.set(item.id, item);
+                return item;
+            }
+
+            #validateName(name, parent) {
+                if (!name) {
+                    return 'Enter a name.';
+                }
+                const clash = parent.children.some(item => item.name.toLowerCase() === name.toLowerCase());
+                return clash ? `"${name}" already exists in this folder.` : null;
+            }
+
+            #commit(pending, input, message) {
+                const name = input.value.trim();
+                const error = this.#validateName(name, pending.parent);
+                if (error) {
+                    message.textContent = error;
+                    input.setAttribute('aria-invalid', 'true');
+                    return;
+                }
+
+                this.#pending = null;
+                const item = this.#add(pending.kind, name, pending.parent);
+                this.#selectedId = item.id;
+                this.#render();
+                this.#focusItem(item.id);
+            }
+
+            #cancel({ restoreFocus }) {
+                const { returnFocusTo } = this.#pending;
+                this.#pending = null;
+                this.#render();
+                if (restoreFocus) {
+                    returnFocusTo?.focus();
+                }
+            }
+
+            // Folders first, then everything by name
+            #sorted(items) {
+                return [...items].sort((a, b) =>
+                    Number(!!b.children) - Number(!!a.children) || a.name.localeCompare(b.name));
+            }
+
+            // ----- Rendering -----
+
+            #render() {
+                if (this.#root.children.length === 0 && !this.#pending) {
+                    this.#element.replaceChildren(createElement('p', { class: 'folder-tree--empty' }, this.#emptyMessage));
+                    return;
+                }
+
+                const tree = createElement('ul', { role: 'tree', 'aria-label': this.#label });
+                this.#renderChildren(this.#root, tree, 0);
+                this.#element.replaceChildren(tree);
+
+                // Roving tabindex: only one item is reachable with Tab
+                const items = this.#visibleItems();
+                if (!items.some(li => li.dataset.id === this.#focusedId)) {
+                    this.#focusedId = items[0]?.dataset.id ?? null;
+                }
+                items.forEach(li => li.tabIndex = li.dataset.id === this.#focusedId ? 0 : -1);
+            }
+
+            #renderChildren(parent, list, depth) {
+                if (this.#pending?.parent === parent) {
+                    list.append(this.#renderInput(depth));
+                }
+                for (const item of this.#sorted(parent.children)) {
+                    list.append(this.#renderItem(item, depth));
+                }
+            }
+
+            #renderItem(item, depth) {
+                const kind = FOLDER_TREE_KINDS[item.kind];
+                const li = createElement('li', {
+                    role: 'treeitem',
+                    'data-id': item.id,
+                    // Explicit name: otherwise it would include the names of all nested items
+                    'aria-label': `${item.name}, ${kind.label}`,
+                    'aria-selected': String(item.id === this.#selectedId),
+                });
+                li.style.setProperty('--depth', depth);
+
+                const chevron = kind.isFolder
+                    ? createIcon('icon-chevron', 'folder-tree--chevron')
+                    : createElement('span', { class: 'folder-tree--chevron' });
+
+                li.append(createElement('div', { class: 'folder-tree--row' },
+                    chevron,
+                    createIcon(kind.icon),
+                    createElement('span', { class: 'folder-tree--name' }, item.name)));
+
+                if (kind.isFolder) {
+                    li.setAttribute('aria-expanded', String(item.expanded));
+                    if (item.expanded) {
+                        const group = createElement('ul', { role: 'group' });
+                        this.#renderChildren(item, group, depth + 1);
+                        li.append(group);
+                    }
+                }
+                return li;
+            }
+
+            #renderInput(depth) {
+                const pending = this.#pending;
+                const kind = FOLDER_TREE_KINDS[pending.kind];
+                const messageId = `${this.#element.id}-new-item-error`;
+
+                const input = createElement('input', {
+                    type: 'text',
+                    class: 'folder-tree--input',
+                    autocomplete: 'off',
+                    spellcheck: 'false',
+                    'aria-label': `New ${kind.label.toLowerCase()} name`,
+                    'aria-describedby': messageId,
+                });
+                // Rendered empty up front so screen readers announce the error when it's filled in
+                const message = createElement('div', { id: messageId, class: 'folder-tree--error', 'aria-live': 'polite' });
+
+                input.addEventListener('keydown', event => {
+                    // Typing in the input must not trigger the tree's keyboard navigation
+                    event.stopPropagation();
+                    // isComposing: Enter that confirms an IME composition isn't a submit
+                    if (event.key === 'Enter' && !event.isComposing) {
+                        event.preventDefault();
+                        this.#commit(pending, input, message);
+                    } else if (event.key === 'Escape') {
+                        event.preventDefault();
+                        this.#cancel({ restoreFocus: true });
+                    }
+                });
+                input.addEventListener('input', () => {
+                    message.textContent = '';
+                    input.removeAttribute('aria-invalid');
+                });
+                input.addEventListener('blur', () => {
+                    // Clicking elsewhere cancels; switching to another window doesn't
+                    if (this.#pending === pending && document.hasFocus()) {
+                        this.#cancel({ restoreFocus: false });
+                    }
+                });
+
+                const li = createElement('li', { role: 'none' },
+                    createElement('div', { class: 'folder-tree--row' },
+                        createElement('span', { class: 'folder-tree--chevron' }),
+                        createIcon(kind.icon),
+                        input),
+                    message);
+                li.style.setProperty('--depth', depth);
+                return li;
+            }
+
+            // ----- Interaction -----
+
+            // Collapsed folders don't render their children, so every rendered item is visible
+            #visibleItems() {
+                return Array.from(this.#element.querySelectorAll('[role="treeitem"]'));
+            }
+
+            #focusItem(id) {
+                this.#focusedId = id;
+                for (const li of this.#visibleItems()) {
+                    li.tabIndex = li.dataset.id === id ? 0 : -1;
+                    if (li.dataset.id === id) {
+                        li.focus();
+                    }
+                }
+            }
+
+            #select(item) {
+                this.#selectedId = item.id;
+                this.#visibleItems().forEach(li => li.setAttribute('aria-selected', String(li.dataset.id === item.id)));
+            }
+
+            #setExpanded(item, expanded) {
+                item.expanded = expanded;
+                this.#render();
+                this.#focusItem(item.id);
+            }
+
+            #onClick(event) {
+                const li = event.target.closest('[role="treeitem"]');
+                if (!li) {
+                    return;
+                }
+                const item = this.#itemsById.get(li.dataset.id);
+                this.#select(item);
+                if (item.children) {
+                    this.#setExpanded(item, !item.expanded);
+                } else {
+                    this.#focusItem(item.id);
+                }
+            }
+
+            #onKeyDown(event) {
+                const li = event.target.closest('[role="treeitem"]');
+                if (!li) {
+                    return;
+                }
+                const item = this.#itemsById.get(li.dataset.id);
+                const items = this.#visibleItems();
+                const index = items.indexOf(li);
+                const focusAt = i => items[i] && this.#focusItem(items[i].dataset.id);
+
+                switch (event.key) {
+                    case 'ArrowDown': focusAt(index + 1); break;
+                    case 'ArrowUp': focusAt(index - 1); break;
+                    case 'Home': focusAt(0); break;
+                    case 'End': focusAt(items.length - 1); break;
+                    case 'ArrowRight':
+                        // Closed folder: open it. Open folder: go to its first child.
+                        if (item.children && !item.expanded) {
+                            this.#setExpanded(item, true);
+                        } else if (item.children?.length) {
+                            focusAt(index + 1);
+                        }
+                        break;
+                    case 'ArrowLeft': {
+                        // Open folder: close it. Anything else: go to its parent folder.
+                        const parentLi = li.parentElement.closest('[role="treeitem"]');
+                        if (item.children && item.expanded) {
+                            this.#setExpanded(item, false);
+                        } else if (parentLi) {
+                            this.#focusItem(parentLi.dataset.id);
+                        }
+                        break;
+                    }
+                    case 'Enter':
+                    case ' ':
+                        this.#select(item);
+                        if (item.children) {
+                            this.#setExpanded(item, !item.expanded);
+                        }
+                        break;
+                    default:
+                        return;
+                }
+                event.preventDefault();
+            }
+        }
+
+        function createElement(tag, attributes = {}, ...children) {
+            const element = document.createElement(tag);
+            for (const [name, value] of Object.entries(attributes)) {
+                element.setAttribute(name, value);
+            }
+            element.append(...children);
+            return element;
+        }
+
+        // Icons are <symbol>s defined once at the top of <body>
+        function createIcon(id, className) {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('aria-hidden', 'true');
+            if (className) {
+                svg.setAttribute('class', className);
+            }
+            const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+            use.setAttribute('href', `#${id}`);
+            svg.append(use);
+            return svg;
+        }
 
         function setUpResizeHandle(handle) {
             const MIN_PANEL_WIDTH = 160; // px
@@ -277,6 +723,30 @@
     </script>
 </head>
 <body>
+    <!-- Icon definitions, referenced with <use href="#icon-..."> -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+        <symbol id="icon-chevron" viewBox="0 0 16 16">
+            <path d="M6 4l4 4-4 4" />
+        </symbol>
+        <symbol id="icon-folder" viewBox="0 0 16 16">
+            <path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13z" />
+        </symbol>
+        <symbol id="icon-composite" viewBox="0 0 16 16">
+            <rect x="2.5" y="2.5" width="11" height="11" rx="1" />
+            <path d="M2.5 6.5h11M6.5 6.5v7" />
+        </symbol>
+        <symbol id="icon-enumeration" viewBox="0 0 16 16">
+            <path d="M2.5 4h.01M2.5 8h.01M2.5 12h.01M5.5 4h8M5.5 8h8M5.5 12h8" />
+        </symbol>
+        <symbol id="icon-collection" viewBox="0 0 16 16">
+            <ellipse cx="8" cy="4" rx="5.5" ry="2" />
+            <path d="M2.5 4v8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V4M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2" />
+        </symbol>
+        <symbol id="icon-chart" viewBox="0 0 16 16">
+            <path d="M2.5 13.5h11M4.5 13.5v-4M8 13.5v-9M11.5 13.5v-6" />
+        </symbol>
+    </svg>
+
     <section class="tab-panel" id="Left-Panel">
         <nav class="tab-panel--header">
             <ul role="tablist">
@@ -290,13 +760,14 @@
         </nav>
         <div class="tab-panel--content tab-panel--content_active" id="Schema-Tab-Content" role="tabpanel" aria-labelledby="Schema-Tab">
             <div class="toolbar">
-                <button type="button">+ Enumeration</button>
-                <button type="button">+ Composite</button>
-                <button type="button">+ Folder</button>
+                <button type="button" data-tree="Schema-Tree" data-kind="enumeration">+ Enumeration</button>
+                <button type="button" data-tree="Schema-Tree" data-kind="composite">+ Composite</button>
+                <button type="button" data-tree="Schema-Tree" data-kind="folder">+ Folder</button>
             </div>
+            <div class="folder-tree" id="Schema-Tree"></div>
         </div>
         <div class="tab-panel--content" id="Data-Tab-Content" role="tabpanel" tabindex="0" aria-labelledby="Data-Tab">
-            Data
+            <div class="folder-tree" id="Data-Tree"></div>
         </div>
     </section>
     <div class="resize-handle" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="Left-Panel" aria-label="Resize panels" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">

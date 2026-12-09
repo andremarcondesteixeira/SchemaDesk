@@ -10,8 +10,8 @@ export default defineConfig({
   },
   expect: {
     toHaveScreenshot: {
-      // Absorb anti-aliasing noise without hiding real layout changes
-      maxDiffPixelRatio: 0.01,
+      // No pixel tolerance: rendering is deterministic on one machine, and a ratio
+      // (e.g. 1%) let a 4px layout shift pass on full-page screenshots.
       animations: 'disabled',
     },
   },

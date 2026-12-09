@@ -26,6 +26,12 @@ test('right panel starts with no tabs and an empty state', async ({ page }) => {
   await expect(page.getByTestId('doc-empty')).toBeVisible();
 });
 
+test('each layer tab shows its own empty tree', async ({ page }) => {
+  await expect(page.getByTestId('tree-empty')).toHaveText('No schema entries yet.');
+  await page.getByTestId('layer-tab-data').click();
+  await expect(page.getByTestId('tree-empty')).toHaveText('No collections or charts yet.');
+});
+
 test('the two panels sit side by side', async ({ page }) => {
   const left = await page.getByTestId('left-panel').boundingBox();
   const right = await page.getByTestId('right-panel').boundingBox();

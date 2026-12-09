@@ -17,6 +17,10 @@
             --border-width: 1px;
             --border-default: var(--border-width) solid #ccc;
             --border-radius-default: 0.5rem;
+            --border-color-active: #888;
+
+            /* Backgrounds */
+            --background-color-active: #e6e6e6;
 
             /* Spacing */
             --space-xs: 0.25rem;
@@ -68,6 +72,11 @@
                         display: block;
                         padding: var(--space-xs) var(--space-sm);
                         text-decoration: none;
+
+                        &.tab-panel--tab_active {
+                            background-color: var(--background-color-active);
+                            border-color: var(--border-color-active);
+                        }
                     }
                 }
             }
@@ -93,11 +102,11 @@
                 tabs.forEach(tab => {
                     tab.addEventListener('click', () => {
                         // Remove active class from all tabs and contents
-                        tabs.forEach(t => t.classList.remove('active'));
+                        tabs.forEach(t => t.classList.remove('tab-panel--tab_active'));
                         tabContents.forEach(content => content.classList.remove('tab-panel--content_active'));
 
                         // Add active class to the clicked tab and corresponding content
-                        tab.classList.add('active');
+                        tab.classList.add('tab-panel--tab_active');
                         const targetContentId = tab.getAttribute('data-tab');
                         const targetContent = document.getElementById(targetContentId);
                         if (targetContent) {
@@ -114,7 +123,7 @@
         <nav class="tab-panel--header">
             <ul>
                 <li>
-                    <a href="javascript:void(0)" data-tab="Schema-Tab-Content">Schema</a>
+                    <a href="javascript:void(0)" class="tab-panel--tab_active" data-tab="Schema-Tab-Content">Schema</a>
                 </li>
                 <li>
                     <a href="javascript:void(0)" data-tab="Data-Tab-Content">Data</a>

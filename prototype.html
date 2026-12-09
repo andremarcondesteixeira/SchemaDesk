@@ -45,7 +45,7 @@
             color: var(--font-color-default);
             display: flex;
             font-family: var(--font-family-default);
-            gap: var(--space-sm);
+            gap: var(--space-xs);
             padding: var(--space-sm);
 
             /* While dragging the resize handle: keep the resize cursor everywhere and don't select text */
@@ -63,9 +63,16 @@
             display: flex;
             flex: 0 0 auto;
             justify-content: center;
-            padding-inline: var(--space-xs);
+            position: relative;
             /* Stop touch devices from scrolling instead of dragging */
             touch-action: none;
+
+            /* Invisible grab area extending into the gaps, so the slim handle stays easy to grab */
+            &::before {
+                content: '';
+                inset: 0 calc(-1 * var(--space-xs));
+                position: absolute;
+            }
 
             &:hover,
             &:focus-visible,

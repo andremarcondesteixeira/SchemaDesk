@@ -189,8 +189,8 @@
             .folder-tree--error {
                 color: var(--font-color-error);
                 font-size: 0.875em;
-                /* Align with the name: indent + chevron + icon + the two gaps */
-                padding-left: calc(var(--row-indent) + 2 * var(--icon-size) + 2 * var(--space-xs));
+                /* Align with the input: indent + icon + gap (the input row has no chevron) */
+                padding-left: calc(var(--row-indent) + var(--icon-size) + var(--space-xs));
 
                 &:empty {
                     display: none;
@@ -486,12 +486,11 @@
                 });
                 li.style.setProperty('--depth', depth);
 
-                const chevron = kind.isFolder
-                    ? createIcon('icon-chevron', 'folder-tree--chevron')
-                    : createElement('span', { class: 'folder-tree--chevron' });
+                // Only folders have a chevron; other rows don't reserve space for one
+                const chevron = kind.isFolder ? [createIcon('icon-chevron', 'folder-tree--chevron')] : [];
 
                 li.append(createElement('div', { class: 'folder-tree--row' },
-                    chevron,
+                    ...chevron,
                     createIcon(kind.icon),
                     createElement('span', { class: 'folder-tree--name' }, item.name)));
 
@@ -547,7 +546,6 @@
 
                 const li = createElement('li', { role: 'none' },
                     createElement('div', { class: 'folder-tree--row' },
-                        createElement('span', { class: 'folder-tree--chevron' }),
                         createIcon(kind.icon),
                         input),
                     message);

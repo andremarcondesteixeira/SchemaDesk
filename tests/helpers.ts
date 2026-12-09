@@ -1,0 +1,95 @@
+import { test as base, expect, Locator, Page } from '@playwright/test';
+import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+export { expect };
+
+export const APP_URL = pathToFileURL(path.join(__dirname, '..', 'prototype.html')).href;
+
+/**
+ * Every test starts with the prototype open, the web font loaded (so screenshots are stable),
+ * and fails if the page threw an uncaught error.
+ */
+export const test = base.extend<{ pageErrors: string[] }>({
+  pageErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.goto(APP_URL);
+      await page.evaluate(() => document.fonts.ready);
+      await use(errors);
+      expect(errors, 'uncaught page errors').toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+export type Layer = 'Schema' | 'Data';
+
+/** The item kinds each layer's toolbar offers, in toolbar order. */
+export const LAYER_KINDS: Record<Layer, string[]> = {
+  Schema: ['Enumeration', 'Composite', 'Folder'],
+  Data: ['Folder', 'Collection', 'Chart'],
+};
+
+export const EMPTY_MESSAGES: Record<Layer, string> = {
+  Schema: 'No schema items yet.',
+  Data: 'No data items yet.',
+};
+
+export const navigationPanel = (page: Page) => page.locator('.tab-panel_navigation');
+export const mainPanel = (page: Page) => page.locator('.tab-panel_main');
+export const resizeHandle = (page: Page) => page.getByRole('separator', { name: 'Resize panels' });
+
+export const layerTab = (page: Page, layer: Layer) => page.getByRole('tab', { name: layer });
+// includeHidden: the unselected panel must still be found, so tests can assert that it is hidden
+export const layerPanel = (page: Page, layer: Layer) =>
+  page.getByRole('tabpanel', { name: layer, includeHidden: true });
+
+export async function selectLayer(page: Page, layer: Layer) {
+  await layerTab(page, layer).click();
+}
+
+export const addButton = (page: Page, layer: Layer, kind: string) =>
+  layerPanel(page, layer).getByRole('button', { name: `+ ${kind}` });
+
+export const tree = (page: Page, layer: Layer) => page.getByRole('tree', { name: layer });
+export const treeContainer = (page: Page, layer: Layer) => page.locator(`#${layer}-Tree`);
+export const treeItems = (page: Page, layer: Layer) => tree(page, layer).getByRole('treeitem');
+export const treeItem = (page: Page, layer: Layer, name: string, kind: string) =>
+  tree(page, layer).getByRole('treeitem', { name: `${name}, ${kind}`, exact: true });
+
+export const nameInput = (page: Page, layer: Layer) => treeContainer(page, layer).getByRole('textbox');
+export const nameError = (page: Page, layer: Layer) => treeContainer(page, layer).locator('.folder-tree--error');
+
+/** Adds an item to the root folder of a layer, the way a user would. */
+export async function addItem(page: Page, layer: Layer, kind: string, name: string) {
+  await selectLayer(page, layer);
+  await addButton(page, layer, kind).click();
+  await nameInput(page, layer).fill(name);
+  await nameInput(page, layer).press('Enter');
+  await expect(treeItem(page, layer, name, kind)).toBeVisible();
+}
+
+/** Accessible names of the tree items, in display order. */
+export async function treeItemNames(page: Page, layer: Layer) {
+  return treeItems(page, layer).evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')));
+}
+
+export async function width(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('Element is not visible');
+  return box.width;
+}
+
+/** Drags the resize handle horizontally by `deltaX` pixels, starting from its center. */
+export async function dragResizeHandle(page: Page, deltaX: number) {
+  const box = await resizeHandle(page).boundingBox();
+  if (!box) throw new Error('Resize handle is not visible');
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + deltaX, y, { steps: 5 });
+  await page.mouse.up();
+}

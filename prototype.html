@@ -96,24 +96,51 @@
             const tabPanelHeaders = document.querySelectorAll('.tab-panel--header');
 
             tabPanelHeaders.forEach(header => {
-                const tabs = header.querySelectorAll('[role="tab"]');
+                const tabs = Array.from(header.querySelectorAll('[role="tab"]'));
                 const tabContents = header.parentElement.querySelectorAll('.tab-panel--content');
 
-                tabs.forEach(tab => {
-                    tab.addEventListener('click', () => {
-                        // Deselect all tabs and hide all contents
-                        tabs.forEach(t => t.setAttribute('aria-selected', 'false'));
-                        tabContents.forEach(content => content.classList.remove('tab-panel--content_active'));
+                const selectTab = tab => {
+                    // Deselect all tabs and hide all contents
+                    tabs.forEach(t => {
+                        t.setAttribute('aria-selected', 'false');
+                        t.setAttribute('tabindex', '-1');
+                    });
+                    tabContents.forEach(content => content.classList.remove('tab-panel--content_active'));
 
-                        // Select the clicked tab and show the content it controls
-                        tab.setAttribute('aria-selected', 'true');
-                        const targetContentId = tab.getAttribute('aria-controls');
-                        const targetContent = document.getElementById(targetContentId);
-                        if (targetContent) {
-                            targetContent.classList.add('tab-panel--content_active');
+                    // Select the tab and show the content it controls.
+                    // Only the selected tab is reachable with Tab (roving tabindex).
+                    tab.setAttribute('aria-selected', 'true');
+                    tab.setAttribute('tabindex', '0');
+                    const targetContent = document.getElementById(tab.getAttribute('aria-controls'));
+                    if (targetContent) {
+                        targetContent.classList.add('tab-panel--content_active');
+                    }
+                };
+
+                tabs.forEach((tab, index) => {
+                    tab.addEventListener('click', () => selectTab(tab));
+
+                    tab.addEventListener('keydown', event => {
+                        const lastIndex = tabs.length - 1;
+                        const nextIndex = {
+                            ArrowLeft: index === 0 ? lastIndex : index - 1,
+                            ArrowRight: index === lastIndex ? 0 : index + 1,
+                            Home: 0,
+                            End: lastIndex,
+                        }[event.key];
+
+                        if (nextIndex === undefined) {
+                            return;
                         }
+
+                        event.preventDefault();
+                        tabs[nextIndex].focus();
+                        selectTab(tabs[nextIndex]);
                     });
                 });
+
+                // Sync tabindex with the initially selected tab
+                selectTab(tabs.find(tab => tab.getAttribute('aria-selected') === 'true') ?? tabs[0]);
             });
         });
     </script>
@@ -130,10 +157,10 @@
                 </li>
             </ul>
         </nav>
-        <div class="tab-panel--content tab-panel--content_active" id="Schema-Tab-Content" role="tabpanel" aria-labelledby="Schema-Tab">
+        <div class="tab-panel--content tab-panel--content_active" id="Schema-Tab-Content" role="tabpanel" tabindex="0" aria-labelledby="Schema-Tab">
             Schema
         </div>
-        <div class="tab-panel--content" id="Data-Tab-Content" role="tabpanel" aria-labelledby="Data-Tab">
+        <div class="tab-panel--content" id="Data-Tab-Content" role="tabpanel" tabindex="0" aria-labelledby="Data-Tab">
             Data
         </div>
     </section>

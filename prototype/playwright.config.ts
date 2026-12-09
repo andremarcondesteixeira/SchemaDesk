@@ -1,18 +1,17 @@
 import { defineConfig, devices } from '@playwright/test';
+import { PORT } from './vite.config';
 
-const PORT = 4173;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
-// The prototype uses ES modules, which browsers only load over HTTP, so the tests
-// run against serve.mjs. Playwright starts it, or reuses one you already have running.
+// The tests run against the Vite dev server. Playwright starts it,
+// or reuses one you already have running (npm start).
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
   reporter: 'list',
   webServer: {
-    command: 'node serve.mjs',
+    command: 'npx vite',
     url: `${BASE_URL}/prototype.html`,
-    env: { PORT: String(PORT) },
     reuseExistingServer: !process.env.CI,
   },
   use: {

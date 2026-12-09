@@ -1,8 +1,8 @@
-import { test as base, expect, Locator, Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 
 export { expect };
 
-// Relative to baseURL: the page is served by serve.mjs (see playwright.config.ts)
+// Relative to baseURL: the page is served by the Vite dev server (see playwright.config.ts)
 export const APP_URL = '/prototype.html';
 
 /**
@@ -27,7 +27,7 @@ export const test = base.extend<{ pageErrors: string[] }>({
 export type Layer = 'Schema' | 'Data';
 
 /** The item kinds each layer's toolbar offers, in toolbar order. */
-export const LAYER_KINDS: Record<Layer, string[]> = {
+export const LAYER_KINDS: Record<Layer, readonly [string, string, string]> = {
   Schema: ['Enumeration', 'Composite', 'Folder'],
   Data: ['Folder', 'Collection', 'Chart'],
 };

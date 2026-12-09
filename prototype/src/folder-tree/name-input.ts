@@ -1,13 +1,18 @@
-import { createElement, createIcon } from '../dom.js';
+import { createElement, createIcon } from '../dom';
+import type { KindInfo } from './kinds';
 
-/**
- * The tree row where the user types a new entry's name.
- *
- * - Enter calls onSubmit(name). It returns an error message to show, or null when the name was accepted.
- * - Escape calls onCancel({ restoreFocus: true }).
- * - Clicking elsewhere calls onCancel({ restoreFocus: false }); switching to another window doesn't.
- */
-export function createNameInput({ kind, messageId, onSubmit, onCancel }) {
+export interface NameInputOptions {
+    kind: KindInfo;
+    /** Id for the error message element, which the input references */
+    messageId: string;
+    /** Called on Enter with the trimmed name. Returns an error message to show, or null when accepted. */
+    onSubmit: (name: string) => string | null;
+    /** Called on Escape (restoreFocus: true) or when the user clicks elsewhere (restoreFocus: false). */
+    onCancel: (options: { restoreFocus: boolean }) => void;
+}
+
+/** The tree row where the user types a new entry's name. */
+export function createNameInput({ kind, messageId, onSubmit, onCancel }: NameInputOptions) {
     const input = createElement('input', {
         type: 'text',
         class: 'folder-tree--input',
@@ -40,6 +45,7 @@ export function createNameInput({ kind, messageId, onSubmit, onCancel }) {
         input.removeAttribute('aria-invalid');
     });
     input.addEventListener('blur', () => {
+        // Clicking elsewhere cancels; switching to another window doesn't
         if (document.hasFocus()) {
             onCancel({ restoreFocus: false });
         }

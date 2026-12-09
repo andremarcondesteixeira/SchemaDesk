@@ -3,7 +3,7 @@ import {
   addItem,
   EMPTY_MESSAGES,
   expect,
-  Layer,
+  type Layer,
   LAYER_KINDS,
   layerPanel,
   nameError,
@@ -146,15 +146,15 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
     });
 
     test('folders come first, then items sorted by name', async ({ page }) => {
-      const otherKinds = LAYER_KINDS[layer].filter((kind) => kind !== 'Folder');
-      await addItem(page, layer, otherKinds[0], 'Zeta');
+      const [firstKind, secondKind] = LAYER_KINDS[layer].filter((kind) => kind !== 'Folder') as [string, string];
+      await addItem(page, layer, firstKind, 'Zeta');
       await addItem(page, layer, 'Folder', 'Omega');
-      await addItem(page, layer, otherKinds[1], 'Alpha');
+      await addItem(page, layer, secondKind, 'Alpha');
 
       expect(await treeItemNames(page, layer)).toEqual([
         'Omega, Folder',
-        `Alpha, ${otherKinds[1]}`,
-        `Zeta, ${otherKinds[0]}`,
+        `Alpha, ${secondKind}`,
+        `Zeta, ${firstKind}`,
       ]);
     });
 
@@ -480,6 +480,6 @@ test('a tree refuses item kinds outside its layer', async ({ page }) => {
     } finally {
       element.remove();
     }
-  }, '/src/folder-tree/folder-tree.js');
+  }, '/src/folder-tree/folder-tree.ts');
   expect(message).toBe('The Data tree cannot contain items of kind "composite".');
 });

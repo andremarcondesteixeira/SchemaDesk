@@ -2,16 +2,24 @@
   "name": "schemadesk-prototype",
   "version": "0.1.0",
   "private": true,
-  "description": "SchemaDesk wireframe prototype and its Playwright e2e suite",
+  "type": "module",
+  "description": "SchemaDesk wireframe prototype with its unit (Vitest) and end-to-end (Playwright) suites",
   "scripts": {
-    "start": "node serve.mjs",
-    "test": "playwright test",
+    "start": "vite --open /prototype.html",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --open /prototype.html",
+    "test": "vitest run && playwright test",
+    "test:unit": "vitest",
+    "test:e2e": "playwright test",
     "test:update-snapshots": "playwright test --update-snapshots",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
-    "typescript": "^7.0.2"
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   }
 }

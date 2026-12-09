@@ -1,7 +1,23 @@
-import { createElement, createIcon } from '../dom.js';
-import { FOLDER_TREE_KINDS } from './kinds.js';
-import { FolderTreeModel } from './model.js';
-import { createNameInput } from './name-input.js';
+import { createElement, createIcon } from '../dom';
+import { FOLDER_TREE_KINDS, type ItemKind } from './kinds';
+import { type Container, FolderTreeModel, isFolder, type TreeItem } from './model';
+import { createNameInput } from './name-input';
+
+export interface FolderTreeOptions {
+    /** Accessible name of the tree, e.g. "Schema" */
+    label: string;
+    /** The only kinds of item this tree accepts */
+    kinds: readonly ItemKind[];
+    /** Shown while the tree has no items */
+    emptyMessage: string;
+}
+
+/** The entry being named: where it goes, what it is, and where focus returns afterwards. */
+interface PendingEntry {
+    parent: Container;
+    kind: ItemKind;
+    returnFocusTo: HTMLElement | null;
+}
 
 /**
  * A tree of items following the ARIA tree view pattern.
@@ -9,15 +25,15 @@ import { createNameInput } from './name-input.js';
  * The items live in a FolderTreeModel; the DOM is re-rendered from it on every structural change.
  */
 export class FolderTree {
-    #element;
-    #label;
-    #emptyMessage;
-    #model;
-    #selectedId = null;
-    #focusedId = null; // the item the user last focused; decides where new entries go
-    #pending = null; // the entry being named: { parent, kind, returnFocusTo }
+    readonly #element: HTMLElement;
+    readonly #label: string;
+    readonly #emptyMessage: string;
+    readonly #model: FolderTreeModel;
+    #selectedId: string | null = null;
+    #focusedId: string | null = null; // the item the user last focused; decides where new entries go
+    #pending: PendingEntry | null = null;
 
-    constructor(element, { label, kinds, emptyMessage }) {
+    constructor(element: HTMLElement, { label, kinds, emptyMessage }: FolderTreeOptions) {
         this.#element = element;
         this.#label = label;
         this.#emptyMessage = emptyMessage;
@@ -32,18 +48,18 @@ export class FolderTree {
      * Shows a name input in the folder the user last focused, or in the folder of the item they last focused;
      * the entry is added when the user presses Enter.
      */
-    startCreating(kind, { returnFocusTo = null } = {}) {
+    startCreating(kind: ItemKind, { returnFocusTo = null }: { returnFocusTo?: HTMLElement | null } = {}): void {
         this.#model.assertAllowedKind(kind);
         const parent = this.#model.folderFor(this.#model.get(this.#focusedId));
-        if (parent !== this.#model.root) {
+        if ('expanded' in parent) {
             parent.expanded = true; // the input is shown inside the folder
         }
         this.#pending = { parent, kind, returnFocusTo };
         this.#render();
-        this.#element.querySelector('.folder-tree--input').focus();
+        this.#element.querySelector<HTMLInputElement>('.folder-tree--input')?.focus();
     }
 
-    #commit(pending, name) {
+    #commit(pending: PendingEntry, name: string): string | null {
         const error = this.#model.validateName(name, pending.parent);
         if (error) {
             return error;
@@ -57,7 +73,7 @@ export class FolderTree {
         return null;
     }
 
-    #cancel(pending, { restoreFocus }) {
+    #cancel(pending: PendingEntry, { restoreFocus }: { restoreFocus: boolean }): void {
         // The input may report a cancel after it was already submitted or replaced
         if (this.#pending !== pending) {
             return;
@@ -71,7 +87,7 @@ export class FolderTree {
 
     // ----- Rendering -----
 
-    #render() {
+    #render(): void {
         if (this.#model.isEmpty && !this.#pending) {
             this.#element.replaceChildren(createElement('p', { class: 'folder-tree--empty' }, this.#emptyMessage));
             return;
@@ -90,12 +106,12 @@ export class FolderTree {
 
     // Folders first, then the other items.
     // A new folder's input goes before the folders; any other new entry's input goes right after them.
-    #renderChildren(parent, list) {
+    #renderChildren(parent: Container, list: HTMLUListElement): void {
         const { folders, others } = this.#model.sortedChildren(parent);
         const pending = this.#pending?.parent === parent ? this.#pending : null;
-        const pendingIsFolder = pending && FOLDER_TREE_KINDS[pending.kind].isFolder;
+        const pendingIsFolder = pending !== null && FOLDER_TREE_KINDS[pending.kind].isFolder;
 
-        if (pendingIsFolder) {
+        if (pending && pendingIsFolder) {
             list.append(this.#renderNameInput(pending));
         }
         folders.forEach(item => list.append(this.#renderItem(item)));
@@ -109,7 +125,7 @@ export class FolderTree {
         }
     }
 
-    #renderItem(item) {
+    #renderItem(item: TreeItem): HTMLLIElement {
         const kind = FOLDER_TREE_KINDS[item.kind];
         const li = createElement('li', {
             role: 'treeitem',
@@ -120,14 +136,14 @@ export class FolderTree {
         });
 
         // Only folders have a chevron; other rows don't reserve space for one
-        const chevron = kind.isFolder ? [createIcon('icon-chevron', 'folder-tree--chevron')] : [];
+        const chevron = isFolder(item) ? [createIcon('icon-chevron', 'folder-tree--chevron')] : [];
 
         li.append(createElement('div', { class: 'folder-tree--row' },
             ...chevron,
             createIcon(kind.icon),
             createElement('span', { class: 'folder-tree--name' }, item.name)));
 
-        if (kind.isFolder) {
+        if (isFolder(item)) {
             li.setAttribute('aria-expanded', String(item.expanded));
             if (item.expanded) {
                 // Children are a nested list, indented by the nested list's padding
@@ -139,7 +155,7 @@ export class FolderTree {
         return li;
     }
 
-    #renderNameInput(pending) {
+    #renderNameInput(pending: PendingEntry): HTMLLIElement {
         const { row } = createNameInput({
             kind: FOLDER_TREE_KINDS[pending.kind],
             messageId: `${this.#element.id}-new-item-error`,
@@ -152,11 +168,11 @@ export class FolderTree {
     // ----- Interaction -----
 
     // Collapsed folders don't render their children, so every rendered item is visible
-    #visibleItems() {
-        return Array.from(this.#element.querySelectorAll('[role="treeitem"]'));
+    #visibleItems(): HTMLElement[] {
+        return Array.from(this.#element.querySelectorAll<HTMLElement>('[role="treeitem"]'));
     }
 
-    #focusItem(id) {
+    #focusItem(id: string): void {
         this.#focusedId = id;
         for (const li of this.#visibleItems()) {
             li.tabIndex = li.dataset.id === id ? 0 : -1;
@@ -166,23 +182,27 @@ export class FolderTree {
         }
     }
 
-    #select(item) {
+    #select(item: TreeItem): void {
         this.#selectedId = item.id;
         this.#visibleItems().forEach(li => li.setAttribute('aria-selected', String(li.dataset.id === item.id)));
     }
 
-    #setExpanded(item, expanded) {
+    #setExpanded(item: TreeItem, expanded: boolean): void {
+        if (!isFolder(item)) {
+            return;
+        }
         item.expanded = expanded;
         this.#render();
         this.#focusItem(item.id);
     }
 
-    #onClick(event) {
+    #onClick(event: MouseEvent): void {
+        const target = event.target as Element;
         // Only an item's own row counts: a folder's <li> also contains its children and "Empty"
-        const li = event.target.closest('[role="treeitem"] > .folder-tree--row')?.parentElement;
+        const li = target.closest('[role="treeitem"] > .folder-tree--row')?.parentElement;
         if (!li) {
             // A click on empty space in the tree: new entries go to the root again
-            if (!event.target.closest('li')) {
+            if (!target.closest('li')) {
                 this.#focusedId = null;
                 this.#selectedId = null;
                 this.#render();
@@ -190,23 +210,31 @@ export class FolderTree {
             return;
         }
         const item = this.#model.get(li.dataset.id);
+        if (!item) {
+            return;
+        }
         this.#select(item);
-        if (item.children) {
+        if (isFolder(item)) {
             this.#setExpanded(item, !item.expanded);
         } else {
             this.#focusItem(item.id);
         }
     }
 
-    #onKeyDown(event) {
-        const li = event.target.closest('[role="treeitem"]');
-        if (!li) {
+    #onKeyDown(event: KeyboardEvent): void {
+        const li = (event.target as Element).closest<HTMLElement>('[role="treeitem"]');
+        const item = this.#model.get(li?.dataset.id);
+        if (!li || !item) {
             return;
         }
-        const item = this.#model.get(li.dataset.id);
         const items = this.#visibleItems();
         const index = items.indexOf(li);
-        const focusAt = i => items[i] && this.#focusItem(items[i].dataset.id);
+        const focusAt = (i: number) => {
+            const id = items[i]?.dataset.id;
+            if (id) {
+                this.#focusItem(id);
+            }
+        };
 
         switch (event.key) {
             case 'ArrowDown': focusAt(index + 1); break;
@@ -215,26 +243,26 @@ export class FolderTree {
             case 'End': focusAt(items.length - 1); break;
             case 'ArrowRight':
                 // Closed folder: open it. Open folder: go to its first child.
-                if (item.children && !item.expanded) {
+                if (isFolder(item) && !item.expanded) {
                     this.#setExpanded(item, true);
-                } else if (item.children?.length) {
+                } else if (isFolder(item) && item.children.length > 0) {
                     focusAt(index + 1);
                 }
                 break;
             case 'ArrowLeft': {
                 // Open folder: close it. Anything else: go to its parent folder.
-                const parentLi = li.parentElement.closest('[role="treeitem"]');
-                if (item.children && item.expanded) {
+                const parentId = li.parentElement?.closest<HTMLElement>('[role="treeitem"]')?.dataset.id;
+                if (isFolder(item) && item.expanded) {
                     this.#setExpanded(item, false);
-                } else if (parentLi) {
-                    this.#focusItem(parentLi.dataset.id);
+                } else if (parentId) {
+                    this.#focusItem(parentId);
                 }
                 break;
             }
             case 'Enter':
             case ' ':
                 this.#select(item);
-                if (item.children) {
+                if (isFolder(item)) {
                     this.#setExpanded(item, !item.expanded);
                 }
                 break;

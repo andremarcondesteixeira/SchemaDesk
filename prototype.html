@@ -70,6 +70,19 @@
             border: var(--border-default);
             border-radius: var(--border-radius-default);
 
+            &:first-child {
+                /* Tabs share the full header width */
+                .tab-panel--header {
+                    li {
+                        flex: 1;
+                    }
+
+                    a {
+                        text-align: center;
+                    }
+                }
+            }
+
             &:last-child {
                 flex: 1;
             }

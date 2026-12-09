@@ -330,8 +330,8 @@
                 }),
                 'Data-Tree': new FolderTree(document.getElementById('Data-Tree'), {
                     label: 'Data',
-                    kinds: ['collection', 'chart'],
-                    emptyMessage: 'No collections or charts yet.',
+                    kinds: ['folder', 'collection', 'chart'],
+                    emptyMessage: 'No data items yet.',
                 }),
             };
 
@@ -766,7 +766,12 @@
             </div>
             <div class="folder-tree" id="Schema-Tree"></div>
         </div>
-        <div class="tab-panel--content" id="Data-Tab-Content" role="tabpanel" tabindex="0" aria-labelledby="Data-Tab">
+        <div class="tab-panel--content" id="Data-Tab-Content" role="tabpanel" aria-labelledby="Data-Tab">
+            <div class="toolbar">
+                <button type="button" data-tree="Data-Tree" data-kind="folder">+ Folder</button>
+                <button type="button" data-tree="Data-Tree" data-kind="collection">+ Collection</button>
+                <button type="button" data-tree="Data-Tree" data-kind="chart">+ Chart</button>
+            </div>
             <div class="folder-tree" id="Data-Tree"></div>
         </div>
     </section>

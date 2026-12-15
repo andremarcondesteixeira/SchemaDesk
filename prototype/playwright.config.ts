@@ -22,9 +22,13 @@ export default defineConfig({
     toHaveScreenshot: {
       // No pixel tolerance: rendering is deterministic on one machine, and a ratio
       // (e.g. 1%) let a 4px layout shift pass on full-page screenshots.
-      // No color tolerance either: the default threshold (0.2) let a pixel go from
+      // Almost no color tolerance: the default threshold (0.2) let a pixel go from
       // white to the light gray of a selected row (#e6e6e6) unnoticed.
-      threshold: 0,
+      // 0.04 lets a pixel differ by about 10 of 255 brightness levels. That absorbs anti-aliasing
+      // noise (Chrome draws the edge of a shape slightly differently when it repaints only part
+      // of the page; up to 7 levels seen), and still catches the faintest color the UI uses on
+      // purpose: the hover background (#f2f2f2), 13 levels away from white.
+      threshold: 0.04,
       animations: 'disabled',
     },
   },

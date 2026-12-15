@@ -2,10 +2,14 @@
 .folder-tree {
     --icon-size: 16px;
     --chevron-width: 8px;
-    /* Every row reserves this space on its left; only a folder fills it with its chevron, so all icons line up */
-    --chevron-slot: calc(var(--chevron-width) + var(--space-xs));
-    /* Each nesting level shifts by one chevron slot, so children line up under their folder's icon */
-    --nesting-indent: var(--chevron-slot);
+    /* Each nesting level shifts by one icon + gap, so a child's icon starts where its folder's name starts */
+    --nesting-indent: calc(var(--icon-size) + var(--space-xs));
+    /*
+     * Every row reserves this space on its left; only a folder fills it with its chevron, so all icons line up.
+     * Its width puts the chevron's center (the open chevron's tip) one nesting indent minus half an icon
+     * before its own icon, which is right below the center of its parent folder's icon.
+     */
+    --chevron-slot: calc(var(--nesting-indent) - var(--icon-size) / 2 + var(--chevron-width) / 2);
 
     /* Fill the panel, so clicking the empty space below the items is a click in the tree */
     flex: 1;
@@ -66,11 +70,12 @@
         padding-left: var(--chevron-slot);
     }
 
-    /* Pulled back into the row's reserved slot */
+    /* Pulled back to the start of the row's reserved slot; the right margin plus the row's gap fill the rest */
     .folder-tree--chevron {
         color: var(--font-color-muted);
         flex: none;
         margin-left: calc(-1 * var(--chevron-slot));
+        margin-right: calc(var(--chevron-slot) - var(--chevron-width) - var(--space-xs));
         width: var(--chevron-width);
     }
 
@@ -114,6 +119,8 @@
     /* Shown inside an expanded folder that has no children; the group's padding indents it */
     .folder-tree--folder-empty {
         color: var(--font-color-muted);
+        /* Starts where its siblings' icons would */
+        padding-left: var(--chevron-slot);
         font-style: italic;
     }
 }

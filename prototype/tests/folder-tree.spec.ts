@@ -444,6 +444,29 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
       await expect(layerPanel(page, layer)).toHaveScreenshot(`${layer.toLowerCase()}-nested-tree.png`);
     });
 
+    test('lines nested entries up with their parent folder', async ({ page }) => {
+      const kind = LAYER_KINDS[layer].find((k) => k !== 'Folder')!;
+      await addItem(page, layer, 'Folder', 'Outer');
+      await row(treeItem(page, layer, 'Outer', 'Folder')).click();
+      await addItem(page, layer, 'Folder', 'Inner');
+      await addItem(page, layer, kind, 'Nested item');
+      await row(treeItem(page, layer, 'Inner', 'Folder')).click(); // expands Inner, so its chevron points down
+
+      const box = async (locator: Locator) => (await locator.boundingBox())!;
+      const icon = (item: Locator) => row(item).locator(':scope > svg:not(.folder-tree--chevron)');
+      const outer = row(treeItem(page, layer, 'Outer', 'Folder'));
+      const outerIcon = await box(icon(treeItem(page, layer, 'Outer', 'Folder')));
+      const outerName = await box(outer.locator('.folder-tree--name'));
+      const innerChevron = await box(row(treeItem(page, layer, 'Inner', 'Folder')).locator('.folder-tree--chevron'));
+
+      // The open chevron's tip sits at its center, right below the center of the parent folder's icon
+      expect(innerChevron.x + innerChevron.width / 2).toBeCloseTo(outerIcon.x + outerIcon.width / 2, 0);
+      // Every child's icon starts where the parent folder's name starts
+      for (const child of [treeItem(page, layer, 'Inner', 'Folder'), treeItem(page, layer, 'Nested item', kind)]) {
+        expect((await box(icon(child))).x).toBeCloseTo(outerName.x, 0);
+      }
+    });
+
     test('visual: tree with one item of each kind', async ({ page }) => {
       for (const kind of LAYER_KINDS[layer]) {
         await addItem(page, layer, kind, `My ${kind.toLowerCase()}`);

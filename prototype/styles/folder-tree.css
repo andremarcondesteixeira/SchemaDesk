@@ -50,6 +50,15 @@
         }
     }
 
+    /* Where a dragged entry would go: a folder with its contents, or the whole tree for the root */
+    &.folder-tree--drop-target,
+    .folder-tree--drop-target {
+        border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
+        background-color: var(--background-color-hover);
+        outline: var(--border-width) dashed var(--border-color-active);
+        outline-offset: calc(-1 * var(--border-width));
+    }
+
     .folder-tree--row {
         align-items: center;
         border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));

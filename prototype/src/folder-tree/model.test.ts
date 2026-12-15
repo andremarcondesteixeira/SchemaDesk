@@ -237,3 +237,76 @@ describe('discardChanges', () => {
         expect(item.saveState).toBe('saved');
     });
 });
+
+describe('moving', () => {
+    let outer: FolderItem;
+    let inner: FolderItem;
+    let deepest: FolderItem;
+
+    // root > Outer > Inner > Deepest, all folders
+    beforeEach(() => {
+        outer = model.add('folder', 'Outer', model.root) as FolderItem;
+        inner = model.add('folder', 'Inner', outer) as FolderItem;
+        deepest = model.add('folder', 'Deepest', inner) as FolderItem;
+    });
+
+    it('moves an entry down, any number of levels', () => {
+        const item = model.add('composite', 'Order', model.root);
+        model.move(item, deepest);
+        expect(deepest.children).toEqual([item]);
+        expect(model.root.children).toEqual([outer]);
+        expect(item.parent).toBe(deepest);
+    });
+
+    it('moves an entry up, any number of levels, including to the root', () => {
+        const item = model.add('composite', 'Order', deepest);
+        model.move(item, outer);
+        expect(item.parent).toBe(outer);
+        model.move(item, model.root);
+        expect(item.parent).toBe(model.root);
+        expect(names(model.root.children)).toEqual(['Outer', 'Order']);
+        expect(deepest.children).toEqual([]);
+    });
+
+    it('moves an entry sideways, into a folder in another branch', () => {
+        const other = model.add('folder', 'Other', model.root) as FolderItem;
+        const item = model.add('composite', 'Order', deepest);
+        model.move(item, other);
+        expect(other.children).toEqual([item]);
+    });
+
+    it('moves a folder with everything in it', () => {
+        const other = model.add('folder', 'Other', model.root) as FolderItem;
+        const item = model.add('composite', 'Order', deepest);
+        model.move(inner, other);
+        expect(other.children).toEqual([inner]);
+        expect(inner.children).toEqual([deepest]);
+        expect(model.get(item.id)?.parent).toBe(deepest);
+    });
+
+    it('keeps the save state: moving is not editing', () => {
+        const item = model.add('composite', 'Order', model.root);
+        model.move(item, outer);
+        expect(item.saveState).toBe('new');
+    });
+
+    it('refuses the folder the entry is already in', () => {
+        const item = model.add('composite', 'Order', outer);
+        expect(model.canMove(item, outer)).toBe(false);
+        expect(model.canMove(outer, model.root)).toBe(false);
+    });
+
+    it('refuses to put a folder into itself or anything inside it', () => {
+        expect(model.canMove(outer, outer)).toBe(false);
+        expect(model.canMove(outer, inner)).toBe(false);
+        expect(model.canMove(outer, deepest)).toBe(false);
+        expect(() => model.move(outer, deepest)).toThrow('"Outer" cannot be moved there.');
+    });
+
+    it('refuses a folder that already has an entry with that name, ignoring case', () => {
+        model.add('enumeration', 'ORDER', outer);
+        const item = model.add('composite', 'Order', model.root);
+        expect(model.canMove(item, outer)).toBe(false);
+        expect(model.canMove(item, inner)).toBe(true);
+    });
+});

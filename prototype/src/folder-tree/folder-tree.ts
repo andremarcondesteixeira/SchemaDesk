@@ -1,6 +1,8 @@
 import { createElement, createIcon, createUnsavedIndicator } from '../dom';
 import { FOLDER_TREE_KINDS, type ItemKind } from './kinds';
-import { type Container, describeItem, FolderTreeModel, isFolder, isUnsaved, type LeafItem, type TreeItem } from './model';
+import {
+    type Container, describeItem, type FolderItem, FolderTreeModel, isFolder, isUnsaved, type LeafItem, type TreeItem,
+} from './model';
 import { createNameInput } from './name-input';
 
 export interface FolderTreeOptions {
@@ -23,6 +25,9 @@ interface PendingEntry {
     returnFocusTo: HTMLElement | null;
 }
 
+/** How long a dragged entry must hover over a closed folder before it opens */
+const EXPAND_ON_HOVER_MS = 600;
+
 /**
  * A tree of items following the ARIA tree view pattern.
  * Shared by the Schema and Data layers so both look and behave the same.
@@ -38,6 +43,8 @@ export class FolderTree {
     #selectedId: string | null = null;
     #focusedId: string | null = null; // the item the user last focused; decides where new entries go
     #pending: PendingEntry | null = null;
+    #dragged: TreeItem | null = null;
+    #expandTimer: { folder: FolderItem; id: ReturnType<typeof setTimeout> } | null = null;
 
     constructor(
         element: HTMLElement,
@@ -52,6 +59,11 @@ export class FolderTree {
 
         element.addEventListener('click', event => this.#onClick(event));
         element.addEventListener('keydown', event => this.#onKeyDown(event));
+        element.addEventListener('dragstart', event => this.#onDragStart(event));
+        element.addEventListener('dragover', event => this.#onDragOver(event));
+        element.addEventListener('dragleave', event => this.#onDragLeave(event));
+        element.addEventListener('drop', event => this.#onDrop(event));
+        element.addEventListener('dragend', () => this.#endDrag());
         this.#render();
     }
 
@@ -149,9 +161,12 @@ export class FolderTree {
         const tree = createElement('ul', { role: 'tree', 'aria-label': this.#label });
         this.#renderChildren(this.#model.root, tree);
         this.#element.replaceChildren(tree);
+        this.#updateTabStop();
+    }
 
-        // Roving tabindex: only one item is reachable with Tab.
-        // Until the user focuses an item, that's the first one.
+    // Roving tabindex: only one item is reachable with Tab.
+    // Until the user focuses an item, that's the first one.
+    #updateTabStop(): void {
         const items = this.#visibleItems();
         const tabbable = items.find(li => li.dataset.id === this.#focusedId) ?? items[0];
         items.forEach(li => li.tabIndex = li === tabbable ? 0 : -1);
@@ -191,7 +206,7 @@ export class FolderTree {
         // Only folders have a chevron; every row reserves its space (see folder-tree.css)
         const chevron = isFolder(item) ? [createIcon('icon-chevron', 'folder-tree--chevron')] : [];
 
-        li.append(createElement('div', { class: 'folder-tree--row' },
+        li.append(createElement('div', { class: 'folder-tree--row', draggable: 'true' },
             ...chevron,
             createIcon(kind.icon, 'folder-tree--icon'),
             createElement('span', { class: 'folder-tree--name' }, item.name),
@@ -333,5 +348,128 @@ export class FolderTree {
                 return;
         }
         event.preventDefault();
+    }
+
+    // ----- Drag and drop -----
+    // Only the row is draggable, so the drag image is the row alone, not a folder with all its contents.
+
+    #liOf(item: TreeItem): HTMLElement | null {
+        return this.#element.querySelector<HTMLElement>(`[role="treeitem"][data-id="${CSS.escape(item.id)}"]`);
+    }
+
+    /** The folder a drop at this point goes into: the folder under the pointer, the folder of the entry under it, or the root. */
+    #folderAt(target: EventTarget | null): Container {
+        const li = (target as Element | null)?.closest<HTMLElement>('[role="treeitem"]');
+        return li ? this.#model.folderFor(this.#model.get(li.dataset.id)) : this.#model.root;
+    }
+
+    #onDragStart(event: DragEvent): void {
+        const row = (event.target as Element).closest('[role="treeitem"] > .folder-tree--row');
+        const item = this.#model.get((row?.parentElement as HTMLElement | null | undefined)?.dataset.id);
+        if (!item || !event.dataTransfer) {
+            return;
+        }
+        this.#dragged = item;
+        event.dataTransfer.effectAllowed = 'move';
+        // Some browsers only start a drag that carries data
+        event.dataTransfer.setData('text/plain', item.name);
+    }
+
+    #onDragOver(event: DragEvent): void {
+        const dragged = this.#dragged;
+        if (!dragged) {
+            return; // something dragged from outside this tree
+        }
+        const folder = this.#folderAt(event.target);
+        const allowed = this.#model.canMove(dragged, folder);
+        this.#showDropTarget(allowed ? folder : null);
+        if (allowed) {
+            event.preventDefault(); // allows the drop
+            if (event.dataTransfer) {
+                event.dataTransfer.dropEffect = 'move';
+            }
+        }
+        // A closed folder opens after a moment, so entries can reach the folders inside it.
+        // Even where the drop isn't allowed: the user may be heading for a folder further in.
+        const opens = 'expanded' in folder && !folder.expanded && !this.#model.isWithin(folder, dragged);
+        this.#scheduleExpand(opens ? folder : null);
+    }
+
+    #onDragLeave(event: DragEvent): void {
+        // dragleave also fires when moving between elements inside the tree; only leaving the tree counts
+        if (!this.#element.contains(event.relatedTarget as Node | null)) {
+            this.#showDropTarget(null);
+            this.#scheduleExpand(null);
+        }
+    }
+
+    #onDrop(event: DragEvent): void {
+        const dragged = this.#dragged;
+        const folder = this.#folderAt(event.target);
+        if (!dragged || !this.#model.canMove(dragged, folder)) {
+            return;
+        }
+        event.preventDefault();
+        const hadFocus = this.#element.contains(document.activeElement);
+        this.#endDrag();
+
+        this.#model.move(dragged, folder);
+        if ('expanded' in folder) {
+            folder.expanded = true; // so the moved entry can be seen
+        }
+        this.#render();
+        if (hadFocus) {
+            this.#focusItem(dragged.id);
+        }
+    }
+
+    #endDrag(): void {
+        this.#dragged = null;
+        this.#showDropTarget(null);
+        this.#scheduleExpand(null);
+    }
+
+    /** Outlines the folder a drop would go into (the whole tree for the root), or nothing. */
+    #showDropTarget(folder: Container | null): void {
+        this.#element.querySelectorAll('.folder-tree--drop-target').forEach(element => {
+            element.classList.remove('folder-tree--drop-target');
+        });
+        this.#element.classList.remove('folder-tree--drop-target');
+        if (folder) {
+            const target = 'id' in folder ? this.#liOf(folder) : this.#element;
+            target?.classList.add('folder-tree--drop-target');
+        }
+    }
+
+    #scheduleExpand(folder: FolderItem | null): void {
+        if (this.#expandTimer?.folder === folder) {
+            return; // still hovering the same folder: keep counting
+        }
+        if (this.#expandTimer) {
+            clearTimeout(this.#expandTimer.id);
+        }
+        this.#expandTimer = folder && {
+            folder,
+            id: setTimeout(() => this.#expandWhileDragging(folder), EXPAND_ON_HOVER_MS),
+        };
+    }
+
+    /**
+     * Opens a folder in the middle of a drag. Only the folder is re-rendered, not the whole tree:
+     * removing the dragged row from the page would end the drag in some browsers.
+     * The dragged row is never inside a closed folder, so it stays.
+     */
+    #expandWhileDragging(folder: FolderItem): void {
+        this.#expandTimer = null;
+        const li = this.#liOf(folder);
+        if (!li || folder.expanded) {
+            return;
+        }
+        folder.expanded = true;
+        const wasTarget = li.classList.contains('folder-tree--drop-target');
+        const expanded = this.#renderItem(folder);
+        li.replaceWith(expanded);
+        expanded.classList.toggle('folder-tree--drop-target', wasTarget);
+        this.#updateTabStop();
     }
 }

@@ -124,6 +124,37 @@ export class FolderTreeModel {
         }
     }
 
+    /**
+     * Whether the item can be moved into the folder. It can't go where it already is,
+     * into itself or anything inside it, or next to an entry with the same name.
+     */
+    canMove(item: TreeItem, folder: Container): boolean {
+        if (folder === item.parent) {
+            return false;
+        }
+        return !this.isWithin(folder, item) && this.validateName(item.name, folder) === null;
+    }
+
+    /** Whether the container is the item itself or anywhere inside it. */
+    isWithin(container: Container, item: TreeItem): boolean {
+        for (let inside: Container | undefined = container; inside && 'parent' in inside; inside = inside.parent) {
+            if (inside === item) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Moves the item, with everything in it, into the folder. Throws when canMove says no. */
+    move(item: TreeItem, folder: Container): void {
+        if (!this.canMove(item, folder)) {
+            throw new Error(`"${item.name}" cannot be moved there.`);
+        }
+        item.parent.children = item.parent.children.filter(child => child !== item);
+        folder.children.push(item);
+        item.parent = folder;
+    }
+
     /** Returns an error message, or null when the name can be used in the folder. */
     validateName(name: string, folder: Container): string | null {
         if (!name) {

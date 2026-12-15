@@ -70,6 +70,27 @@ export class FolderTree {
         this.#element.querySelector<HTMLInputElement>('.folder-tree--input')?.focus();
     }
 
+    /**
+     * Highlights the item, expanding the folders around it so it can be seen; clears the highlight
+     * when the item isn't in this tree (or the id is null). Keyboard focus doesn't move.
+     */
+    select(itemId: string | null): void {
+        const item = this.#model.get(itemId);
+        this.#selectedId = item?.id ?? null;
+
+        let expandedAFolder = false;
+        for (let folder = item?.parent; folder && 'expanded' in folder; folder = folder.parent) {
+            expandedAFolder ||= !folder.expanded;
+            folder.expanded = true;
+        }
+        // Re-rendering takes focus out of the tree, so only do it when the visible items change
+        if (expandedAFolder) {
+            this.#render();
+        } else {
+            this.#showSelection();
+        }
+    }
+
     #commit(pending: PendingEntry, name: string): string | null {
         const error = this.#model.validateName(name, pending.parent);
         if (error) {
@@ -197,7 +218,11 @@ export class FolderTree {
 
     #select(item: TreeItem): void {
         this.#selectedId = item.id;
-        this.#visibleItems().forEach(li => li.setAttribute('aria-selected', String(li.dataset.id === item.id)));
+        this.#showSelection();
+    }
+
+    #showSelection(): void {
+        this.#visibleItems().forEach(li => li.setAttribute('aria-selected', String(li.dataset.id === this.#selectedId)));
     }
 
     #setExpanded(item: TreeItem, expanded: boolean): void {

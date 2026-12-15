@@ -67,7 +67,7 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
       const kind = LAYER_KINDS[layer][0];
       await addItem(page, layer, kind, 'Example');
       await expect(addButton(page, layer, kind)).toBeFocused();
-      await expect(treeItem(page, layer, 'Example', kind)).toHaveAttribute('aria-selected', 'false');
+      await expect(treeItem(page, layer, 'Example', kind)).not.toBeFocused();
     });
 
     test('surrounding whitespace is trimmed from the name', async ({ page }) => {

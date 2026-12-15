@@ -8,7 +8,10 @@ import { setUpResizeHandle } from './resize-handle';
 import { setUpTabs } from './tabs';
 
 setUpTabs(requireElement('#Left-Panel .tab-panel--header'));
-const entryTabs = new EntryTabs(requireElementById('Main-Panel'));
+// The selected tab's entry is the one highlighted in the trees; the tree without it highlights nothing
+const entryTabs = new EntryTabs(requireElementById('Main-Panel'), {
+    onSelect: itemId => Object.values(folderTrees).forEach(tree => tree.select(itemId)),
+});
 
 setUpResizeHandle(requireElement('.resize-handle'));
 

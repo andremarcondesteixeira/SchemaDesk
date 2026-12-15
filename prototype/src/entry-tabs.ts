@@ -9,11 +9,12 @@ export class EntryTabs {
     readonly #panel: HTMLElement;
     readonly #tabs: Tabs;
 
-    constructor(panel: HTMLElement) {
+    /** onSelect: called with the entry's id whenever a tab is selected, however that happened. */
+    constructor(panel: HTMLElement, { onSelect = () => {} }: { onSelect?: (itemId: string) => void } = {}) {
         this.#panel = panel;
         const header = requireElement('.tab-panel--header', panel);
         this.#tablist = requireElement('[role="tablist"]', header);
-        this.#tabs = setUpTabs(header);
+        this.#tabs = setUpTabs(header, { onSelect: tab => onSelect(tab.dataset.itemId ?? '') });
     }
 
     /** Shows the entry in its tab, adding the tab first if the entry isn't open yet. */
@@ -35,6 +36,7 @@ export class EntryTabs {
             'aria-selected': 'false',
             tabindex: '-1',
             'aria-label': describeItem(item),
+            'data-item-id': item.id,
         },
             createIcon(kind.icon),
             createElement('span', { class: 'tab-panel--tab-name' }, item.name),

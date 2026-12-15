@@ -110,6 +110,70 @@ test.describe('opening an existing entry from the tree', () => {
   });
 });
 
+test.describe('the selected tab\'s entry is highlighted in the tree', () => {
+  const isSelected = (locator: Locator) => expect(locator).toHaveAttribute('aria-selected', 'true');
+  const isNotSelected = (locator: Locator) => expect(locator).toHaveAttribute('aria-selected', 'false');
+
+  test('a new entry is highlighted', async ({ page }) => {
+    await addItem(page, 'Schema', 'Composite', 'Order');
+    await isSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+    await addItem(page, 'Schema', 'Enumeration', 'Status');
+    await isSelected(treeItem(page, 'Schema', 'Status', 'Enumeration'));
+    await isNotSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+  });
+
+  test('clicking a tab highlights its entry', async ({ page }) => {
+    await addItem(page, 'Schema', 'Composite', 'Order');
+    await addItem(page, 'Schema', 'Enumeration', 'Status');
+    await entryTab(page, 'Order', 'Composite').click();
+    await isSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+    await isNotSelected(treeItem(page, 'Schema', 'Status', 'Enumeration'));
+  });
+
+  test('moving between tabs with the arrow keys highlights each entry in turn', async ({ page }) => {
+    await addItem(page, 'Schema', 'Composite', 'Order');
+    await addItem(page, 'Schema', 'Enumeration', 'Status');
+    await entryTab(page, 'Status', 'Enumeration').focus();
+    await page.keyboard.press('ArrowLeft');
+    await isSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+  });
+
+  test('the folders around the entry are expanded to show it', async ({ page }) => {
+    await addItem(page, 'Schema', 'Folder', 'Sales');
+    await row(treeItem(page, 'Schema', 'Sales', 'Folder')).click(); // expands Sales, so Order goes inside it
+    await addItem(page, 'Schema', 'Composite', 'Order');
+    await addItem(page, 'Schema', 'Enumeration', 'Status');
+    await row(treeItem(page, 'Schema', 'Sales', 'Folder')).click(); // collapses Sales: Order is hidden
+    await expect(treeItem(page, 'Schema', 'Order', 'Composite')).toHaveCount(0);
+
+    await entryTab(page, 'Order', 'Composite').click();
+    await expect(treeItem(page, 'Schema', 'Sales', 'Folder')).toHaveAttribute('aria-expanded', 'true');
+    await isSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+  });
+
+  test('an entry of the other layer clears this layer\'s highlight', async ({ page }) => {
+    await addItem(page, 'Schema', 'Composite', 'Order');
+    await addItem(page, 'Data', 'Chart', 'Sales');
+    await isSelected(treeItem(page, 'Data', 'Sales', 'Chart'));
+    await selectLayer(page, 'Schema');
+    await isNotSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+
+    await entryTab(page, 'Order', 'Composite').click();
+    await isSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+    await selectLayer(page, 'Data');
+    await isNotSelected(treeItem(page, 'Data', 'Sales', 'Chart'));
+  });
+
+  test('opening an entry from the tree with Enter keeps focus on it', async ({ page }) => {
+    await addItem(page, 'Schema', 'Composite', 'Order');
+    await addItem(page, 'Schema', 'Enumeration', 'Status');
+    await treeItem(page, 'Schema', 'Order', 'Composite').focus();
+    await page.keyboard.press('Enter');
+    await isSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+    await expect(treeItem(page, 'Schema', 'Order', 'Composite')).toBeFocused();
+  });
+});
+
 test('entries from both layers open side by side', async ({ page }) => {
   await addItem(page, 'Schema', 'Composite', 'Order');
   await addItem(page, 'Data', 'Chart', 'Sales');

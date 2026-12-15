@@ -506,3 +506,47 @@ describe('opening an entry', () => {
         expect(opened).toEqual([]);
     });
 });
+
+describe('select', () => {
+    const selected = () => treeItems().filter(li => li.getAttribute('aria-selected') === 'true').map(li => li.dataset.id);
+    const idOf = (name: string) => treeItem(name).dataset.id!;
+
+    it('highlights the item, and only it', () => {
+        add('composite', 'Order');
+        add('enumeration', 'Status');
+        tree.select(idOf('Order'));
+        expect(selected()).toEqual([idOf('Order')]);
+    });
+
+    it('expands the collapsed folders around the item, so it can be seen', () => {
+        add('folder', 'Sales');
+        press(treeItem('Sales'), 'ArrowRight'); // focuses and opens Sales, so the next entries go inside it
+        add('folder', 'Inner');
+        press(treeItem('Inner'), 'ArrowRight');
+        add('composite', 'Order');
+        const orderId = idOf('Order');
+        press(treeItem('Sales'), 'ArrowLeft'); // closes Sales: Order is hidden
+
+        tree.select(orderId);
+        expect(treeItem('Sales').getAttribute('aria-expanded')).toBe('true');
+        expect(treeItem('Inner').getAttribute('aria-expanded')).toBe('true');
+        expect(selected()).toEqual([orderId]);
+    });
+
+    it('clears the highlight for an id that is not in this tree, or null', () => {
+        add('composite', 'Order');
+        tree.select(idOf('Order'));
+        tree.select('Other-Tree-item-1');
+        expect(selected()).toEqual([]);
+        tree.select(idOf('Order'));
+        tree.select(null);
+        expect(selected()).toEqual([]);
+    });
+
+    it('does not take keyboard focus away from where it is', () => {
+        add('composite', 'Order');
+        button.focus();
+        tree.select(idOf('Order'));
+        expect(document.activeElement).toBe(button);
+    });
+});

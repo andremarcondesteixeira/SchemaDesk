@@ -8,7 +8,10 @@ export interface Tabs {
  * Only the selected tab is reachable with Tab (roving tabindex).
  * Tabs and their panels are looked up on every use, so tabs added later work too.
  */
-export function setUpTabs(header: HTMLElement): Tabs {
+export function setUpTabs(
+    header: HTMLElement,
+    { onSelect = () => {} }: { onSelect?: (tab: HTMLElement) => void } = {},
+): Tabs {
     const tabs = () => Array.from(header.querySelectorAll<HTMLElement>('[role="tab"]'));
     const tabContents = () => Array.from(header.parentElement?.querySelectorAll('.tab-panel--content') ?? []);
 
@@ -27,6 +30,7 @@ export function setUpTabs(header: HTMLElement): Tabs {
         if (targetContent) {
             targetContent.classList.add('tab-panel--content_active');
         }
+        onSelect(tab);
     };
 
     // closest(): a click can land on an icon inside the tab

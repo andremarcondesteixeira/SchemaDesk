@@ -22,6 +22,9 @@ export default defineConfig({
     toHaveScreenshot: {
       // No pixel tolerance: rendering is deterministic on one machine, and a ratio
       // (e.g. 1%) let a 4px layout shift pass on full-page screenshots.
+      // No color tolerance either: the default threshold (0.2) let a pixel go from
+      // white to the light gray of a selected row (#e6e6e6) unnoticed.
+      threshold: 0,
       animations: 'disabled',
     },
   },

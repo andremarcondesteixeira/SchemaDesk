@@ -310,3 +310,26 @@ describe('moving', () => {
         expect(model.canMove(item, inner)).toBe(true);
     });
 });
+
+describe('moveError', () => {
+    it('explains a name clash, like naming a new entry does', () => {
+        const folder = model.add('folder', 'Sales', model.root) as FolderItem;
+        model.add('enumeration', 'order', folder);
+        const item = model.add('composite', 'Order', model.root);
+        expect(model.moveError(item, folder)).toBe('"Order" already exists in this folder.');
+    });
+
+    it('is null for a move that is allowed', () => {
+        const folder = model.add('folder', 'Sales', model.root) as FolderItem;
+        const item = model.add('composite', 'Order', model.root);
+        expect(model.moveError(item, folder)).toBeNull();
+    });
+
+    it('is null for moves refused without explanation: where it already is, or into itself', () => {
+        const outer = model.add('folder', 'Outer', model.root) as FolderItem;
+        const inner = model.add('folder', 'Inner', outer) as FolderItem;
+        expect(model.moveError(outer, model.root)).toBeNull();
+        expect(model.moveError(outer, outer)).toBeNull();
+        expect(model.moveError(outer, inner)).toBeNull();
+    });
+});

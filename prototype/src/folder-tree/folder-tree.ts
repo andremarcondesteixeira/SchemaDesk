@@ -44,6 +44,8 @@ export class FolderTree {
     #focusedId: string | null = null; // the item the user last focused; decides where new entries go
     #pending: PendingEntry | null = null;
     #dragged: TreeItem | null = null;
+    #moveErrorFolder: Container | null = null; // where the refused-drop message is shown
+    #refusal: { folder: Container; message: string } | null = null; // the name clash under the pointer, if any
     #expandTimer: { folder: FolderItem; id: ReturnType<typeof setTimeout> } | null = null;
 
     constructor(
@@ -63,7 +65,7 @@ export class FolderTree {
         element.addEventListener('dragover', event => this.#onDragOver(event));
         element.addEventListener('dragleave', event => this.#onDragLeave(event));
         element.addEventListener('drop', event => this.#onDrop(event));
-        element.addEventListener('dragend', () => this.#endDrag());
+        element.addEventListener('dragend', event => this.#onDragEnd(event));
         this.#render();
     }
 
@@ -270,6 +272,7 @@ export class FolderTree {
     }
 
     #onClick(event: MouseEvent): void {
+        this.#showMoveError(null, null);
         const target = event.target as Element;
         // Only an item's own row counts: a folder's <li> also contains its children and "Empty"
         const li = target.closest('[role="treeitem"] > .folder-tree--row')?.parentElement;
@@ -370,6 +373,7 @@ export class FolderTree {
             return;
         }
         this.#dragged = item;
+        this.#showMoveError(null, null);
         event.dataTransfer.effectAllowed = 'move';
         // Some browsers only start a drag that carries data
         event.dataTransfer.setData('text/plain', item.name);
@@ -383,6 +387,9 @@ export class FolderTree {
         const folder = this.#folderAt(event.target);
         const allowed = this.#model.canMove(dragged, folder);
         this.#showDropTarget(allowed ? folder : null);
+        const message = allowed ? null : this.#model.moveError(dragged, folder);
+        this.#refusal = message ? { folder, message } : null;
+        this.#showMoveError(folder, message);
         if (allowed) {
             event.preventDefault(); // allows the drop
             if (event.dataTransfer) {
@@ -399,6 +406,7 @@ export class FolderTree {
         // dragleave also fires when moving between elements inside the tree; only leaving the tree counts
         if (!this.#element.contains(event.relatedTarget as Node | null)) {
             this.#showDropTarget(null);
+            this.#showMoveError(null, null);
             this.#scheduleExpand(null);
         }
     }
@@ -423,10 +431,56 @@ export class FolderTree {
         }
     }
 
+    /**
+     * A drop refused for a name clash keeps its message on screen until the next click or drag,
+     * so the user can read it. The browser fires dragleave before dragend, which hid it: show it again,
+     * unless the pointer was released outside the tree.
+     */
+    #onDragEnd(event: DragEvent): void {
+        const refusal = this.#refusal;
+        this.#endDrag();
+        const box = this.#element.getBoundingClientRect();
+        const insideTree = event.clientX >= box.left && event.clientX <= box.right
+            && event.clientY >= box.top && event.clientY <= box.bottom;
+        if (refusal && insideTree && event.dataTransfer?.dropEffect === 'none') {
+            this.#showMoveError(refusal.folder, refusal.message);
+        }
+    }
+
     #endDrag(): void {
+        this.#refusal = null;
         this.#dragged = null;
         this.#showDropTarget(null);
         this.#scheduleExpand(null);
+    }
+
+    /**
+     * Explains a refused drop under the folder's row (at the top of the tree for the root),
+     * and outlines the folder in the error color. Null clears both.
+     */
+    #showMoveError(folder: Container | null, message: string | null): void {
+        const shown = this.#element.querySelector('.folder-tree--move-error');
+        if (message && folder === this.#moveErrorFolder && shown) {
+            return; // dragover repeats while the pointer rests: keep the message rather than rebuild it
+        }
+        shown?.remove();
+        this.#moveErrorFolder = message ? folder : null;
+        this.#element.querySelectorAll('.folder-tree--drop-refused').forEach(element => {
+            element.classList.remove('folder-tree--drop-refused');
+        });
+        this.#element.classList.remove('folder-tree--drop-refused');
+        if (!folder || !message) {
+            return;
+        }
+        const error = createElement('div', { class: 'folder-tree--error folder-tree--move-error', role: 'status' }, message);
+        if ('id' in folder) {
+            const li = this.#liOf(folder);
+            li?.classList.add('folder-tree--drop-refused');
+            li?.querySelector(':scope > .folder-tree--row')?.after(error);
+        } else {
+            this.#element.classList.add('folder-tree--drop-refused');
+            this.#element.querySelector('[role="tree"]')?.before(error);
+        }
     }
 
     /** Outlines the folder a drop would go into (the whole tree for the root), or nothing. */

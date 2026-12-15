@@ -117,6 +117,75 @@ for (const layer of ['Schema', 'Data'] as const) {
       expect(await folderOf(inDeepest)).toBe('Deepest, Folder');
     });
 
+    test.describe('a name clash', () => {
+      const moveError = (page: Page) => treeContainer(page, layer).locator('.folder-tree--move-error');
+
+      // Other gets its own "Deep item", so the one in Deepest can't go there
+      test.beforeEach(async ({ page }) => {
+        await row(folder(page, 'Other')).click();
+        await addButton(page, layer, kind).click();
+        await nameInput(page, layer).fill('Deep item');
+        await nameInput(page, layer).press('Enter');
+      });
+
+      const deepItem = (page: Page) => folder(page, 'Deepest').getByRole('treeitem', { name: /^Deep item,/ });
+
+      test('is explained under the folder while hovering it', async ({ page }) => {
+        await startDragging(page, row(deepItem(page)));
+        await moveOnto(page, row(folder(page, 'Other')));
+        await expect(moveError(page)).toHaveText('"Deep item" already exists in this folder.');
+        await expect(moveError(page)).toHaveRole('status');
+        // Right under the folder's row
+        expect(await moveError(page).evaluate((error) => error.previousElementSibling?.parentElement?.getAttribute('aria-label')))
+          .toBe('Other, Folder');
+        await page.mouse.up();
+      });
+
+      test('is explained at the top of the tree for the root', async ({ page }) => {
+        await treeContainer(page, layer).click({ position: await emptySpace(page, layer) });
+        await addButton(page, layer, 'Folder').click();
+        await nameInput(page, layer).fill('Box');
+        await nameInput(page, layer).press('Enter');
+        await row(folder(page, 'Box')).click(); // the next entry goes inside Box
+        await addButton(page, layer, kind).click();
+        await nameInput(page, layer).fill('Root item');
+        await nameInput(page, layer).press('Enter');
+
+        // The second "Root item" in the page is the one at the root, after the folders: a drop on it goes to the root
+        await row(folder(page, 'Box').getByRole('treeitem')).dragTo(row(treeItem(page, layer, 'Root item', kind).last()));
+        await expect(moveError(page)).toHaveText('"Root item" already exists in this folder.');
+        expect(await moveError(page).evaluate((error) => error.nextElementSibling?.getAttribute('role'))).toBe('tree');
+      });
+
+      test('goes away when the pointer moves to a folder that can take the entry', async ({ page }) => {
+        await startDragging(page, row(deepItem(page)));
+        await moveOnto(page, row(folder(page, 'Other')));
+        await expect(moveError(page)).toHaveCount(1);
+        await moveOnto(page, row(folder(page, 'Outer')));
+        await expect(moveError(page)).toHaveCount(0);
+        await page.mouse.up();
+      });
+
+      test('stays after the drop is refused, until the next click', async ({ page }) => {
+        await startDragging(page, row(deepItem(page)));
+        await moveOnto(page, row(folder(page, 'Other')));
+        await page.mouse.up();
+        await expect(moveError(page)).toHaveText('"Deep item" already exists in this folder.');
+        expect(await folderOf(deepItem(page))).toBe('Deepest, Folder');
+
+        await treeContainer(page, layer).click({ position: await emptySpace(page, layer) });
+        await expect(moveError(page)).toHaveCount(0);
+      });
+
+      test('says nothing for moves that are refused for other reasons', async ({ page }) => {
+        await startDragging(page, row(folder(page, 'Outer')));
+        await moveOnto(page, row(folder(page, 'Deepest'))); // into itself
+        await moveOnto(page, row(item(page, 'Root item'))); // where it already is
+        await expect(moveError(page)).toHaveCount(0);
+        await page.mouse.up();
+      });
+    });
+
     test('the folder a drop would go into is outlined while dragging', async ({ page }) => {
       const dropTargets = treeContainer(page, layer).locator('.folder-tree--drop-target');
       await startDragging(page, row(item(page, 'Root item')));
@@ -150,6 +219,21 @@ for (const layer of ['Schema', 'Data'] as const) {
     });
   });
 }
+
+test('visual: a refused drop explains why', async ({ page }) => {
+  await addItem(page, 'Schema', 'Composite', 'Order');
+  await addItem(page, 'Schema', 'Folder', 'Sales');
+  await row(treeItem(page, 'Schema', 'Sales', 'Folder')).click(); // opened, and the next entry goes inside it
+  await addButton(page, 'Schema', 'Enumeration').click();
+  await nameInput(page, 'Schema').fill('order');
+  await nameInput(page, 'Schema').press('Enter');
+
+  await startDragging(page, row(treeItem(page, 'Schema', 'Order', 'Composite')));
+  await moveOnto(page, row(treeItem(page, 'Schema', 'Sales', 'Folder')));
+  await page.mouse.up();
+  await page.mouse.move(0, 0);
+  await expect(treeContainer(page, 'Schema')).toHaveScreenshot('drop-refused-name-clash.png');
+});
 
 test('visual: dragging an entry over a folder', async ({ page }) => {
   await addItem(page, 'Schema', 'Composite', 'Order');

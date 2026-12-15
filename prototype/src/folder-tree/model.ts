@@ -135,6 +135,17 @@ export class FolderTreeModel {
         return !this.isWithin(folder, item) && this.validateName(item.name, folder) === null;
     }
 
+    /**
+     * Why the item can't be moved into the folder, when that's worth telling the user: a name clash.
+     * Null otherwise, including for moves that are refused without explanation (where it already is, into itself).
+     */
+    moveError(item: TreeItem, folder: Container): string | null {
+        if (folder === item.parent || this.isWithin(folder, item)) {
+            return null;
+        }
+        return this.validateName(item.name, folder);
+    }
+
     /** Whether the container is the item itself or anywhere inside it. */
     isWithin(container: Container, item: TreeItem): boolean {
         for (let inside: Container | undefined = container; inside && 'parent' in inside; inside = inside.parent) {

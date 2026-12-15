@@ -59,6 +59,14 @@
         outline-offset: calc(-1 * var(--border-width));
     }
 
+    /* A folder that can't take the dragged entry, with the reason under its row */
+    &.folder-tree--drop-refused,
+    .folder-tree--drop-refused {
+        border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
+        outline: var(--border-width) dashed var(--font-color-error);
+        outline-offset: calc(-1 * var(--border-width));
+    }
+
     .folder-tree--row {
         align-items: center;
         border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));

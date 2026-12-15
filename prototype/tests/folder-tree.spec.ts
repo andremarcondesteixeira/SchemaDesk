@@ -153,8 +153,8 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
 
       expect(await treeItemNames(page, layer)).toEqual([
         'Omega, Folder',
-        `Alpha, ${secondKind}`,
-        `Zeta, ${firstKind}`,
+        `Alpha, ${secondKind}, unsaved`,
+        `Zeta, ${firstKind}, unsaved`,
       ]);
     });
 
@@ -164,7 +164,11 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
       await addItem(page, layer, kind, 'item 2');
       await addItem(page, layer, kind, 'Item 1');
 
-      expect(await treeItemNames(page, layer)).toEqual([`Item 1, ${kind}`, `item 2, ${kind}`, `Item 10, ${kind}`]);
+      expect(await treeItemNames(page, layer)).toEqual([
+        `Item 1, ${kind}, unsaved`,
+        `item 2, ${kind}, unsaved`,
+        `Item 10, ${kind}, unsaved`,
+      ]);
     });
 
     test('an expanded empty folder shows "Empty"', async ({ page }) => {
@@ -453,7 +457,7 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
       await row(treeItem(page, layer, 'Inner', 'Folder')).click(); // expands Inner, so its chevron points down
 
       const box = async (locator: Locator) => (await locator.boundingBox())!;
-      const icon = (item: Locator) => row(item).locator(':scope > svg:not(.folder-tree--chevron)');
+      const icon = (item: Locator) => row(item).locator('.folder-tree--icon');
       const outer = row(treeItem(page, layer, 'Outer', 'Folder'));
       const outerIcon = await box(icon(treeItem(page, layer, 'Outer', 'Folder')));
       const outerName = await box(outer.locator('.folder-tree--name'));

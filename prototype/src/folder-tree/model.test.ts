@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FolderTreeModel, isFolder, type FolderItem, type TreeItem } from './model';
+import { describeItem, FolderTreeModel, isFolder, type FolderItem, type TreeItem } from './model';
 
 // The model has no DOM, so these run in plain Node.
 
@@ -36,6 +36,12 @@ describe('add', () => {
         const second = model.add('composite', 'B', model.root);
         expect(first.id).toMatch(/^Schema-Tree-item-/);
         expect(second.id).not.toBe(first.id);
+    });
+
+    it('starts entries unsaved, but not folders, which have nothing to save', () => {
+        expect(model.add('composite', 'Order', model.root).unsaved).toBe(true);
+        expect(model.add('enumeration', 'Status', model.root).unsaved).toBe(true);
+        expect(model.add('folder', 'Sales', model.root).unsaved).toBe(false);
     });
 
     it('creates folders empty and collapsed', () => {
@@ -180,5 +186,12 @@ describe('folderFor', () => {
     it('is the root for an item in the root', () => {
         const item = model.add('composite', 'Order', model.root);
         expect(model.folderFor(item)).toBe(model.root);
+    });
+});
+
+describe('describeItem', () => {
+    it('gives the name and kind, and says when the item is unsaved', () => {
+        expect(describeItem(model.add('folder', 'Sales', model.root))).toBe('Sales, Folder');
+        expect(describeItem(model.add('composite', 'Order', model.root))).toBe('Order, Composite, unsaved');
     });
 });

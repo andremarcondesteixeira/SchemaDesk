@@ -1,6 +1,5 @@
 /* The Schema and Data folder trees (behavior: src/folder-tree/) */
 .folder-tree {
-    --icon-size: 16px;
     --chevron-width: 8px;
     /* Each nesting level shifts by one icon + gap, so a child's icon starts where its folder's name starts */
     --nesting-indent: calc(var(--icon-size) + var(--space-xs));
@@ -24,17 +23,6 @@
         ul {
             padding-left: var(--nesting-indent);
         }
-    }
-
-    svg {
-        fill: none;
-        flex: none;
-        height: var(--icon-size);
-        stroke: currentColor;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        stroke-width: 1.25;
-        width: var(--icon-size);
     }
 
     [role="treeitem"] {

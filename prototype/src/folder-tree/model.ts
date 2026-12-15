@@ -10,6 +10,8 @@ interface BaseItem {
     kind: ItemKind;
     name: string;
     parent: Container;
+    /** True until the entry is saved. Folders only organize entries, so they're never unsaved. */
+    unsaved: boolean;
 }
 
 export interface FolderItem extends BaseItem {
@@ -28,6 +30,12 @@ export type Container = RootFolder | FolderItem;
 
 export function isFolder(item: TreeItem): item is FolderItem {
     return item.children !== undefined;
+}
+
+/** The accessible name of an item, wherever it's shown: "Order, Composite" or "Order, Composite, unsaved". */
+export function describeItem(item: TreeItem): string {
+    const description = `${item.name}, ${FOLDER_TREE_KINDS[item.kind].label}`;
+    return item.unsaved ? `${description}, unsaved` : description;
 }
 
 // Natural order: "Item 2" before "Item 10", ignoring case
@@ -73,10 +81,13 @@ export class FolderTreeModel {
         }
     }
 
+    /** Adds an item; anything but a folder starts unsaved. */
     add(kind: ItemKind, name: string, parent: Container): TreeItem {
         this.assertAllowedKind(kind);
-        const base = { id: `${this.#idPrefix}-item-${this.#nextId++}`, kind, name, parent };
-        const item: TreeItem = FOLDER_TREE_KINDS[kind].isFolder ? { ...base, children: [], expanded: false } : base;
+        const id = `${this.#idPrefix}-item-${this.#nextId++}`;
+        const item: TreeItem = FOLDER_TREE_KINDS[kind].isFolder
+            ? { id, kind, name, parent, unsaved: false, children: [], expanded: false }
+            : { id, kind, name, parent, unsaved: true };
         parent.children.push(item);
         this.#itemsById.set(item.id, item);
         return item;

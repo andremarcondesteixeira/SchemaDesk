@@ -1,24 +1,36 @@
 // Entry point: connects the page's markup to its behavior.
 import { requireElement, requireElementById } from './dom';
+import { EntryTabs } from './entry-tabs';
 import { FolderTree } from './folder-tree/folder-tree';
 import { isItemKind } from './folder-tree/kinds';
+import { isFolder, type TreeItem } from './folder-tree/model';
 import { setUpResizeHandle } from './resize-handle';
 import { setUpTabs } from './tabs';
 
-document.querySelectorAll<HTMLElement>('.tab-panel--header').forEach(setUpTabs);
+setUpTabs(requireElement('#Left-Panel .tab-panel--header'));
+const entryTabs = new EntryTabs(requireElementById('Main-Panel'));
 
 setUpResizeHandle(requireElement('.resize-handle'));
+
+// A new entry opens right away, so the user can start editing it; folders have nothing to edit
+function openUnlessFolder(item: TreeItem) {
+    if (!isFolder(item)) {
+        entryTabs.open(item);
+    }
+}
 
 const folderTrees: Record<string, FolderTree> = {
     'Schema-Tree': new FolderTree(requireElementById('Schema-Tree'), {
         label: 'Schema',
         kinds: ['folder', 'composite', 'enumeration'],
         emptyMessage: 'No schema items yet.',
+        onCreate: openUnlessFolder,
     }),
     'Data-Tree': new FolderTree(requireElementById('Data-Tree'), {
         label: 'Data',
         kinds: ['folder', 'collection', 'chart'],
         emptyMessage: 'No data items yet.',
+        onCreate: openUnlessFolder,
     }),
 };
 

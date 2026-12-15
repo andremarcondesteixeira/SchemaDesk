@@ -21,6 +21,9 @@
         <symbol id="icon-chevron" viewBox="4 0 8 16">
             <path d="M6 4l4 4-4 4" />
         </symbol>
+        <symbol id="icon-unsaved" viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="3.5" fill="currentColor" stroke="none" />
+        </symbol>
         <symbol id="icon-folder" viewBox="0 0 16 16">
             <path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13z" />
         </symbol>
@@ -78,8 +81,12 @@
             <circle cx="6" cy="11" r="1.25" />
         </svg>
     </div>
-    <section class="tab-panel tab-panel_main">
-        ...
+    <section class="tab-panel tab-panel_main" id="Main-Panel">
+        <!-- Tabs are added as entries are opened (src/entry-tabs.ts) -->
+        <nav class="tab-panel--header">
+            <ul role="tablist" aria-label="Open entries"></ul>
+        </nav>
+        <p class="tab-panel--placeholder tab-panel--no-tabs">No entry open.</p>
     </section>
 </body>
 </html>

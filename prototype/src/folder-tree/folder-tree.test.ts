@@ -80,8 +80,19 @@ describe('rendering', () => {
     });
 
     it('names each item after its name and kind', () => {
+        add('folder', 'Sales');
+        expect(treeItems()[0]?.getAttribute('aria-label')).toBe('Sales, Folder');
+    });
+
+    it('marks a new entry as unsaved, in its name and with an icon after it', () => {
         add('composite', 'Order');
-        expect(treeItems()[0]?.getAttribute('aria-label')).toBe('Order, Composite');
+        expect(treeItem('Order').getAttribute('aria-label')).toBe('Order, Composite, unsaved');
+        expect(row('Order').lastElementChild?.matches('.unsaved-indicator')).toBe(true);
+    });
+
+    it('never marks a folder as unsaved', () => {
+        add('folder', 'Sales');
+        expect(row('Sales').querySelector('.unsaved-indicator')).toBeNull();
     });
 
     it('gives folders a chevron and an expanded state', () => {
@@ -114,7 +125,7 @@ describe('rendering', () => {
         row('Sales').click();
         add('composite', 'Order');
         const group = treeItem('Sales').querySelector(':scope > ul[role="group"]');
-        expect(group?.querySelector('[role="treeitem"]')?.getAttribute('aria-label')).toBe('Order, Composite');
+        expect(group?.querySelector('[role="treeitem"]')?.getAttribute('aria-label')).toBe('Order, Composite, unsaved');
     });
 
     it('shows "Empty" inside an expanded empty folder', () => {
@@ -154,6 +165,32 @@ describe('creating an entry', () => {
         press(nameInput()!, 'Enter');
         expect(rootEntries()).toEqual(['Order']);
         expect(nameInput()).toBeNull();
+    });
+
+    it('reports the added entry to onCreate, once', () => {
+        const created: string[] = [];
+        tree = new FolderTree(container, {
+            label: 'Schema',
+            kinds: ['folder', 'composite', 'enumeration'],
+            emptyMessage: 'Nothing yet.',
+            onCreate: item => created.push(`${item.name} (${item.kind})`),
+        });
+        add('composite', 'Order');
+        add('folder', 'Sales');
+        expect(created).toEqual(['Order (composite)', 'Sales (folder)']);
+    });
+
+    it('does not report anything to onCreate for a rejected name or a cancel', () => {
+        const created: string[] = [];
+        tree = new FolderTree(container, {
+            label: 'Schema',
+            kinds: ['folder', 'composite', 'enumeration'],
+            emptyMessage: 'Nothing yet.',
+            onCreate: item => created.push(item.name),
+        });
+        add('composite', '');
+        press(nameInput()!, 'Escape');
+        expect(created).toEqual([]);
     });
 
     it('returns focus to the button after adding', () => {
@@ -355,7 +392,7 @@ describe('keyboard', () => {
 
     it('ArrowDown and ArrowUp move between items', () => {
         press(treeItem('Sales'), 'ArrowDown');
-        expect(focusedName()).toBe('Alpha, Composite');
+        expect(focusedName()).toBe('Alpha, Composite, unsaved');
         press(treeItem('Alpha'), 'ArrowUp');
         expect(focusedName()).toBe('Sales, Folder');
     });
@@ -365,12 +402,12 @@ describe('keyboard', () => {
         expect(focusedName()).toBe('Sales, Folder');
         treeItem('Beta').focus();
         press(treeItem('Beta'), 'ArrowDown');
-        expect(focusedName()).toBe('Beta, Composite');
+        expect(focusedName()).toBe('Beta, Composite, unsaved');
     });
 
     it('Home and End move to the first and last item', () => {
         press(treeItem('Sales'), 'End');
-        expect(focusedName()).toBe('Beta, Composite');
+        expect(focusedName()).toBe('Beta, Composite, unsaved');
         press(treeItem('Beta'), 'Home');
         expect(focusedName()).toBe('Sales, Folder');
     });
@@ -391,7 +428,7 @@ describe('keyboard', () => {
         add('composite', 'Inside');
         treeItem('Sales').focus();
         press(treeItem('Sales'), 'ArrowRight');
-        expect(focusedName()).toBe('Inside, Composite');
+        expect(focusedName()).toBe('Inside, Composite, unsaved');
     });
 
     it('ArrowLeft closes an open folder', () => {

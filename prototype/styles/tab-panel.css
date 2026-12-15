@@ -1,4 +1,4 @@
-/* Panels with a tab header (behavior: src/tabs.js) */
+/* Panels with a tab header (behavior: src/tabs.ts) */
 .tab-panel {
     border: var(--border-default);
     border-radius: var(--border-radius-default);
@@ -28,6 +28,20 @@
 
     &.tab-panel_main {
         flex: 1;
+
+        /* No header until the first entry is opened; the "No entry open" message until then */
+        &:not(:has([role="tab"])) .tab-panel--header,
+        &:has([role="tab"]) .tab-panel--no-tabs {
+            display: none;
+        }
+
+        /* Each tab is only as wide as its icon, name and unsaved dot, up to a limit */
+        .tab-panel--header a {
+            align-items: center;
+            display: flex;
+            gap: var(--space-xs);
+            max-width: 16rem;
+        }
     }
 
     .tab-panel--header {
@@ -55,6 +69,18 @@
                 }
             }
         }
+    }
+
+    .tab-panel--tab-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .tab-panel--placeholder {
+        color: var(--font-color-muted);
+        margin: 0;
+        padding: var(--space-xs) var(--space-sm);
     }
 
     .tab-panel--content {

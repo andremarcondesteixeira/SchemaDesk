@@ -1,6 +1,6 @@
-import { createElement, createIcon } from '../dom';
+import { createElement, createIcon, createUnsavedIndicator } from '../dom';
 import { FOLDER_TREE_KINDS, type ItemKind } from './kinds';
-import { type Container, FolderTreeModel, isFolder, type TreeItem } from './model';
+import { type Container, describeItem, FolderTreeModel, isFolder, type TreeItem } from './model';
 import { createNameInput } from './name-input';
 
 export interface FolderTreeOptions {
@@ -10,6 +10,8 @@ export interface FolderTreeOptions {
     kinds: readonly ItemKind[];
     /** Shown while the tree has no items */
     emptyMessage: string;
+    /** Called after the user adds an entry */
+    onCreate?: (item: TreeItem) => void;
 }
 
 /** The entry being named: where it goes, what it is, and where focus returns afterwards. */
@@ -29,12 +31,14 @@ export class FolderTree {
     readonly #label: string;
     readonly #emptyMessage: string;
     readonly #model: FolderTreeModel;
+    readonly #onCreate: (item: TreeItem) => void;
     #selectedId: string | null = null;
     #focusedId: string | null = null; // the item the user last focused; decides where new entries go
     #pending: PendingEntry | null = null;
 
-    constructor(element: HTMLElement, { label, kinds, emptyMessage }: FolderTreeOptions) {
+    constructor(element: HTMLElement, { label, kinds, emptyMessage, onCreate = () => {} }: FolderTreeOptions) {
         this.#element = element;
+        this.#onCreate = onCreate;
         this.#label = label;
         this.#emptyMessage = emptyMessage;
         this.#model = new FolderTreeModel({ label, kinds, idPrefix: element.id });
@@ -66,10 +70,11 @@ export class FolderTree {
         }
 
         this.#pending = null;
-        this.#model.add(pending.kind, name, pending.parent);
+        const item = this.#model.add(pending.kind, name, pending.parent);
         this.#render();
         // Back to the button, so the next entry goes into the same folder
         pending.returnFocusTo?.focus();
+        this.#onCreate(item);
         return null;
     }
 
@@ -131,7 +136,7 @@ export class FolderTree {
             role: 'treeitem',
             'data-id': item.id,
             // Explicit name: otherwise it would include the names of all nested items
-            'aria-label': `${item.name}, ${kind.label}`,
+            'aria-label': describeItem(item),
             'aria-selected': String(item.id === this.#selectedId),
         });
 
@@ -140,8 +145,9 @@ export class FolderTree {
 
         li.append(createElement('div', { class: 'folder-tree--row' },
             ...chevron,
-            createIcon(kind.icon),
-            createElement('span', { class: 'folder-tree--name' }, item.name)));
+            createIcon(kind.icon, 'folder-tree--icon'),
+            createElement('span', { class: 'folder-tree--name' }, item.name),
+            ...(item.unsaved ? [createUnsavedIndicator()] : [])));
 
         if (isFolder(item)) {
             li.setAttribute('aria-expanded', String(item.expanded));

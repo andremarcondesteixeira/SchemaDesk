@@ -35,3 +35,20 @@ button {
     flex-wrap: wrap;
     gap: var(--space-xs);
 }
+
+/* Icons drawn from the <symbol>s in prototype.html (created by createIcon in src/dom.ts) */
+.icon {
+    fill: none;
+    flex: none;
+    height: var(--icon-size);
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.25;
+    width: var(--icon-size);
+}
+
+/* Marks an entry with changes that aren't saved yet */
+.unsaved-indicator {
+    color: var(--font-color-default);
+}

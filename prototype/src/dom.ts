@@ -19,13 +19,16 @@ const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 export function createIcon(id: string, className?: string): SVGSVGElement {
     const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
     svg.setAttribute('aria-hidden', 'true');
-    if (className) {
-        svg.setAttribute('class', className);
-    }
+    svg.setAttribute('class', className ? `icon ${className}` : 'icon');
     const use = document.createElementNS(SVG_NAMESPACE, 'use');
     use.setAttribute('href', `#${id}`);
     svg.append(use);
     return svg;
+}
+
+/** The dot marking an entry that isn't saved yet. Hidden like every icon: the entry's accessible name says "unsaved". */
+export function createUnsavedIndicator(): SVGSVGElement {
+    return createIcon('icon-unsaved', 'unsaved-indicator');
 }
 
 /** Like getElementById, but fails loudly when the markup is missing the element. */

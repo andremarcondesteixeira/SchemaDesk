@@ -41,10 +41,11 @@ export const navigationPanel = (page: Page) => page.locator('.tab-panel_navigati
 export const mainPanel = (page: Page) => page.locator('.tab-panel_main');
 export const resizeHandle = (page: Page) => page.getByRole('separator', { name: 'Resize panels' });
 
-export const layerTab = (page: Page, layer: Layer) => page.getByRole('tab', { name: layer });
+// exact: an entry's tab in the main panel may have "Schema" or "Data" in its name
+export const layerTab = (page: Page, layer: Layer) => page.getByRole('tab', { name: layer, exact: true });
 // includeHidden: the unselected panel must still be found, so tests can assert that it is hidden
 export const layerPanel = (page: Page, layer: Layer) =>
-  page.getByRole('tabpanel', { name: layer, includeHidden: true });
+  page.getByRole('tabpanel', { name: layer, exact: true, includeHidden: true });
 
 export async function selectLayer(page: Page, layer: Layer) {
   await layerTab(page, layer).click();
@@ -56,8 +57,18 @@ export const addButton = (page: Page, layer: Layer, kind: string) =>
 export const tree = (page: Page, layer: Layer) => page.getByRole('tree', { name: layer });
 export const treeContainer = (page: Page, layer: Layer) => page.locator(`#${layer}-Tree`);
 export const treeItems = (page: Page, layer: Layer) => tree(page, layer).getByRole('treeitem');
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** An item's accessible name: "Order, Composite", plus ", unsaved" for an entry that isn't saved yet. */
+export const itemName = (name: string, kind: string) => new RegExp(`^${escapeRegExp(`${name}, ${kind}`)}(, unsaved)?$`);
+
 export const treeItem = (page: Page, layer: Layer, name: string, kind: string) =>
-  tree(page, layer).getByRole('treeitem', { name: `${name}, ${kind}`, exact: true });
+  tree(page, layer).getByRole('treeitem', { name: itemName(name, kind) });
+
+// The main panel: one tab per open entry
+export const entryTabs = (page: Page) => mainPanel(page).getByRole('tab');
+export const entryTab = (page: Page, name: string, kind: string) =>
+  mainPanel(page).getByRole('tab', { name: itemName(name, kind) });
 
 export const nameInput = (page: Page, layer: Layer) => treeContainer(page, layer).getByRole('textbox');
 export const nameError = (page: Page, layer: Layer) => treeContainer(page, layer).locator('.folder-tree--error');

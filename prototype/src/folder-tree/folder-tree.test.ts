@@ -550,3 +550,36 @@ describe('select', () => {
         expect(document.activeElement).toBe(button);
     });
 });
+
+describe('discardChanges', () => {
+    const idOf = (name: string) => treeItem(name).dataset.id!;
+
+    it('removes a new entry from the tree', () => {
+        add('composite', 'Order');
+        add('enumeration', 'Status');
+        tree.discardChanges(idOf('Order'));
+        expect(rootEntries()).toEqual(['Status']);
+    });
+
+    it('shows the empty message once the last entry is gone', () => {
+        add('composite', 'Order');
+        tree.discardChanges(idOf('Order'));
+        expect(container.textContent).toBe('Nothing yet.');
+    });
+
+    it('ignores an id that is not in this tree', () => {
+        add('composite', 'Order');
+        tree.discardChanges('Other-Tree-item-1');
+        expect(rootEntries()).toEqual(['Order']);
+    });
+
+    it('keeps new entries going into the folder the removed entry was in', () => {
+        add('folder', 'Sales');
+        press(treeItem('Sales'), 'ArrowRight'); // focuses and opens Sales
+        add('composite', 'Order');
+        row('Order').click(); // focuses Order
+        tree.discardChanges(idOf('Order'));
+        add('enumeration', 'Status');
+        expect(folderEntries('Sales')).toEqual(['Status']);
+    });
+});

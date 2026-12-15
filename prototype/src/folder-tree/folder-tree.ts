@@ -1,6 +1,6 @@
 import { createElement, createIcon, createUnsavedIndicator } from '../dom';
 import { FOLDER_TREE_KINDS, type ItemKind } from './kinds';
-import { type Container, describeItem, FolderTreeModel, isFolder, type LeafItem, type TreeItem } from './model';
+import { type Container, describeItem, FolderTreeModel, isFolder, isUnsaved, type LeafItem, type TreeItem } from './model';
 import { createNameInput } from './name-input';
 
 export interface FolderTreeOptions {
@@ -91,6 +91,26 @@ export class FolderTree {
         }
     }
 
+    /**
+     * Throws away the item's unsaved changes, if it's in this tree: a new entry is removed,
+     * a modified one keeps its place and is no longer marked unsaved.
+     */
+    discardChanges(itemId: string): void {
+        const item = this.#model.get(itemId);
+        if (!item) {
+            return;
+        }
+        this.#model.discardChanges(item);
+        if (this.#model.get(this.#selectedId) === undefined) {
+            this.#selectedId = null;
+        }
+        if (this.#focusedId === item.id && this.#model.get(item.id) === undefined) {
+            // New entries keep going into the folder the removed entry was in
+            this.#focusedId = 'id' in item.parent ? item.parent.id : null;
+        }
+        this.#render();
+    }
+
     #commit(pending: PendingEntry, name: string): string | null {
         const error = this.#model.validateName(name, pending.parent);
         if (error) {
@@ -175,7 +195,7 @@ export class FolderTree {
             ...chevron,
             createIcon(kind.icon, 'folder-tree--icon'),
             createElement('span', { class: 'folder-tree--name' }, item.name),
-            ...(item.unsaved ? [createUnsavedIndicator()] : [])));
+            ...(isUnsaved(item) ? [createUnsavedIndicator()] : [])));
 
         if (isFolder(item)) {
             li.setAttribute('aria-expanded', String(item.expanded));

@@ -1,6 +1,7 @@
 import {
   addButton,
   addItem,
+  EMPTY_MESSAGES,
   entryTab,
   entryTabs,
   expect,
@@ -8,10 +9,11 @@ import {
   mainPanel,
   selectLayer,
   test,
+  treeContainer,
   treeItem,
   type Layer,
 } from './helpers';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 const row = (item: Locator) => item.locator(':scope > .folder-tree--row');
 
@@ -172,6 +174,85 @@ test.describe('the selected tab\'s entry is highlighted in the tree', () => {
     await isSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
     await expect(treeItem(page, 'Schema', 'Order', 'Composite')).toBeFocused();
   });
+});
+
+test.describe('closing a tab', () => {
+  const closeButton = (page: Page, name: string, kind: string) =>
+    mainPanel(page).getByRole('button', { name: new RegExp(`^Close ${name}, ${kind}`) });
+
+  test.beforeEach(async ({ page }) => {
+    await addItem(page, 'Schema', 'Composite', 'Order');
+    await addItem(page, 'Schema', 'Enumeration', 'Status');
+    await addItem(page, 'Schema', 'Composite', 'Total');
+  });
+
+  test('the close button is the rightmost part of the tab, after the unsaved dot', async ({ page }) => {
+    const chip = entryTab(page, 'Status', 'Enumeration').locator('..');
+    const dot = (await entryTab(page, 'Status', 'Enumeration').locator('.unsaved-indicator').boundingBox())!;
+    const close = (await closeButton(page, 'Status', 'Enumeration').boundingBox())!;
+    const chipBox = (await chip.boundingBox())!;
+    expect(close.x).toBeGreaterThan(dot.x + dot.width);
+    expect(chipBox.x + chipBox.width - (close.x + close.width)).toBeLessThanOrEqual(5); // only the chip's padding and border
+  });
+
+  test("closing a new entry's tab removes the tab and the entry", async ({ page }) => {
+    await closeButton(page, 'Status', 'Enumeration').click();
+    await expect(entryTab(page, 'Status', 'Enumeration')).toHaveCount(0);
+    await expect(mainPanel(page).getByText('Enumeration "Status"')).toHaveCount(0);
+    await expect(treeItem(page, 'Schema', 'Status', 'Enumeration')).toHaveCount(0);
+    await expect(entryTabs(page)).toHaveCount(2);
+  });
+
+  test('closing the selected tab selects the one to its right', async ({ page }) => {
+    await entryTab(page, 'Status', 'Enumeration').click();
+    await closeButton(page, 'Status', 'Enumeration').click();
+    await expect(entryTab(page, 'Total', 'Composite')).toHaveAttribute('aria-selected', 'true');
+    await expect(treeItem(page, 'Schema', 'Total', 'Composite')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('closing the last tab selects the one to its left', async ({ page }) => {
+    await closeButton(page, 'Total', 'Composite').click();
+    await expect(entryTab(page, 'Status', 'Enumeration')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('closing a tab that is not selected keeps the selection', async ({ page }) => {
+    await closeButton(page, 'Order', 'Composite').click();
+    await expect(entryTab(page, 'Total', 'Composite')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('Delete closes the focused tab and moves focus to the newly selected one', async ({ page }) => {
+    await entryTab(page, 'Total', 'Composite').focus();
+    await page.keyboard.press('Delete');
+    await expect(treeItem(page, 'Schema', 'Total', 'Composite')).toHaveCount(0);
+    await expect(entryTab(page, 'Status', 'Enumeration')).toBeFocused();
+  });
+
+  test('the close button is not a Tab stop', async ({ page }) => {
+    await entryTab(page, 'Total', 'Composite').focus();
+    await page.keyboard.press('Tab');
+    await expect(closeButton(page, 'Total', 'Composite')).not.toBeFocused();
+  });
+
+  test('closing every tab brings back the empty panel and clears the tree highlight', async ({ page }) => {
+    for (const [name, kind] of [['Order', 'Composite'], ['Status', 'Enumeration'], ['Total', 'Composite']]) {
+      await closeButton(page, name!, kind!).click();
+    }
+    await expect(entryTabs(page)).toHaveCount(0);
+    await expect(mainPanel(page)).toHaveText('No entry open.');
+    await expect(treeContainer(page, 'Schema')).toHaveText(EMPTY_MESSAGES.Schema);
+  });
+
+  test('a closed entry can be created again with the same name', async ({ page }) => {
+    await closeButton(page, 'Order', 'Composite').click();
+    await addItem(page, 'Schema', 'Composite', 'Order');
+    await expect(entryTab(page, 'Order', 'Composite')).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+test("closing a Data entry's tab removes it from the Data tree", async ({ page }) => {
+  await addItem(page, 'Data', 'Chart', 'Sales');
+  await mainPanel(page).getByRole('button', { name: /^Close Sales, Chart/ }).click();
+  await expect(treeContainer(page, 'Data')).toHaveText(EMPTY_MESSAGES.Data);
 });
 
 test('entries from both layers open side by side', async ({ page }) => {

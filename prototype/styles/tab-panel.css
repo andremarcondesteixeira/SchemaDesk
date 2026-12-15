@@ -35,12 +35,49 @@
             display: none;
         }
 
-        /* Each tab is only as wide as its icon, name and unsaved dot, up to a limit */
-        .tab-panel--header a {
+        /*
+         * Each chip holds a tab and its close button, and is only as wide as they are, up to a limit.
+         * The chip, not the tab, draws the border and the selected background, so they cover the button too.
+         */
+        .tab-panel--chip {
             align-items: center;
+            border: var(--border-default);
+            border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
             display: flex;
-            gap: var(--space-xs);
             max-width: 16rem;
+            padding-right: var(--space-xs);
+
+            &:has([aria-selected="true"]) {
+                background-color: var(--background-color-active);
+                border-color: var(--border-color-active);
+            }
+
+            a {
+                align-items: center;
+                border: none;
+                display: flex;
+                gap: var(--space-xs);
+                min-width: 0;
+                padding-right: var(--space-xs);
+
+                &[aria-selected="true"] {
+                    background-color: transparent;
+                }
+            }
+        }
+
+        /* After the unsaved dot, at the right end of the chip */
+        .tab-panel--close {
+            border: none;
+            color: var(--font-color-muted);
+            display: flex;
+            flex: none;
+            padding: 0;
+
+            &:hover {
+                background-color: var(--background-color-hover);
+                color: var(--font-color-default);
+            }
         }
     }
 

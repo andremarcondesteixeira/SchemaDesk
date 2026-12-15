@@ -38,10 +38,10 @@ describe('add', () => {
         expect(second.id).not.toBe(first.id);
     });
 
-    it('starts entries unsaved, but not folders, which have nothing to save', () => {
-        expect(model.add('composite', 'Order', model.root).unsaved).toBe(true);
-        expect(model.add('enumeration', 'Status', model.root).unsaved).toBe(true);
-        expect(model.add('folder', 'Sales', model.root).unsaved).toBe(false);
+    it('starts entries new, so unsaved, but not folders, which have nothing to save', () => {
+        expect(model.add('composite', 'Order', model.root).saveState).toBe('new');
+        expect(model.add('enumeration', 'Status', model.root).saveState).toBe('new');
+        expect(model.add('folder', 'Sales', model.root).saveState).toBe('saved');
     });
 
     it('creates folders empty and collapsed', () => {
@@ -193,5 +193,47 @@ describe('describeItem', () => {
     it('gives the name and kind, and says when the item is unsaved', () => {
         expect(describeItem(model.add('folder', 'Sales', model.root))).toBe('Sales, Folder');
         expect(describeItem(model.add('composite', 'Order', model.root))).toBe('Order, Composite, unsaved');
+    });
+});
+
+describe('remove', () => {
+    it('takes the item out of its folder and forgets its id', () => {
+        const item = model.add('composite', 'Order', model.root);
+        model.remove(item);
+        expect(model.root.children).toEqual([]);
+        expect(model.get(item.id)).toBeUndefined();
+    });
+
+    it('forgets everything inside a removed folder', () => {
+        const folder = model.add('folder', 'Sales', model.root) as FolderItem;
+        const inside = model.add('composite', 'Order', folder);
+        model.remove(folder);
+        expect(model.get(inside.id)).toBeUndefined();
+    });
+});
+
+describe('discardChanges', () => {
+    it('removes a new entry, since it was never saved', () => {
+        const item = model.add('composite', 'Order', model.root);
+        model.discardChanges(item);
+        expect(model.root.children).toEqual([]);
+        expect(model.get(item.id)).toBeUndefined();
+    });
+
+    it('keeps a modified entry, and marks it saved again', () => {
+        const item = model.add('composite', 'Order', model.root);
+        item.saveState = 'modified'; // what saving and then editing will do
+        model.discardChanges(item);
+        expect(model.root.children).toEqual([item]);
+        expect(item.saveState).toBe('saved');
+        expect(describeItem(item)).toBe('Order, Composite');
+    });
+
+    it('leaves a saved entry as it is', () => {
+        const item = model.add('composite', 'Order', model.root);
+        item.saveState = 'saved';
+        model.discardChanges(item);
+        expect(model.root.children).toEqual([item]);
+        expect(item.saveState).toBe('saved');
     });
 });

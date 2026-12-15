@@ -5,13 +5,18 @@ export interface RootFolder {
     children: TreeItem[];
 }
 
+/**
+ * new: created and never saved. modified: saved before, with changes that aren't saved yet. saved: nothing to save.
+ * Folders only organize entries, so they're always saved.
+ */
+export type SaveState = 'new' | 'modified' | 'saved';
+
 interface BaseItem {
     id: string;
     kind: ItemKind;
     name: string;
     parent: Container;
-    /** True until the entry is saved. Folders only organize entries, so they're never unsaved. */
-    unsaved: boolean;
+    saveState: SaveState;
 }
 
 export interface FolderItem extends BaseItem {
@@ -32,10 +37,14 @@ export function isFolder(item: TreeItem): item is FolderItem {
     return item.children !== undefined;
 }
 
+export function isUnsaved(item: TreeItem): boolean {
+    return item.saveState !== 'saved';
+}
+
 /** The accessible name of an item, wherever it's shown: "Order, Composite" or "Order, Composite, unsaved". */
 export function describeItem(item: TreeItem): string {
     const description = `${item.name}, ${FOLDER_TREE_KINDS[item.kind].label}`;
-    return item.unsaved ? `${description}, unsaved` : description;
+    return isUnsaved(item) ? `${description}, unsaved` : description;
 }
 
 // Natural order: "Item 2" before "Item 10", ignoring case
@@ -81,16 +90,38 @@ export class FolderTreeModel {
         }
     }
 
-    /** Adds an item; anything but a folder starts unsaved. */
+    /** Adds an item; anything but a folder starts new, so unsaved. */
     add(kind: ItemKind, name: string, parent: Container): TreeItem {
         this.assertAllowedKind(kind);
         const id = `${this.#idPrefix}-item-${this.#nextId++}`;
         const item: TreeItem = FOLDER_TREE_KINDS[kind].isFolder
-            ? { id, kind, name, parent, unsaved: false, children: [], expanded: false }
-            : { id, kind, name, parent, unsaved: true };
+            ? { id, kind, name, parent, saveState: 'saved', children: [], expanded: false }
+            : { id, kind, name, parent, saveState: 'new' };
         parent.children.push(item);
         this.#itemsById.set(item.id, item);
         return item;
+    }
+
+    /** Removes the item, and everything in it if it's a folder. */
+    remove(item: TreeItem): void {
+        item.parent.children = item.parent.children.filter(child => child !== item);
+        const forget = (removed: TreeItem) => {
+            this.#itemsById.delete(removed.id);
+            removed.children?.forEach(forget);
+        };
+        forget(item);
+    }
+
+    /**
+     * Throws away what isn't saved: a new entry was never saved, so it's removed;
+     * a modified one goes back to how it was last saved.
+     */
+    discardChanges(item: TreeItem): void {
+        if (item.saveState === 'new') {
+            this.remove(item);
+        } else {
+            item.saveState = 'saved';
+        }
     }
 
     /** Returns an error message, or null when the name can be used in the folder. */

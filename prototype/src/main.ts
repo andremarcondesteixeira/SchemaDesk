@@ -11,6 +11,8 @@ setUpTabs(requireElement('#Left-Panel .tab-panel--header'));
 // The selected tab's entry is the one highlighted in the trees; the tree without it highlights nothing
 const entryTabs = new EntryTabs(requireElementById('Main-Panel'), {
     onSelect: itemId => Object.values(folderTrees).forEach(tree => tree.select(itemId)),
+    // Closing a tab doesn't save: a new entry disappears, a modified one goes back to how it was saved
+    onClose: itemId => Object.values(folderTrees).forEach(tree => tree.discardChanges(itemId)),
 });
 
 setUpResizeHandle(requireElement('.resize-handle'));

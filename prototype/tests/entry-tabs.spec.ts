@@ -6,10 +6,14 @@ import {
   expect,
   LAYER_KINDS,
   mainPanel,
+  selectLayer,
   test,
   treeItem,
   type Layer,
 } from './helpers';
+import type { Locator } from '@playwright/test';
+
+const row = (item: Locator) => item.locator(':scope > .folder-tree--row');
 
 const LAYERS: Layer[] = ['Schema', 'Data'];
 
@@ -59,6 +63,52 @@ for (const layer of LAYERS) {
     });
   });
 }
+
+test.describe('opening an existing entry from the tree', () => {
+  test.beforeEach(async ({ page }) => {
+    await addItem(page, 'Schema', 'Composite', 'Order');
+    await addItem(page, 'Schema', 'Enumeration', 'Status'); // selected, so Order's tab isn't
+  });
+
+  test('clicking it selects its tab', async ({ page }) => {
+    await row(treeItem(page, 'Schema', 'Order', 'Composite')).click();
+    await expect(entryTab(page, 'Order', 'Composite')).toHaveAttribute('aria-selected', 'true');
+    await expect(mainPanel(page).getByText('Composite "Order"')).toBeVisible();
+  });
+
+  test('it never gets a second tab', async ({ page }) => {
+    await row(treeItem(page, 'Schema', 'Order', 'Composite')).click();
+    await row(treeItem(page, 'Schema', 'Order', 'Composite')).click();
+    await expect(entryTabs(page)).toHaveCount(2);
+  });
+
+  test('Enter opens it, and focus stays in the tree', async ({ page }) => {
+    await treeItem(page, 'Schema', 'Order', 'Composite').focus();
+    await page.keyboard.press('Enter');
+    await expect(entryTab(page, 'Order', 'Composite')).toHaveAttribute('aria-selected', 'true');
+    await expect(treeItem(page, 'Schema', 'Order', 'Composite')).toBeFocused();
+  });
+
+  test('moving through the tree with the arrow keys opens nothing', async ({ page }) => {
+    await treeItem(page, 'Schema', 'Order', 'Composite').focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(entryTab(page, 'Status', 'Enumeration')).toHaveAttribute('aria-selected', 'true');
+    await expect(entryTabs(page)).toHaveCount(2);
+  });
+
+  test('clicking a folder opens nothing', async ({ page }) => {
+    await addItem(page, 'Schema', 'Folder', 'Box');
+    await row(treeItem(page, 'Schema', 'Box', 'Folder')).click();
+    await expect(entryTabs(page)).toHaveCount(2);
+  });
+
+  test('an entry from the other layer opens too', async ({ page }) => {
+    await addItem(page, 'Data', 'Chart', 'Sales');
+    await selectLayer(page, 'Schema');
+    await row(treeItem(page, 'Schema', 'Order', 'Composite')).click();
+    await expect(entryTab(page, 'Order', 'Composite')).toHaveAttribute('aria-selected', 'true');
+  });
+});
 
 test('entries from both layers open side by side', async ({ page }) => {
   await addItem(page, 'Schema', 'Composite', 'Order');

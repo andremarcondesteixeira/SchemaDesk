@@ -25,12 +25,14 @@ const folderTrees: Record<string, FolderTree> = {
         kinds: ['folder', 'composite', 'enumeration'],
         emptyMessage: 'No schema items yet.',
         onCreate: openUnlessFolder,
+        onOpen: item => entryTabs.open(item),
     }),
     'Data-Tree': new FolderTree(requireElementById('Data-Tree'), {
         label: 'Data',
         kinds: ['folder', 'collection', 'chart'],
         emptyMessage: 'No data items yet.',
         onCreate: openUnlessFolder,
+        onOpen: item => entryTabs.open(item),
     }),
 };
 

@@ -464,3 +464,45 @@ describe('keyboard', () => {
         expect(folderEntries('Sales')).toEqual(['Inside']);
     });
 });
+
+describe('opening an entry', () => {
+    let opened: string[];
+
+    beforeEach(() => {
+        opened = [];
+        tree = new FolderTree(container, {
+            label: 'Schema',
+            kinds: ['folder', 'composite', 'enumeration'],
+            emptyMessage: 'Nothing yet.',
+            onOpen: item => opened.push(item.name),
+        });
+        add('folder', 'Sales');
+        add('composite', 'Order');
+    });
+
+    it('does not happen just because an entry was created', () => {
+        expect(opened).toEqual([]);
+    });
+
+    it('happens when an entry is clicked', () => {
+        row('Order').click();
+        expect(opened).toEqual(['Order']);
+    });
+
+    it('happens on Enter and Space', () => {
+        press(treeItem('Order'), 'Enter');
+        press(treeItem('Order'), ' ');
+        expect(opened).toEqual(['Order', 'Order']);
+    });
+
+    it('never happens for a folder, which toggles instead', () => {
+        row('Sales').click();
+        press(treeItem('Sales'), 'Enter');
+        expect(opened).toEqual([]);
+    });
+
+    it('does not happen on arrow keys, which only move focus', () => {
+        press(treeItem('Sales'), 'ArrowDown');
+        expect(opened).toEqual([]);
+    });
+});

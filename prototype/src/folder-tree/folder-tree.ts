@@ -1,6 +1,6 @@
 import { createElement, createIcon, createUnsavedIndicator } from '../dom';
 import { FOLDER_TREE_KINDS, type ItemKind } from './kinds';
-import { type Container, describeItem, FolderTreeModel, isFolder, type TreeItem } from './model';
+import { type Container, describeItem, FolderTreeModel, isFolder, type LeafItem, type TreeItem } from './model';
 import { createNameInput } from './name-input';
 
 export interface FolderTreeOptions {
@@ -12,6 +12,8 @@ export interface FolderTreeOptions {
     emptyMessage: string;
     /** Called after the user adds an entry */
     onCreate?: (item: TreeItem) => void;
+    /** Called when the user activates an entry that isn't a folder: a click, or Enter or Space */
+    onOpen?: (item: LeafItem) => void;
 }
 
 /** The entry being named: where it goes, what it is, and where focus returns afterwards. */
@@ -32,13 +34,18 @@ export class FolderTree {
     readonly #emptyMessage: string;
     readonly #model: FolderTreeModel;
     readonly #onCreate: (item: TreeItem) => void;
+    readonly #onOpen: (item: LeafItem) => void;
     #selectedId: string | null = null;
     #focusedId: string | null = null; // the item the user last focused; decides where new entries go
     #pending: PendingEntry | null = null;
 
-    constructor(element: HTMLElement, { label, kinds, emptyMessage, onCreate = () => {} }: FolderTreeOptions) {
+    constructor(
+        element: HTMLElement,
+        { label, kinds, emptyMessage, onCreate = () => {}, onOpen = () => {} }: FolderTreeOptions,
+    ) {
         this.#element = element;
         this.#onCreate = onCreate;
+        this.#onOpen = onOpen;
         this.#label = label;
         this.#emptyMessage = emptyMessage;
         this.#model = new FolderTreeModel({ label, kinds, idPrefix: element.id });
@@ -219,11 +226,19 @@ export class FolderTree {
         if (!item) {
             return;
         }
+        this.#activate(item);
+        if (!isFolder(item)) {
+            this.#focusItem(item.id);
+        }
+    }
+
+    /** What a click, Enter or Space does: selects the item, then toggles a folder or opens anything else. */
+    #activate(item: TreeItem): void {
         this.#select(item);
         if (isFolder(item)) {
             this.#setExpanded(item, !item.expanded);
         } else {
-            this.#focusItem(item.id);
+            this.#onOpen(item);
         }
     }
 
@@ -267,10 +282,7 @@ export class FolderTree {
             }
             case 'Enter':
             case ' ':
-                this.#select(item);
-                if (isFolder(item)) {
-                    this.#setExpanded(item, !item.expanded);
-                }
+                this.#activate(item);
                 break;
             default:
                 return;

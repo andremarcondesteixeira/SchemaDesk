@@ -1,8 +1,11 @@
 /* The Schema and Data folder trees (behavior: src/folder-tree/) */
 .folder-tree {
     --icon-size: 16px;
-    /* Each nesting level shifts by one chevron, so children line up under their folder's icon */
-    --nesting-indent: calc(var(--icon-size) + var(--space-xs));
+    --chevron-width: 8px;
+    /* Every row reserves this space on its left; only a folder fills it with its chevron, so all icons line up */
+    --chevron-slot: calc(var(--chevron-width) + var(--space-xs));
+    /* Each nesting level shifts by one chevron slot, so children line up under their folder's icon */
+    --nesting-indent: var(--chevron-slot);
 
     /* Fill the panel, so clicking the empty space below the items is a click in the tree */
     flex: 1;
@@ -60,12 +63,15 @@
         border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
         display: flex;
         gap: var(--space-xs);
+        padding-left: var(--chevron-slot);
     }
 
+    /* Pulled back into the row's reserved slot */
     .folder-tree--chevron {
         color: var(--font-color-muted);
         flex: none;
-        width: var(--icon-size);
+        margin-left: calc(-1 * var(--chevron-slot));
+        width: var(--chevron-width);
     }
 
     .folder-tree--name {
@@ -91,8 +97,8 @@
     .folder-tree--error {
         color: var(--font-color-error);
         font-size: 0.875em;
-        /* Align with the input: icon + gap */
-        padding-left: calc(var(--icon-size) + var(--space-xs));
+        /* Align with the input: chevron slot + icon + gap */
+        padding-left: calc(var(--chevron-slot) + var(--icon-size) + var(--space-xs));
 
         &:empty {
             display: none;

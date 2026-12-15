@@ -135,7 +135,7 @@ export class FolderTree {
             'aria-selected': String(item.id === this.#selectedId),
         });
 
-        // Only folders have a chevron; other rows don't reserve space for one
+        // Only folders have a chevron; every row reserves its space (see folder-tree.css)
         const chevron = isFolder(item) ? [createIcon('icon-chevron', 'folder-tree--chevron')] : [];
 
         li.append(createElement('div', { class: 'folder-tree--row' },

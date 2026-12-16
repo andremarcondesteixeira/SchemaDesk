@@ -8,6 +8,7 @@ import {
 import type { CursorMove, Dispatch } from '../update';
 import { icon, unsavedIndicator } from './icons';
 import { plainKey } from './keys';
+import { afterPress } from './press';
 
 const CURSOR_KEYS: Record<string, CursorMove> = {
     ArrowDown: 'next', ArrowUp: 'previous', Home: 'first', End: 'last', ArrowRight: 'in', ArrowLeft: 'out',
@@ -189,11 +190,19 @@ function nameInput(naming: Naming, { layer, dispatch }: TreeContext): HTMLElemen
             }
         },
         input: () => dispatch({ type: 'nameEdited', layer }),
-        blur: () => {
-            // Clicking elsewhere cancels; switching to another window doesn't
-            if (document.hasFocus()) {
-                dispatch({ type: 'namingCancelled', layer, restoreFocus: false });
+        blur: event => {
+            const input = event.currentTarget as HTMLElement;
+            if (!document.hasFocus()) {
+                return; // switching to another window doesn't cancel
             }
+            // Clicking elsewhere cancels, but only once the click is over: taking the input's row away at once
+            // would move the rows below it from under the pointer, and the click would miss what was pressed
+            afterPress(() => {
+                // Not if the input went away meanwhile, or got the focus back (its own "+" button was clicked)
+                if (input.isConnected && document.activeElement !== input) {
+                    dispatch({ type: 'namingCancelled', layer, restoreFocus: false });
+                }
+            });
         },
     });
 

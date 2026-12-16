@@ -113,7 +113,7 @@ function handle(state: AppState, action: Action): AppState {
         case 'namingCancelled': {
             const naming = state.trees[action.layer].naming;
             if (!naming) {
-                return state; // the input also reports a cancel as it goes away after a submit
+                return state;
             }
             const cancelled = withTree(state, action.layer, { naming: null });
             return action.restoreFocus ? withFocus(cancelled, addButtonId(action.layer, naming.kind)) : cancelled;

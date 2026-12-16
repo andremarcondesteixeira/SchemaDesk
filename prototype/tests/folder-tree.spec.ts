@@ -488,6 +488,17 @@ test('a folder reached with the Tab key is where new entries go', async ({ page 
   await expect(treeItem(page, 'Schema', 'Box', 'Folder').getByRole('treeitem', { name: /^Inside,/ })).toBeVisible();
 });
 
+test('clicking an entry while a name is being typed opens that entry', async ({ page }) => {
+  await addItem(page, 'Schema', 'Composite', 'Alpha');
+  await addItem(page, 'Schema', 'Enumeration', 'Beta'); // Beta's tab is the selected one
+  await addButton(page, 'Schema', 'Composite').click(); // the name input is right above Alpha
+
+  await row(treeItem(page, 'Schema', 'Alpha', 'Composite')).click();
+  await expect(nameInput(page, 'Schema')).toHaveCount(0);
+  await expect(treeItem(page, 'Schema', 'Alpha', 'Composite')).toHaveAttribute('aria-selected', 'true');
+  await expect(treeItem(page, 'Schema', 'Alpha', 'Composite')).toBeFocused();
+});
+
 test('the two layers have separate trees', async ({ page }) => {
   await addItem(page, 'Schema', 'Composite', 'Order');
   await selectLayer(page, 'Data');

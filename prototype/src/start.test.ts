@@ -178,6 +178,68 @@ describe('keys in the name input', () => {
     });
 });
 
+describe('leaving the name input', () => {
+    const mouse = (type: 'mousedown' | 'mouseup') => document.body.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+
+    beforeEach(() => {
+        add('composite', 'Order');
+        addButton('composite').click();
+        nameInput()!.value = 'Unfinished';
+    });
+
+    it('with the keyboard gives up the name at once', () => {
+        addButton('folder').focus();
+        expect(nameInput()).toBeNull();
+    });
+
+    it('with a click gives up the name once the click is over, so that the click lands on what was pressed', () => {
+        vi.useFakeTimers();
+        mouse('mousedown');
+        treeItem('Order').focus(); // what the browser does on a press: the input loses the focus
+        expect(nameInput()).not.toBeNull();
+
+        mouse('mouseup');
+        row('Order').click();
+        expect(nameInput()).not.toBeNull(); // the click was handled with the rows still where they were
+        vi.runAllTimers();
+        expect(nameInput()).toBeNull();
+        expect(treeItem('Order').getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('for its own "+" button keeps the input, and what was typed', () => {
+        vi.useFakeTimers();
+        mouse('mousedown');
+        addButton('composite').focus();
+        mouse('mouseup');
+        addButton('composite').click();
+        vi.runAllTimers();
+        expect(nameInput()?.value).toBe('Unfinished');
+        expect(document.activeElement).toBe(nameInput());
+    });
+
+    it('for another "+" button names an item of that kind instead', () => {
+        vi.useFakeTimers();
+        mouse('mousedown');
+        addButton('folder').focus();
+        mouse('mouseup');
+        addButton('folder').click();
+        vi.runAllTimers();
+        expect(nameInput()?.getAttribute('aria-label')).toBe('New folder name');
+        expect(nameInput()?.value).toBe('');
+    });
+
+    it('for a drag gives up the name when the drag ends', () => {
+        vi.useFakeTimers();
+        mouse('mousedown');
+        treeItem('Order').focus();
+        drag('dragstart', row('Order'));
+        expect(nameInput()).not.toBeNull();
+        drag('dragend', row('Order'));
+        vi.runAllTimers();
+        expect(nameInput()).toBeNull();
+    });
+});
+
 describe('keys on an entry tab', () => {
     const entryTabs = () => Array.from(document.querySelectorAll<HTMLElement>('.tab-panel_main [role="tab"]'));
     const tabNames = () => entryTabs().map(tab => tab.textContent);

@@ -150,7 +150,10 @@ function treeItem(item: Item, context: TreeContext): HTMLElement {
                 dispatch({ type: 'cursorMoved', layer, from: item.id, move });
             } else if (key === 'Enter' || key === ' ') {
                 event.preventDefault();
-                dispatch({ type: 'itemActivated', layer, id: item.id });
+                // Not while the key is held: a folder would open and close over and over
+                if (!event.repeat) {
+                    dispatch({ type: 'itemActivated', layer, id: item.id });
+                }
             }
         },
         dragover: event => dragOver(event, destination, context),
@@ -174,8 +177,10 @@ function nameInput(naming: Naming, { layer, dispatch }: TreeContext): HTMLElemen
         'aria-invalid': naming.error !== null && 'true',
     }), {
         keydown: event => {
-            // isComposing: Enter that confirms an IME composition isn't a submit
-            if (event.key === 'Enter' && !event.isComposing) {
+            if (event.isComposing) {
+                return; // Enter and Escape confirm or cancel the text an IME is composing, not the name
+            }
+            if (event.key === 'Enter') {
                 event.preventDefault();
                 dispatch({ type: 'nameSubmitted', layer, name: (event.currentTarget as HTMLInputElement).value });
             } else if (event.key === 'Escape') {

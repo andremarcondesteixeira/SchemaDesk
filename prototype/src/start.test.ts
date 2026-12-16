@@ -119,6 +119,16 @@ describe('keys in the tree', () => {
         expect(document.activeElement).toBe(treeItem('Alpha'));
     });
 
+    it('toggle a folder once, however long Enter or Space is held', () => {
+        add('folder', 'Box');
+        treeItem('Box').focus();
+        press(treeItem('Box'), 'Enter');
+        expect(press(treeItem('Box'), 'Enter', { repeat: true })).toBe(true); // taken, so the page doesn't scroll
+        expect(treeItem('Box').getAttribute('aria-expanded')).toBe('true');
+        press(treeItem('Box'), ' ', { repeat: true });
+        expect(treeItem('Box').getAttribute('aria-expanded')).toBe('true');
+    });
+
     it('are left alone when they mean nothing in a tree', () => {
         expect(press(treeItem('Alpha'), 'a')).toBe(false);
     });
@@ -134,6 +144,75 @@ describe('keys in the tree', () => {
         expect(press(nameInput()!, 'ArrowDown')).toBe(false);
         expect(press(nameInput()!, ' ')).toBe(false);
         expect(store.state).toBe(state);
+    });
+});
+
+describe('keys in the name input', () => {
+    beforeEach(() => addButton('composite').click());
+
+    it('Enter adds the item, Escape gives up', () => {
+        nameInput()!.value = 'Order';
+        press(nameInput()!, 'Enter');
+        expect(shownItems()).toEqual(['Order']);
+
+        addButton('composite').click();
+        press(nameInput()!, 'Escape');
+        expect(nameInput()).toBeNull();
+        expect(shownItems()).toEqual(['Order']);
+    });
+
+    it('Enter and Escape that confirm or cancel what an IME is composing do neither', () => {
+        nameInput()!.value = 'ちゅ';
+        expect(press(nameInput()!, 'Enter', { isComposing: true })).toBe(false);
+        expect(press(nameInput()!, 'Escape', { isComposing: true })).toBe(false);
+        expect(shownItems()).toEqual([]);
+        expect(nameInput()!.value).toBe('ちゅ');
+    });
+
+    it('Enter held after the item is added does not press the "+" button again', () => {
+        nameInput()!.value = 'Order';
+        press(nameInput()!, 'Enter');
+        expect(document.activeElement).toBe(addButton('composite'));
+        expect(press(addButton('composite'), 'Enter', { repeat: true })).toBe(true); // taken: the browser won't click
+        expect(press(addButton('composite'), 'Enter')).toBe(false); // a new press is the button's to handle
+    });
+});
+
+describe('keys on an entry tab', () => {
+    const entryTabs = () => Array.from(document.querySelectorAll<HTMLElement>('.tab-panel_main [role="tab"]'));
+    const tabNames = () => entryTabs().map(tab => tab.textContent);
+
+    beforeEach(() => {
+        add('composite', 'Alpha');
+        add('composite', 'Beta');
+        add('composite', 'Gamma');
+    });
+
+    it('Delete closes the tab', () => {
+        press(entryTabs()[1]!, 'Delete');
+        expect(tabNames()).toEqual(['Alpha', 'Gamma']);
+    });
+
+    it('Backspace does too: it is the key that Mac keyboards label "delete"', () => {
+        press(entryTabs()[1]!, 'Backspace');
+        expect(tabNames()).toEqual(['Alpha', 'Gamma']);
+    });
+
+    it('a held Delete closes one tab, not the ones the focus moves to', () => {
+        press(entryTabs()[2]!, 'Delete');
+        expect(document.activeElement).toBe(entryTabs()[1]);
+        expect(press(entryTabs()[1]!, 'Delete', { repeat: true })).toBe(true);
+        expect(tabNames()).toEqual(['Alpha', 'Beta']);
+    });
+
+    it('the arrow keys, Home and End select another tab and move the focus to it', () => {
+        press(entryTabs()[2]!, 'ArrowRight');
+        expect(document.activeElement).toBe(entryTabs()[0]);
+        expect(entryTabs()[0]!.getAttribute('aria-selected')).toBe('true');
+        press(entryTabs()[0]!, 'End');
+        expect(document.activeElement).toBe(entryTabs()[2]);
+        expect(press(entryTabs()[2]!, 'Home', { ctrlKey: true })).toBe(false);
+        expect(document.activeElement).toBe(entryTabs()[2]);
     });
 });
 

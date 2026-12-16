@@ -13,7 +13,7 @@ export interface TabOptions {
     onSelect: () => void;
     /** The arrow keys, Home and End select another tab of the row */
     onMove: (move: TabMove) => void;
-    /** Given for tabs that can be closed: the Delete key does it */
+    /** Given for tabs that can be closed: Delete does it, and Backspace, which Mac keyboards label "delete" */
     onClose?: () => void;
 }
 
@@ -29,7 +29,7 @@ export function tab({ id, selected, label, onSelect, onMove, onClose }: TabOptio
         'aria-label': label,
         'aria-controls': contentId(id),
         'aria-selected': String(selected),
-        'aria-keyshortcuts': onClose && 'Delete',
+        'aria-keyshortcuts': onClose && 'Delete Backspace',
         tabindex: selected ? '0' : '-1',
     }, ...children);
 
@@ -41,9 +41,12 @@ export function tab({ id, selected, label, onSelect, onMove, onClose }: TabOptio
             if (move) {
                 event.preventDefault();
                 onMove(move);
-            } else if (key === 'Delete' && onClose) {
+            } else if ((key === 'Delete' || key === 'Backspace') && onClose) {
                 event.preventDefault();
-                onClose();
+                // Not while the key is held: the focus moves to the next tab, which would close too
+                if (!event.repeat) {
+                    onClose();
+                }
             }
         },
     });

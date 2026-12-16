@@ -29,5 +29,12 @@ function toolbar(layer: Layer, dispatch: Dispatch): HTMLElement {
     return h('div', { class: 'toolbar' }, LAYER_INFO[layer].kinds.map(kind =>
         on(h('button', { type: 'button', id: addButtonId(layer, kind) }, `+ ${KIND_LABELS[kind]}`), {
             click: () => dispatch({ type: 'namingStarted', layer, kind }),
+            keydown: event => {
+                // The focus comes back here when a name is entered. If Enter is still held then,
+                // it must not press the button again.
+                if (event.repeat) {
+                    event.preventDefault();
+                }
+            },
         })));
 }

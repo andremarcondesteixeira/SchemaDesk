@@ -101,7 +101,7 @@ keeps the resize cursor over the whole page and keeps text from being selected.
   an open folder (`aria-expanded="true"`), and the focus ring, drawn on the row of the focused item.
 - **Dragging:** `.folder-tree--drop-target` outlines where the dragged item would go, and
   `.folder-tree--drop-refused` outlines in red what refuses it. Both can be on a folder's item or on
-  the tree itself, for the top of the tree.
+  the tree itself, for the root of the tree.
 - **Messages:** `.folder-tree--empty-tree-message` (no item yet), `.folder-tree--empty-folder-message`
   ("Empty") and `.folder-tree--error-message` (a refused name, or a refused drop). The explanation of
   a refused drop also has the class `.folder-tree--refused-drop-explanation`, which has no rule here:

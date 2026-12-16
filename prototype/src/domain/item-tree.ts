@@ -23,13 +23,16 @@ import { ITEM_KIND_LABELS, type EntryKind, type ItemKind } from './item-kinds';
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * Stands for "in no folder": the item is at the top level of its tree.
- * Written `TOP_OF_TREE` instead of a bare `null`, so that the code says what it means.
+ * The root of the tree: what every item of the tree is inside, directly or through the folders it is in.
+ * It is the value of `parentFolderId` for an item that is directly in the root.
+ *
+ * The root is not an item: it has no name and no row, and it is not in `ItemsById`.
+ * Written `ROOT_OF_TREE` instead of a bare `null`, so that the code says what it means.
  */
-export const TOP_OF_TREE = null;
+export const ROOT_OF_TREE = null;
 
-/** Where an item is: the id of the folder it is directly in, or `TOP_OF_TREE` when it is in no folder. */
-export type ParentFolderId = string | typeof TOP_OF_TREE;
+/** Where an item is: the id of the folder it is directly in, or `ROOT_OF_TREE` when it is directly in the root. */
+export type ParentFolderId = string | typeof ROOT_OF_TREE;
 
 /**
  * Whether an entry has something that is not saved yet.
@@ -124,7 +127,7 @@ export interface FolderContents {
 const nameSortingCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 /**
- * What is directly inside a folder (or at the top of the tree, for `TOP_OF_TREE`), in display order:
+ * What is directly inside a folder (or directly in the root of the tree, for `ROOT_OF_TREE`), in display order:
  * the folders first, then the entries, each group sorted by name.
  * It does not look inside the folders it finds: see `getVisibleItemsFromTopToBottom` for that.
  */
@@ -139,7 +142,7 @@ export function getFolderContents(itemsById: ItemsById, parentFolderId: ParentFo
 }
 
 /**
- * Every item the user can see right now, in one flat list from the top of the tree to the bottom.
+ * Every item the user can see right now, in one flat list from top to bottom.
  * What is inside a closed folder is left out, at every depth. What is inside an open folder comes
  * right after the folder itself.
  *
@@ -148,7 +151,7 @@ export function getFolderContents(itemsById: ItemsById, parentFolderId: ParentFo
  * @param parentFolderId where to start. Callers leave it out to get the whole tree; the function passes it
  *                       to itself to walk into each open folder.
  */
-export function getVisibleItemsFromTopToBottom(itemsById: ItemsById, parentFolderId: ParentFolderId = TOP_OF_TREE): Item[] {
+export function getVisibleItemsFromTopToBottom(itemsById: ItemsById, parentFolderId: ParentFolderId = ROOT_OF_TREE): Item[] {
     const { folders, entries } = getFolderContents(itemsById, parentFolderId);
     return [
         ...folders.flatMap(folder => [
@@ -165,12 +168,12 @@ export function getVisibleItemsFromTopToBottom(itemsById: ItemsById, parentFolde
  *
  *   - Aimed at a folder: it goes INTO that folder.
  *   - Aimed at an entry: it goes NEXT TO that entry, so into the folder the entry is in.
- *   - Aimed at no item (`null`), or at an item that no longer exists: it goes to the top of the tree.
+ *   - Aimed at no item (`null`), or at an item that no longer exists: it goes directly into the root of the tree.
  */
 export function getDestinationFolderId(itemsById: ItemsById, targetItemId: string | null): ParentFolderId {
     const targetItem = targetItemId === null ? undefined : itemsById[targetItemId];
     if (!targetItem) {
-        return TOP_OF_TREE;
+        return ROOT_OF_TREE;
     }
     return isFolder(targetItem) ? targetItem.id : targetItem.parentFolderId;
 }
@@ -181,13 +184,13 @@ export function getDestinationFolderId(itemsById: ItemsById, targetItemId: strin
  * Used to refuse moving a folder into itself, to find everything that goes away with a removed folder,
  * and to keep a dragged folder from opening itself.
  *
- * @param itemId              the item to look for. `TOP_OF_TREE` is accepted, and is inside nothing.
+ * @param itemId              the item to look for. `ROOT_OF_TREE` is accepted, and is inside nothing.
  * @param possibleContainerId the item that may contain it.
  */
 export function isItemInsideOrSameAs(itemsById: ItemsById, itemId: ParentFolderId, possibleContainerId: string): boolean {
-    // Walk up from the item, one folder at a time, until the container is met or the top of the tree is reached
+    // Walk up from the item, one folder at a time, until the container is met or the root of the tree is reached
     let currentId = itemId;
-    while (currentId !== TOP_OF_TREE) {
+    while (currentId !== ROOT_OF_TREE) {
         if (currentId === possibleContainerId) {
             return true;
         }
@@ -346,11 +349,11 @@ export function moveItemToFolder(itemsById: ItemsById, itemId: string, destinati
  * The items, with one folder open or closed.
  *
  * Returns the very same object when there is nothing to change: the folder is already that way,
- * the id is `TOP_OF_TREE` (the top of the tree is always "open"), or the id is not a folder's.
+ * the id is `ROOT_OF_TREE` (the root of the tree is always "open"), or the id is not a folder's.
  * Callers rely on this to pass any destination without checking what it is first.
  */
 export function setFolderExpanded(itemsById: ItemsById, folderId: ParentFolderId, isExpanded: boolean): ItemsById {
-    const item = folderId === TOP_OF_TREE ? undefined : itemsById[folderId];
+    const item = folderId === ROOT_OF_TREE ? undefined : itemsById[folderId];
     if (!item || !isFolder(item) || item.isExpanded === isExpanded) {
         return itemsById;
     }
@@ -363,9 +366,9 @@ export function setFolderExpanded(itemsById: ItemsById, folderId: ParentFolderId
  */
 export function expandFoldersAroundItem(itemsById: ItemsById, itemId: string): ItemsById {
     let itemsWithFoldersExpanded = itemsById;
-    // Walk up from the item's folder to the top of the tree, opening each folder on the way
+    // Walk up from the item's folder to the root of the tree, opening each folder on the way
     let folderId = getItemById(itemsById, itemId).parentFolderId;
-    while (folderId !== TOP_OF_TREE) {
+    while (folderId !== ROOT_OF_TREE) {
         itemsWithFoldersExpanded = setFolderExpanded(itemsWithFoldersExpanded, folderId, true);
         folderId = getItemById(itemsById, folderId).parentFolderId;
     }

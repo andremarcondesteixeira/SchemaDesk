@@ -42,7 +42,7 @@ export interface NewItemBeingNamed {
 /**
  * Stands for "the pointer is not over this tree", in `ItemDrag.destinationFolderIdUnderPointer`.
  *
- * It can't be `null`, because `null` is already `TOP_OF_TREE`: a real place to drop.
+ * It can't be `null`, because `null` is already `ROOT_OF_TREE`: a real place to drop.
  * Written with a name instead of a bare `undefined`, so that the code says what it means.
  */
 export const POINTER_OUTSIDE_TREE = undefined;
@@ -53,7 +53,7 @@ export interface ItemDrag {
     /**
      * The folder the dragged item would go into if it were dropped at this instant:
      *   - a folder's id:          the pointer is over that folder's row, or over an entry inside that folder;
-     *   - `TOP_OF_TREE`:          the pointer is over the tree's empty space, or over an entry at the top level;
+     *   - `ROOT_OF_TREE`:         the pointer is over the tree's empty space, or over an entry directly in the root;
      *   - `POINTER_OUTSIDE_TREE`: the pointer has left the tree, so a drop would go nowhere.
      *
      * This says where the pointer is, not whether the drop is allowed there.
@@ -66,7 +66,7 @@ export interface ItemDrag {
  * The tree outlines the folder in red and shows the explanation under it.
  */
 export interface RefusedDrop {
-    /** The folder that refuses the item; `TOP_OF_TREE` when it is the top level of the tree that refuses it. */
+    /** The folder that refuses the item; `ROOT_OF_TREE` when it is the root of the tree that refuses it. */
     readonly refusingFolderId: ParentFolderId;
     /** The sentence shown to the user. */
     readonly explanation: string;

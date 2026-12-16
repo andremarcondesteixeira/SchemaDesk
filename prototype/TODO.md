@@ -22,7 +22,7 @@ The `svelte-prototype` branch has an implementation of most of these, for refere
 
 ## Drag and drop
 
-- **A refused drop at the top of the tree moves the rows.** Its message is put above the tree, which pushes
+- **A refused drop on the root of the tree moves the rows.** Its message is put above the tree, which pushes
   every row down, so the pointer may now be over another folder: the message goes away, the rows move back,
   and so on. The message must not move what is under the pointer.
 - **Escape during a drag over a folder that refuses the item** leaves the message as if a drop had been refused.

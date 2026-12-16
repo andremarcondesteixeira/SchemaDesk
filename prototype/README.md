@@ -142,8 +142,8 @@ used. These are the words they are built from.
 | **folder** | An item that contains other items. It is open (`isExpanded`) or closed. |
 | **entry** | An item that is not a folder: a composite, an enumeration, a collection, a chart. An entry can be opened in a tab; a folder can't. |
 | **kind** | What sort of thing an item is: `folder`, `composite`, `enumeration`, `collection`, `chart`. |
-| **top of the tree** (`TOP_OF_TREE`) | Where the items that are in no folder are. |
-| **parent folder** | The folder an item is directly in (`parentFolderId`); `TOP_OF_TREE` for an item in no folder. |
+| **root of the tree** (`ROOT_OF_TREE`) | What every item of a tree is inside, directly or through the folders it is in. The root is not an item: it has no name and no row. |
+| **parent folder** | The folder an item is directly in (`parentFolderId`); `ROOT_OF_TREE` for an item that is directly in the root. |
 | **save state** | Whether an entry is `new`, `modified` or `saved`. The first two show the "unsaved" dot. |
 | **highlighted item** | The item drawn with a darker background: the entry of the selected tab, or the item clicked last. ARIA calls it "selected". |
 | **current item** | The item of a tree that the keyboard focus was on last. The Tab key stops on it, and new items go into its folder. Not always the highlighted one. |
@@ -170,7 +170,7 @@ used. These are the words they are built from.
 - A **view** ends in `View`; a **service** is started by `start…Service`.
 - A number says its unit: `MINIMUM_PANEL_WIDTH_IN_PIXELS`,
   `DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_ITEM_IN_MILLISECONDS`.
-- A value that stands for "nothing" in a particular sense has a name: `TOP_OF_TREE`, `POINTER_OUTSIDE_TREE`,
+- A value that stands for "nothing" in a particular sense has a name: `ROOT_OF_TREE`, `POINTER_OUTSIDE_TREE`,
   `NO_DROP_TARGET`.
 
 ## The files of `src/` itself

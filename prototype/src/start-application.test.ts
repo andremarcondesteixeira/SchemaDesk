@@ -409,7 +409,7 @@ describe('dragging', () => {
     it('allows a drop only where the item can go', () => {
         sendDragEvent('dragstart', getTreeItemRow('Order'));
         expect(sendDragEvent('dragover', getTreeItemRow('Box')).defaultPrevented).toBe(true);
-        expect(sendDragEvent('dragover', getTreeItemRow('Order')).defaultPrevented).toBe(false); // the top of the tree: where it already is
+        expect(sendDragEvent('dragover', getTreeItemRow('Order')).defaultPrevented).toBe(false); // the root of the tree: where it already is
     });
 
     it('ignores what is dragged in from outside the tree', () => {
@@ -455,7 +455,7 @@ describe('dragging', () => {
             const draggedRow = getRowOfOrderInsideBox();
             sendDragEvent('dragstart', draggedRow);
 
-            sendDragEvent('dragover', getSchemaTreeElement()); // over the top of the tree, which has an "Order"
+            sendDragEvent('dragover', getSchemaTreeElement()); // over the root of the tree, which has an "Order"
             expect(getRefusedDropExplanation()?.textContent).toBe('"Order" already exists in this folder.');
             expect(getRowOfOrderInsideBox()).toBe(draggedRow);
 

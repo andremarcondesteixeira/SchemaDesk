@@ -9,7 +9,7 @@
  * Selectors are pure functions: they read the state they are given and change nothing.
  */
 import {
-    canItemMoveToFolder, getVisibleItemsFromTopToBottom, isFolder, isItemInsideOrSameAs, TOP_OF_TREE,
+    canItemMoveToFolder, getVisibleItemsFromTopToBottom, isFolder, isItemInsideOrSameAs, ROOT_OF_TREE,
     type Entry, type ParentFolderId,
 } from '../domain/item-tree';
 import { LAYERS } from '../domain/layers';
@@ -52,8 +52,8 @@ export function getIdOfClosedFolderUnderDraggedItem(treeState: TreeState): strin
         return null; // nothing is being dragged
     }
     const folderId = itemDrag.destinationFolderIdUnderPointer;
-    if (folderId === POINTER_OUTSIDE_TREE || folderId === TOP_OF_TREE) {
-        return null; // the pointer is outside the tree, or over the top of the tree, which is no folder
+    if (folderId === POINTER_OUTSIDE_TREE || folderId === ROOT_OF_TREE) {
+        return null; // the pointer is outside the tree, or over the root of the tree, which is always open
     }
     const folder = itemsById[folderId];
     if (!folder || !isFolder(folder) || folder.isExpanded) {
@@ -64,13 +64,13 @@ export function getIdOfClosedFolderUnderDraggedItem(treeState: TreeState): strin
 
 /**
  * Stands for "no place in the tree would accept a drop right now", in the result of `getDropTargetFolderId`.
- * It can't be `null`, because `null` is `TOP_OF_TREE`: a real place to drop.
+ * It can't be `null`, because `null` is `ROOT_OF_TREE`: a real place to drop.
  */
 export const NO_DROP_TARGET = undefined;
 
 /**
  * The folder that would take the dragged item if it were dropped at this instant: the place that the tree
- * outlines to say "dropping here will work". `TOP_OF_TREE` when it is the top level of the tree.
+ * outlines to say "dropping here will work". `ROOT_OF_TREE` when it is the root of the tree.
  *
  * `NO_DROP_TARGET` when a drop would do nothing: nothing is being dragged, the pointer is outside the tree,
  * or the folder under the pointer can't take the item (see `ReasonItemCannotMove` in item-tree.ts).

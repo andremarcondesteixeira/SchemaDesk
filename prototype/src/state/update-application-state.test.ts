@@ -21,7 +21,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemKind } from '../domain/item-kinds';
 import {
-    addOrReplaceItem, getItemById, getVisibleItemsFromTopToBottom, isFolder, TOP_OF_TREE, type SaveState,
+    addOrReplaceItem, getItemById, getVisibleItemsFromTopToBottom, isFolder, ROOT_OF_TREE, type SaveState,
 } from '../domain/item-tree';
 import type { Layer } from '../domain/layers';
 import type { Action, NavigationPanelWidthChange, TabNavigationDirection, TreeNavigationDirection } from './actions';
@@ -102,7 +102,7 @@ function getItemNameById(state: ApplicationState, layer: Layer, itemId: string |
     return itemId === null ? null : getItemById(state.treeByLayer[layer].itemsById, itemId).name;
 }
 
-/** The name of the folder that the item is directly in; null for an item at the top of the tree. */
+/** The name of the folder that the item is directly in; null for an item directly in the root of the tree. */
 function getNameOfFolderContainingItemNamed(state: ApplicationState, layer: Layer, name: string): string | null {
     return getItemNameById(state, layer, getItemByName(state, layer, name).parentFolderId);
 }
@@ -218,7 +218,7 @@ describe('naming a new item', () => {
 
     it('shows the name input and focuses it, adding nothing yet', () => {
         expect(naming.treeByLayer.Schema.newItemBeingNamed)
-            .toEqual({ itemKind: 'composite', parentFolderId: TOP_OF_TREE, errorMessage: null });
+            .toEqual({ itemKind: 'composite', parentFolderId: ROOT_OF_TREE, errorMessage: null });
         expect(naming.focusRequest).toEqual({ elementId: getNewItemNameInputId('Schema') });
         expect(getVisibleItemNames(naming)).toEqual([]);
         expect(naming.treeByLayer.Data.newItemBeingNamed).toBeNull();
@@ -254,7 +254,7 @@ describe('naming a new item', () => {
         const refused = submitNewItemName(naming, 'Schema', '');
         const state = editNewItemName(refused, 'Schema');
         expect(state.treeByLayer.Schema.newItemBeingNamed)
-            .toEqual({ itemKind: 'composite', parentFolderId: TOP_OF_TREE, errorMessage: null });
+            .toEqual({ itemKind: 'composite', parentFolderId: ROOT_OF_TREE, errorMessage: null });
     });
 
     it('changes nothing when the user types and there is no error', () => {
@@ -333,7 +333,7 @@ describe('a new folder', () => {
 describe('which folder a new item goes into', () => {
     const withFolder = addItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Sales');
 
-    it('is the top of the tree while the user has focused nothing', () => {
+    it('is the root of the tree while the user has focused nothing', () => {
         const state = addItem(withFolder, 'Schema', 'composite', 'Order');
         expect(getNameOfFolderContainingItemNamed(state, 'Schema', 'Order')).toBeNull();
     });
@@ -356,7 +356,7 @@ describe('which folder a new item goes into', () => {
         expect(getVisibleItemNames(state)).toEqual(['Sales', 'First', 'Second']);
     });
 
-    it('is the top again after a click on empty space, which also clears the highlight', () => {
+    it('is the root again after a click on empty space, which also clears the highlight', () => {
         const state = clickEmptySpaceOfTree(activateItemNamed(withFolder, 'Schema', 'Sales'), 'Schema');
         expect(getHighlightedItemName(state, 'Schema')).toBeNull();
         expect(getNameOfFolderContainingItemNamed(addItem(state, 'Schema', 'composite', 'Order'), 'Schema', 'Order')).toBeNull();
@@ -452,7 +452,7 @@ describe('the current item of a tree', () => {
         expect(getCurrentItemName(pressTreeNavigationKey(tree, 'Inner', 'out-of-folder'), 'Schema')).toBe('Box');
     });
 
-    it('"out-of-folder" at the top of the tree does nothing', () => {
+    it('"out-of-folder" on an item directly in the root of the tree does nothing', () => {
         expect(pressTreeNavigationKey(tree, 'Alpha', 'out-of-folder')).toBe(tree);
     });
 
@@ -627,8 +627,8 @@ describe('drag and drop', () => {
     tree = addItem(tree, 'Schema', 'composite', 'Root item');
 
     const getItemId = (itemName: string) => getItemIdByName(tree, 'Schema', itemName);
-    // In these helpers a folder is given by its name; null stands for the top of the tree
-    const getFolderId = (folderName: string | null) => folderName === null ? TOP_OF_TREE : getItemId(folderName);
+    // In these helpers a folder is given by its name; null stands for the root of the tree
+    const getFolderId = (folderName: string | null) => folderName === null ? ROOT_OF_TREE : getItemId(folderName);
 
     // The steps of a drag, each as the action the page sends for it
     const startDraggingFrom = (state: ApplicationState, itemName: string) =>
@@ -660,7 +660,7 @@ describe('drag and drop', () => {
         expect(getNameOfFolderContainingItemNamed(dropped, 'Schema', 'Root item')).toBe('Inner');
     });
 
-    it('moves an item to the top of the tree', () => {
+    it('moves an item to the root of the tree', () => {
         expect(getNameOfFolderContainingItemNamed(dropOn(startDragging('Deep item'), null), 'Schema', 'Deep item')).toBeNull();
     });
 
@@ -702,7 +702,7 @@ describe('drag and drop', () => {
     it('remembers the folder under the pointer', () => {
         expect(getItemDrag(dragOver(startDragging('Root item'), 'Inner')))
             .toEqual({ draggedItemId: getItemId('Root item'), destinationFolderIdUnderPointer: getItemId('Inner') });
-        expect(getItemDrag(dragOver(startDragging('Deep item'), null))?.destinationFolderIdUnderPointer).toBe(TOP_OF_TREE);
+        expect(getItemDrag(dragOver(startDragging('Deep item'), null))?.destinationFolderIdUnderPointer).toBe(ROOT_OF_TREE);
     });
 
     it('changes nothing while the pointer rests on the same folder', () => {
@@ -772,9 +772,9 @@ describe('drag and drop', () => {
     });
 
     describe('the drop target', () => {
-        it('is the folder under the pointer when the item can go there, at the top of the tree too', () => {
+        it('is the folder under the pointer when the item can go there, in the root of the tree too', () => {
             expect(getDropTarget(dragOver(startDragging('Root item'), 'Inner'))).toBe(getItemId('Inner'));
-            expect(getDropTarget(dragOver(startDragging('Deep item'), null))).toBe(TOP_OF_TREE);
+            expect(getDropTarget(dragOver(startDragging('Deep item'), null))).toBe(ROOT_OF_TREE);
         });
 
         it('is nowhere when the folder under the pointer refuses the item, for any reason', () => {

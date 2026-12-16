@@ -39,7 +39,7 @@ export function startItemDrag(state: ApplicationState, layer: Layer, draggedItem
  * and the explanation is shown right away, while the user is still holding the item.
  * Moving on to any other place removes the explanation.
  *
- * @param destinationFolderId the folder under the pointer, or `TOP_OF_TREE`.
+ * @param destinationFolderId the folder under the pointer, or `ROOT_OF_TREE`.
  */
 export function moveItemDragOverFolder(
     state: ApplicationState,

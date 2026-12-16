@@ -58,7 +58,7 @@ Types only, and the starting value. No logic.
 | Export | What it is |
 | --- | --- |
 | `NewItemBeingNamed`, `ItemDrag`, `RefusedDrop`, `MeasuredPanelWidths`, `ResizeHandleDrag`, `FocusRequest` | The types of the properties above. |
-| `POINTER_OUTSIDE_TREE` | The value of `ItemDrag.destinationFolderIdUnderPointer` while the dragged item is not over the tree. It is `undefined`, because `null` already means the top of the tree. |
+| `POINTER_OUTSIDE_TREE` | The value of `ItemDrag.destinationFolderIdUnderPointer` while the dragged item is not over the tree. It is `undefined`, because `null` already means the root of the tree. |
 | `INITIAL_APPLICATION_STATE` | The state the application starts with: the Schema layer selected, both trees empty, no tab open. |
 
 ---
@@ -141,7 +141,7 @@ several facts put together. Keeping the answers out of the state means they can 
 | `getRefusedDropToShow(treeState)` | The refused drop that the tree must show now. It is `treeState.refusedDrop`, except while the dragged item is outside the tree, where it is `null`. |
 | `getIdOfTreeItemReachableWithTabKey(treeState)` | The one tree item that the Tab key stops on: the current item if it can be seen, otherwise the first item. |
 
-`NO_DROP_TARGET` is `undefined`: it can't be `null`, which is `TOP_OF_TREE`, a real place to drop.
+`NO_DROP_TARGET` is `undefined`: it can't be `null`, which is `ROOT_OF_TREE`, a real place to drop.
 
 Used by: the views (what to draw) and the folder auto-opening service (when to start its timer).
 

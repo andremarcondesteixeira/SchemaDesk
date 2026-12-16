@@ -81,8 +81,8 @@ it is worked out from the names every time (`getFolderContents`).
 
 | Export | What it is |
 | --- | --- |
-| `TOP_OF_TREE` | The value of `parentFolderId` for an item that is in no folder. It is `null`; the name says what the `null` means. |
-| `ParentFolderId` | The id of a folder, or `TOP_OF_TREE`. |
+| `ROOT_OF_TREE` | The root of the tree: what every item is inside, directly or through the folders it is in. It is the value of `parentFolderId` for an item that is directly in the root. It is `null`; the name says what the `null` means. The root is not an item. |
+| `ParentFolderId` | The id of a folder, or `ROOT_OF_TREE`. |
 | `SaveState` | `'new'` (never saved), `'modified'` (saved, then changed) or `'saved'`. |
 | `Folder` | An item of kind `folder`. It has `isExpanded`: whether it is open. |
 | `Entry` | An item of any other kind. It has `saveState`. |
@@ -104,7 +104,7 @@ it is worked out from the names every time (`getFolderContents`).
 
 | Function | What it answers |
 | --- | --- |
-| `getFolderContents(itemsById, parentFolderId)` | What is directly inside a folder (or at the top), folders first, each group sorted by name. Upper and lower case are mixed, and numbers count as numbers: "item 2" comes before "Item 10". |
+| `getFolderContents(itemsById, parentFolderId)` | What is directly inside a folder (or directly in the root), folders first, each group sorted by name. Upper and lower case are mixed, and numbers count as numbers: "item 2" comes before "Item 10". |
 | `getVisibleItemsFromTopToBottom(itemsById)` | Every item the user can see, in one list from top to bottom. What is inside a closed folder is left out. The arrow keys move through this list. |
 | `getDestinationFolderId(itemsById, targetItemId)` | The folder that something aimed at this item goes into: the item itself if it is a folder, otherwise the folder it is in. Used for new items (aimed at the current item) and for drops (aimed at the item under the pointer). |
 | `isItemInsideOrSameAs(itemsById, itemId, possibleContainerId)` | Is the item the container itself, or inside it at any depth? |

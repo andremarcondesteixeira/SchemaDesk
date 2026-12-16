@@ -45,7 +45,7 @@ The steps of adding an item: a "+" button is pressed, a name is typed, then Ente
 
 | Function | For the action | What it does |
 | --- | --- | --- |
-| `startNamingNewItem(state, layer, itemKind)` | `addItemButtonPressed` | An input row appears in the tree, and the focus goes into it. Where the item will go is decided now, from the tree's current item: into it if it is a folder, next to it if it is an entry, at the top if there is none. That folder is opened. |
+| `startNamingNewItem(state, layer, itemKind)` | `addItemButtonPressed` | An input row appears in the tree, and the focus goes into it. Where the item will go is decided now, from the tree's current item: into it if it is a folder, next to it if it is an entry, directly into the root if there is none. That folder is opened. |
 | `clearNewItemNameError(state, layer)` | `newItemNameEdited` | The error under the input goes away: it was about a name that is no longer the one typed. |
 | `addItemWithSubmittedName(state, layer, submittedName)` | `newItemNameSubmitted` | If the domain refuses the name, the reason is shown and the input stays. Otherwise the item that the domain creates is added to the tree, the focus goes back to the "+" button, and a new entry is opened in a tab. A new folder opens no tab. |
 | `cancelNamingNewItem(state, layer, returnFocusToAddItemButton)` | `newItemNamingCancelled` | The input row goes away and nothing is created. After Escape the focus goes back to the "+" button; after a click or a Tab elsewhere it stays where the user put it. |
@@ -63,7 +63,7 @@ a tab changes it.
 | `makeTreeItemCurrent(state, layer, itemId)` | `treeItemFocused` | Records that the keyboard focus is on this item. This is how the state learns of a focus change it did not ask for (a click, the Tab key). |
 | `activateTreeItem(state, layer, itemId)` | `treeItemActivated` | The item becomes highlighted and current. A folder is opened or closed. An entry is shown in the main panel: its tab is selected, and created first if it has none. |
 | `navigateTreeWithKey(state, layer, fromItemId, direction)` | `treeNavigationKeyPressed` | Moves the current item up, down, to the first or the last visible item; opens a folder or goes into it; closes a folder or goes out to the folder around. It never highlights anything and never opens a tab. |
-| `clearCurrentAndHighlightedItems(state, layer)` | `treeEmptySpaceClicked` | The tree has no current and no highlighted item any more, so the next new item is created at the top of the tree. |
+| `clearCurrentAndHighlightedItems(state, layer)` | `treeEmptySpaceClicked` | The tree has no current and no highlighted item any more, so the next new item is created directly in the root of the tree. |
 
 ---
 

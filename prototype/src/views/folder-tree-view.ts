@@ -29,7 +29,7 @@ import { getKeyPressedWithoutModifiers } from '../dom/keyboard-events';
 import { ITEM_KIND_LABELS } from '../domain/item-kinds';
 import {
     canItemMoveToFolder, getAccessibleItemName, getDestinationFolderId, getFolderContents, hasUnsavedChanges,
-    isFolder, TOP_OF_TREE, type Item, type ParentFolderId,
+    isFolder, ROOT_OF_TREE, type Item, type ParentFolderId,
 } from '../domain/item-tree';
 import { LAYER_DEFINITIONS, type Layer } from '../domain/layers';
 import type { DispatchAction, TreeNavigationDirection } from '../state/actions';
@@ -83,27 +83,27 @@ export function folderTreeView(treeState: TreeState, layer: Layer, dispatchActio
         idOfItemReachableWithTabKey: getIdOfTreeItemReachableWithTabKey(treeState),
     };
 
-    // The top level of the tree is a place to drop too. When it is the drop target, or when it refuses the drop,
+    // The root of the tree is a place to drop too. When it is the drop target, or when it refuses the drop,
     // there is no folder row to mark, so the whole tree is outlined and the explanation goes above the items.
-    const isTopOfTreeTheDropTarget = context.dropTargetFolderId === TOP_OF_TREE;
-    const dropRefusedByTopOfTree =
-        context.refusedDropToShow?.refusingFolderId === TOP_OF_TREE ? context.refusedDropToShow : null;
+    const isRootOfTreeTheDropTarget = context.dropTargetFolderId === ROOT_OF_TREE;
+    const dropRefusedByRootOfTree =
+        context.refusedDropToShow?.refusingFolderId === ROOT_OF_TREE ? context.refusedDropToShow : null;
 
     const hasNothingToShow = Object.keys(treeState.itemsById).length === 0 && !treeState.newItemBeingNamed;
 
     const folderTreeElement = htmlElement('div', {
         class: joinClassNames(
             'folder-tree',
-            isTopOfTreeTheDropTarget && 'folder-tree--drop-target',
-            dropRefusedByTopOfTree && 'folder-tree--drop-refused'),
+            isRootOfTreeTheDropTarget && 'folder-tree--drop-target',
+            dropRefusedByRootOfTree && 'folder-tree--drop-refused'),
         id: getFolderTreeId(layer),
     },
         hasNothingToShow
             ? htmlElement('p', { class: 'folder-tree--empty-tree-message' }, LAYER_DEFINITIONS[layer].emptyTreeMessage)
             : [
-                dropRefusedByTopOfTree && refusedDropExplanationView(dropRefusedByTopOfTree.explanation, layer),
+                dropRefusedByRootOfTree && refusedDropExplanationView(dropRefusedByRootOfTree.explanation, layer),
                 // The tree's accessible name is its layer's name
-                htmlElement('ul', { role: 'tree', 'aria-label': layer }, folderContentsViews(TOP_OF_TREE, context)),
+                htmlElement('ul', { role: 'tree', 'aria-label': layer }, folderContentsViews(ROOT_OF_TREE, context)),
             ]);
 
     return withEventListeners(folderTreeElement, {
@@ -118,9 +118,9 @@ export function folderTreeView(treeState: TreeState, layer: Layer, dispatchActio
             }
         },
 
-        // A dragged item that is over the tree but over none of its items is over the top of the tree
-        dragover: event => handleDragOverDestination(event, TOP_OF_TREE, context),
-        drop: event => handleDropOnDestination(event, TOP_OF_TREE, context),
+        // A dragged item that is over the tree but over none of its items is over the root of the tree
+        dragover: event => handleDragOverDestination(event, ROOT_OF_TREE, context),
+        drop: event => handleDropOnDestination(event, ROOT_OF_TREE, context),
 
         dragleave: event => {
             // The browser sends "dragleave" every time the pointer leaves ANY element, including when it goes
@@ -136,7 +136,7 @@ export function folderTreeView(treeState: TreeState, layer: Layer, dispatchActio
 }
 
 /**
- * What is shown directly inside one folder, or at the top of the tree (`TOP_OF_TREE`), in order:
+ * What is shown directly inside one folder, or directly in the root of the tree (`ROOT_OF_TREE`), in order:
  * the folders, then the entries. Each folder draws its own contents in turn, if it is open.
  *
  * If a new item is being named in this folder, its input row is among them, at the place where an item
@@ -152,7 +152,7 @@ function folderContentsViews(parentFolderId: ParentFolderId, context: FolderTree
     const isNamingNewEntryHere = newItemBeingNamedHere !== null && !isNamingNewFolderHere;
 
     // An open folder with nothing in it says so, or it would look just like a closed one
-    const isEmptyFolder = parentFolderId !== TOP_OF_TREE
+    const isEmptyFolder = parentFolderId !== ROOT_OF_TREE
         && folders.length === 0 && entries.length === 0 && newItemBeingNamedHere === null;
 
     return [

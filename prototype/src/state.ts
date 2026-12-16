@@ -89,7 +89,7 @@ export function openEntries(state: AppState): Entry[] {
 }
 
 /**
- * The closed folder that a dragged item is resting on, if any. It opens after a moment (main.ts), so that
+ * The closed folder that a dragged item is resting on, if any. It opens after a moment (start.ts), so that
  * the folders inside it can be reached; even one that refuses the item, since the user may be heading further in.
  */
 export function folderUnderDrag(tree: TreeState): string | null {

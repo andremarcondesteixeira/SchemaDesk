@@ -5,7 +5,9 @@ A wireframe of the SchemaDesk interface, in plain TypeScript: no framework, no r
 ```
 npm install
 npm start          # opens the page (Vite dev server)
-npm test           # type check, unit tests (Vitest), end-to-end tests (Playwright)
+npm test           # type check and lint, unit tests (Vitest), end-to-end tests (Playwright)
+npm run test:unit  # the unit tests alone: a second or two
+npm run check      # type check and lint alone
 ```
 
 ## How the code works
@@ -40,14 +42,15 @@ the only way in.
 
 | File | What is in it |
 | --- | --- |
-| `src/main.ts` | Starts the loop. Also the two things that aren't drawing: moving the keyboard focus, and the timer that opens a folder under a dragged item. |
+| `src/main.ts` | The page's entry point: calls `start`. |
+| `src/start.ts` | Starts the loop. Also what isn't drawing: moving the keyboard focus, the timer that opens a folder under a dragged item, and measuring the panels. |
 | `src/state.ts` | The shape of the state, and its starting value. |
 | `src/update.ts` | The list of every action, and what each does to the state. **Start reading here.** |
 | `src/tree.ts` | The items of a tree and their rules: sorting, names, what can be moved where. |
 | `src/kinds.ts` | The kinds of item (folder, composite, ...) and which layer has which. |
 | `src/store.ts` | Holds the state; `dispatch` and `subscribe`. |
 | `src/element-ids.ts` | The ids of the elements that `update` sends the focus to. |
-| `src/views/` | One file per part of the page: `app`, `navigation-panel`, `folder-tree`, `main-panel`, `resize-handle`, plus `tabs`, `icons` and `keys` that they share. |
+| `src/views/` | One file per part of the page: `app`, `navigation-panel`, `folder-tree`, `main-panel`, `resize-handle`, plus `tabs`, `icons`, `keys` and `press` that they share. |
 | `src/dom/build.ts` | `h()` builds an element, `on()` gives it listeners. |
 | `src/dom/patch.ts` | Makes the page look like what the views built. |
 | `styles/` | One stylesheet per part of the page; `tokens.css` has the shared sizes and colors. |
@@ -67,6 +70,14 @@ the only way in.
 - `update` and `tree.ts` never touch the page, and never change the object they are given.
 - Views don't touch the page either: they build elements, and `patch` puts them in.
 - What the page already knows stays in the page: the text in the name input is read when Enter is pressed.
-- When `update` wants the keyboard focus somewhere, it says so in the state (`focus`), and `main.ts` moves it.
+- When `update` wants the keyboard focus somewhere, it says so in the state (`focus`), and `start.ts` moves it.
+- Sizes are the stylesheet's to decide. `start.ts` measures them into the state; nothing else reads the page.
+
+## Tests
+
+- `src/tree.test.ts` and `src/update.test.ts` test the rules, with no page at all. Most behavior is tested here.
+- `src/start.test.ts` runs the whole loop on a simulated page (jsdom): which actions the views send, and focus.
+- `tests/*.spec.ts` use the real page in Chromium: layout, real dragging, screenshots.
+  `npm run test:update-snapshots` redoes the screenshots after a change of looks that is meant.
 
 What is left to do is in [TODO.md](TODO.md).

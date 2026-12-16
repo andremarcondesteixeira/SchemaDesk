@@ -38,6 +38,17 @@
         }
 
         /*
+         * The rows of tabs take as much height as they need, up to a share of the panel's height.
+         * Beyond that they scroll: with many entries open in a low window, they would otherwise fill
+         * the panel, leave no room for the entry itself, and the last rows would be cut off out of reach.
+         */
+        .tab-panel--tab-row {
+            flex: none;
+            max-height: 40%;
+            overflow-y: auto;
+        }
+
+        /*
          * An entry's tab and its close button sit side by side in this element (a button can't go inside a tab).
          * It is only as wide as the two of them, up to a limit. It, not the tab, draws the border and the
          * selected background, so that they go around the close button too and the two look like one tab.

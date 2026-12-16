@@ -27,6 +27,11 @@ The `svelte-prototype` branch has an implementation of most of these, for refere
   and so on. The message must not move what is under the pointer.
 - **Escape during a drag over a folder that refuses the item** leaves the message as if a drop had been refused.
 
+## Entry tabs
+
+- **A newly selected tab may be out of sight.** With more rows of tabs than fit, the rows scroll, and nothing
+  scrolls them to the tab that was just opened or selected from the tree.
+
 ## Saving
 
 - **Save entries.** Nothing can be saved yet, so every entry stays new, keeps its unsaved dot,

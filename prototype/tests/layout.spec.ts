@@ -59,7 +59,7 @@ test('a long tree scrolls on its own: the layer tabs and the "+" buttons stay in
   await expect(addItemButton(page, 'Schema', 'Folder')).toBeInViewport();
 });
 
-test('more tabs than fit in a row go on a second rowOfTreeItem, and none is pushed out of the panel', async ({ page }) => {
+test('more tabs than fit in a row go on a second row, and none is pushed out of the panel', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 700 });
   for (const name of ['First entry', 'Second entry', 'Third entry', 'Fourth entry', 'Fifth entry', 'Sixth entry']) {
     await addItem(page, 'Schema', 'Composite', name);
@@ -70,6 +70,26 @@ test('more tabs than fit in a row go on a second rowOfTreeItem, and none is push
     expect(boundingBox.x + boundingBox.width).toBeLessThanOrEqual(panel.x + panel.width);
   }
   expect(await mainPanel(page).evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+});
+
+test('with many entries open in a low window, every tab can be reached and the entry keeps most of the height', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 300 });
+  for (let number = 1; number <= 30; number++) {
+    await addItem(page, 'Schema', 'Composite', `Entry ${number}`);
+  }
+  const panel = (await mainPanel(page).boundingBox())!;
+  const rowsOfTabs = (await mainPanel(page).getByRole('tablist').locator('..').boundingBox())!;
+  const selectedTabContent = (await mainPanel(page).getByRole('tabpanel').boundingBox())!;
+  expect(rowsOfTabs.height).toBeLessThanOrEqual(panel.height * 0.4);
+  expect(selectedTabContent.height).toBeGreaterThanOrEqual(panel.height * 0.5);
+
+  // The rows of tabs scroll: the first tab and the last can both be brought into view and clicked
+  for (const name of ['Entry 30', 'Entry 1']) {
+    const tab = mainPanel(page).getByRole('tab', { name: new RegExp(`^${name},`) });
+    await tab.click();
+    await expect(tab).toBeInViewport({ ratio: 1 });
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+  }
 });
 
 test('the default font is Atkinson Hyperlegible', async ({ page }) => {

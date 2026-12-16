@@ -11,7 +11,7 @@ export function navigationPanel(state: AppState, dispatch: Dispatch): HTMLElemen
     return h('section', {
         class: 'tab-panel tab-panel_navigation',
         id: NAVIGATION_PANEL_ID,
-        style: state.panels && `--left-panel-width: ${state.panels.navigation}px`,
+        style: state.navigationWidth !== null && `--left-panel-width: ${state.navigationWidth}px`,
     },
         h('nav', { class: 'tab-panel--header' },
             h('ul', { role: 'tablist' }, LAYERS.map(layer => h('li', { role: 'presentation' }, tab({

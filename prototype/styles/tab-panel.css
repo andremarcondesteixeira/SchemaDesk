@@ -11,8 +11,12 @@
 
     /* Explicit modifiers, not :first-child/:last-child, so other elements in <body> can't break the layout */
     &.tab-panel_navigation {
-        /* Fixed width, so switching tabs doesn't resize the panel */
-        flex: 0 0 var(--left-panel-width);
+        /*
+         * A set width, so switching tabs doesn't resize the panel. It gives way when the window is too narrow
+         * to leave the main panel its minimum, but never below its own minimum (set in src/views/app.ts).
+         */
+        flex: 0 1 var(--left-panel-width);
+        min-width: var(--panel-min-width);
 
         /* Tabs share the full header width */
         .tab-panel--header {
@@ -27,7 +31,8 @@
     }
 
     &.tab-panel_main {
-        flex: 1;
+        /* Takes the rest of the width, and never less than the minimum */
+        flex: 1 0 var(--panel-min-width);
 
         /*
          * Each chip holds a tab and its close button, and is only as wide as they are, up to a limit.

@@ -1,14 +1,21 @@
 import { h, on, svg } from '../dom/build';
 import { NAVIGATION_PANEL_ID } from '../element-ids';
 import type { AppState } from '../state';
-import type { Dispatch } from '../update';
+import { MIN_PANEL_WIDTH, type Dispatch, type ResizeStep } from '../update';
 import { plainKey } from './keys';
 
-const KEYBOARD_STEP = 16; // px per arrow key press
+const KEYS: Record<string, ResizeStep> = {
+    ArrowLeft: 'narrower', ArrowRight: 'wider', Home: 'narrowest', End: 'widest',
+};
 
 /** The handle between the two panels: dragging it, or the arrow keys, Home and End, resize the navigation panel. */
 export function resizeHandle(state: AppState, dispatch: Dispatch): HTMLElement {
-    const { panels, resizing } = state;
+    // What assistive technology is told: the navigation panel's share of the width, in percent,
+    // and the least and the most the handle can set it to
+    const percent = (width: number) => state.panels && String(Math.round(width / state.panels.available * 100));
+    const narrowest = percent(MIN_PANEL_WIDTH);
+    const widest = state.panels && percent(state.panels.available - MIN_PANEL_WIDTH);
+
     const handle = h('div', {
         class: 'resize-handle',
         role: 'separator',
@@ -16,58 +23,37 @@ export function resizeHandle(state: AppState, dispatch: Dispatch): HTMLElement {
         'aria-orientation': 'vertical',
         'aria-controls': NAVIGATION_PANEL_ID,
         'aria-label': 'Resize panels',
-        // The navigation panel's share of the width, in percent
-        'aria-valuemin': '0',
-        'aria-valuemax': '100',
-        'aria-valuenow': panels && String(Math.round(panels.navigation / panels.available * 100)),
+        'aria-valuemin': narrowest,
+        'aria-valuemax': widest,
+        'aria-valuenow': state.panels && percent(state.panels.navigation),
     }, grip());
-
-    const resizeTo = (event: Event, width: number) => {
-        const { available } = measurePanels(event.currentTarget as HTMLElement);
-        dispatch({ type: 'panelResized', width, available });
-    };
 
     return on(handle, {
         // Mouse, pen and touch
         pointerdown: event => {
-            const element = event.currentTarget as HTMLElement;
+            if (event.button !== 0) {
+                return; // not the main button: a right click opens the browser's menu
+            }
             // Keep receiving the pointer's events even when it leaves the handle
-            element.setPointerCapture(event.pointerId);
-            dispatch({ type: 'resizeStarted', pointerX: event.clientX, width: measurePanels(element).navigation });
+            (event.currentTarget as Element).setPointerCapture(event.pointerId);
+            dispatch({ type: 'resizeStarted', pointerX: event.clientX });
         },
         pointermove: event => {
-            if (resizing) {
-                resizeTo(event, resizing.width + event.clientX - resizing.pointerX);
+            if (state.resizing) {
+                dispatch({ type: 'resizeDragged', pointerX: event.clientX });
             }
         },
         // Fires after pointerup and pointercancel alike
         lostpointercapture: () => dispatch({ type: 'resizeEnded' }),
 
         keydown: event => {
-            const { navigation } = measurePanels(event.currentTarget as HTMLElement);
-            const widths: Record<string, number> = {
-                ArrowLeft: navigation - KEYBOARD_STEP,
-                ArrowRight: navigation + KEYBOARD_STEP,
-                Home: 0, // update() keeps the width within its limits
-                End: Infinity,
-            };
-            const width = widths[plainKey(event) ?? ''];
-            if (width !== undefined) {
+            const to = KEYS[plainKey(event) ?? ''];
+            if (to) {
                 event.preventDefault();
-                resizeTo(event, width);
+                dispatch({ type: 'resizeKeyPressed', to });
             }
         },
     });
-}
-
-/** How wide the navigation panel is on the page, and the width it shares with the main panel. */
-export function measurePanels(handle: Element): { navigation: number; available: number } {
-    const navigation = handle.previousElementSibling;
-    const main = handle.nextElementSibling;
-    if (!(navigation instanceof HTMLElement) || !(main instanceof HTMLElement)) {
-        throw new Error('The resize handle must sit between two panels');
-    }
-    return { navigation: navigation.offsetWidth, available: navigation.offsetWidth + main.offsetWidth };
 }
 
 /** The handle's dots: 2 columns of 3. */

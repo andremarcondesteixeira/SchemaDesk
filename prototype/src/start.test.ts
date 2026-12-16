@@ -331,7 +331,7 @@ describe('dragging', () => {
         drag('dragover', row('Box'));
         vi.advanceTimersByTime(OPEN_FOLDER_AFTER_MS - 1);
         drag('dragover', row('Box')); // the browser repeats the event
-        store.dispatch({ type: 'panelResized', width: 300, available: 1000 }); // e.g. the window was resized
+        store.dispatch({ type: 'panelsMeasured', navigation: 300, available: 1000 }); // e.g. the window was resized
         vi.advanceTimersByTime(1);
         expect(treeItem('Box').getAttribute('aria-expanded')).toBe('true');
     });

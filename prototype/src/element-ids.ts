@@ -5,6 +5,7 @@
 import type { ItemKind, Layer } from './kinds';
 
 export const NAVIGATION_PANEL_ID = 'Left-Panel';
+export const MAIN_PANEL_ID = 'Main-Panel';
 export const NO_ENTRY_MESSAGE_ID = 'No-Entry-Open';
 
 export const layerTabId = (layer: Layer) => `${layer}-Tab`;

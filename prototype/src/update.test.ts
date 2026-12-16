@@ -3,7 +3,7 @@ import { addButtonId, entryTabId, layerTabId, nameInputId, NO_ENTRY_MESSAGE_ID }
 import type { ItemKind, Layer } from './kinds';
 import { folderUnderDrag, INITIAL_STATE, openEntries, type AppState } from './state';
 import { getItem, isFolder, visibleItems, withItem, type SaveState } from './tree';
-import { MIN_PANEL_WIDTH, update, type Action, type CursorMove } from './update';
+import { MIN_PANEL_WIDTH, RESIZE_KEY_STEP, update, type Action, type CursorMove, type ResizeStep } from './update';
 
 // ----- Helpers: the tests do what a user does, one action at a time -----
 
@@ -595,25 +595,61 @@ describe('drag and drop', () => {
 });
 
 describe('resizing the navigation panel', () => {
-    const resize = (width: number) => update(INITIAL_STATE, { type: 'panelResized', width, available: 1000 }).panels;
+    // A 1000px window where the stylesheet gave the navigation panel its default 384px
+    const measured = update(INITIAL_STATE, { type: 'panelsMeasured', navigation: 384, available: 1000 });
+    const key = (state: AppState, to: ResizeStep) => update(state, { type: 'resizeKeyPressed', to });
+    const dragTo = (state: AppState, pointerX: number) => update(state, { type: 'resizeDragged', pointerX });
 
-    it('is not measured at first', () => {
-        expect(INITIAL_STATE.panels).toBeNull();
+    it('leaves the width to the stylesheet until the user resizes', () => {
+        expect(INITIAL_STATE.navigationWidth).toBeNull();
+        expect(measured.navigationWidth).toBeNull();
+        expect(measured.panels).toEqual({ navigation: 384, available: 1000 });
     });
 
-    it('takes the width asked for', () => {
-        expect(resize(400)).toEqual({ navigation: 400, available: 1000 });
+    it('changes nothing when a measure finds the same sizes', () => {
+        expect(update(measured, { type: 'panelsMeasured', navigation: 384, available: 1000 })).toBe(measured);
+    });
+
+    it('follows the pointer from where the drag of the handle started', () => {
+        const started = update(measured, { type: 'resizeStarted', pointerX: 390 });
+        expect(started.resizing).toEqual({ pointerX: 390, width: 384 });
+        expect(dragTo(started, 490).navigationWidth).toBe(484);
+        expect(dragTo(dragTo(started, 490), 290).navigationWidth).toBe(284);
+    });
+
+    it('stops following when the drag ends', () => {
+        const ended = update(dragTo(update(measured, { type: 'resizeStarted', pointerX: 390 }), 490), { type: 'resizeEnded' });
+        expect(ended.resizing).toBeNull();
+        expect(dragTo(ended, 600)).toBe(ended);
     });
 
     it('keeps both panels at their minimum width or more', () => {
-        expect(resize(0)?.navigation).toBe(MIN_PANEL_WIDTH);
-        expect(resize(Infinity)?.navigation).toBe(1000 - MIN_PANEL_WIDTH);
+        const started = update(measured, { type: 'resizeStarted', pointerX: 390 });
+        expect(dragTo(started, -5000).navigationWidth).toBe(MIN_PANEL_WIDTH);
+        expect(dragTo(started, 5000).navigationWidth).toBe(1000 - MIN_PANEL_WIDTH);
     });
 
-    it('remembers where a drag of the handle started, until it ends', () => {
-        const started = update(INITIAL_STATE, { type: 'resizeStarted', pointerX: 390, width: 384 });
-        expect(started.resizing).toEqual({ pointerX: 390, width: 384 });
-        expect(update(started, { type: 'resizeEnded' }).resizing).toBeNull();
+    it('never goes below the minimum, even in a window too narrow for two panels', () => {
+        const narrow = update(INITIAL_STATE, { type: 'panelsMeasured', navigation: 160, available: 300 });
+        expect(key(narrow, 'widest').navigationWidth).toBe(MIN_PANEL_WIDTH);
+    });
+
+    it('steps with the arrow keys, and jumps to either limit with Home and End', () => {
+        expect(key(measured, 'wider').navigationWidth).toBe(384 + RESIZE_KEY_STEP);
+        expect(key(measured, 'narrower').navigationWidth).toBe(384 - RESIZE_KEY_STEP);
+        expect(key(measured, 'narrowest').navigationWidth).toBe(MIN_PANEL_WIDTH);
+        expect(key(measured, 'widest').navigationWidth).toBe(1000 - MIN_PANEL_WIDTH);
+    });
+
+    it('steps from the width the panel really has, not from one a narrow window could not give', () => {
+        const asked = key(measured, 'widest'); // 840px asked for
+        const narrowed = update(asked, { type: 'panelsMeasured', navigation: 440, available: 600 });
+        expect(key(narrowed, 'narrower').navigationWidth).toBe(440 - RESIZE_KEY_STEP);
+    });
+
+    it('does nothing before the page is measured', () => {
+        expect(key(INITIAL_STATE, 'wider')).toBe(INITIAL_STATE);
+        expect(update(INITIAL_STATE, { type: 'resizeStarted', pointerX: 390 })).toBe(INITIAL_STATE);
     });
 });
 

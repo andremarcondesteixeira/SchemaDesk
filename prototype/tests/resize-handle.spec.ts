@@ -99,6 +99,60 @@ test('the handle reports the navigation panel share to assistive technology', as
   expect(after).toBeGreaterThan(before);
 });
 
+test('the handle says the least and the most it can be set to, in percent of the width', async ({ page }) => {
+  const handle = resizeHandle(page);
+  const available = (await width(navigationPanel(page))) + (await width(mainPanel(page)));
+  const least = String(Math.round((MIN_PANEL_WIDTH / available) * 100));
+  const most = String(Math.round(((available - MIN_PANEL_WIDTH) / available) * 100));
+  await expect(handle).toHaveAttribute('aria-valuemin', least);
+  await expect(handle).toHaveAttribute('aria-valuemax', most);
+
+  await handle.focus();
+  await page.keyboard.press('Home');
+  await expect(handle).toHaveAttribute('aria-valuenow', least);
+  await page.keyboard.press('End');
+  await expect(handle).toHaveAttribute('aria-valuenow', most);
+});
+
+test('only the main mouse button drags the handle', async ({ page }) => {
+  const initialWidth = await width(navigationPanel(page));
+  const box = (await resizeHandle(page).boundingBox())!;
+  const y = box.y + box.height / 2;
+
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(box.x + 100, y, { steps: 5 });
+  await page.mouse.up({ button: 'right' });
+
+  expect(await width(navigationPanel(page))).toBe(initialWidth);
+});
+
+test('the default width follows the font size, until the user sets a width', async ({ page }) => {
+  await page.evaluate(() => { document.documentElement.style.fontSize = '20px'; });
+  expect(await width(navigationPanel(page))).toBeCloseTo(24 * 20, 0); // still 24rem
+});
+
+test('a narrower window takes room from the navigation panel, and leaves both panels their minimum', async ({ page }) => {
+  await resizeHandle(page).focus();
+  await page.keyboard.press('End'); // the main panel is at its minimum
+  const wideNavigation = await width(navigationPanel(page));
+
+  await page.setViewportSize({ width: 700, height: 700 });
+  expect(await width(mainPanel(page))).toBe(MIN_PANEL_WIDTH);
+  expect(await width(navigationPanel(page))).toBeCloseTo(wideNavigation - 500, 0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.setViewportSize({ width: 1200, height: 700 });
+  expect(await width(navigationPanel(page))).toBe(wideNavigation); // the width the user asked for is back
+});
+
+test('the share reported to assistive technology follows the window', async ({ page }) => {
+  const share = async () => Number(await resizeHandle(page).getAttribute('aria-valuenow'));
+  const before = await share();
+  await page.setViewportSize({ width: 800, height: 700 }); // the navigation panel keeps its width: a bigger share
+  await expect.poll(share).toBeGreaterThan(before);
+});
+
 test('visual: resize handle on hover', async ({ page }) => {
   await resizeHandle(page).hover();
   const box = (await resizeHandle(page).boundingBox())!;

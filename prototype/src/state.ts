@@ -45,9 +45,14 @@ export interface AppState {
     readonly openEntries: readonly string[];
     /** The entry whose tab is selected */
     readonly selectedEntry: string | null;
-    /** The navigation panel's width in pixels, and the width it shares with the main panel; null until measured */
+    /** The width the user gave the navigation panel, in pixels. Null until they resize it: the stylesheet decides. */
+    readonly navigationWidth: number | null;
+    /**
+     * Measured on the page (start.ts): how wide the navigation panel really is, and the width it shares
+     * with the main panel. Not the same as what the user asked for when the window is too narrow for it.
+     */
     readonly panels: { readonly navigation: number; readonly available: number } | null;
-    /** While the resize handle is dragged: where the pointer and the panel's edge were when it started */
+    /** While the resize handle is dragged: where the pointer was, and how wide the panel, when it started */
     readonly resizing: { readonly pointerX: number; readonly width: number } | null;
     /**
      * The element that the last update wants the keyboard focus on. A new object every time it is asked for,
@@ -65,6 +70,7 @@ export const INITIAL_STATE: AppState = {
     trees: { Schema: EMPTY_TREE, Data: EMPTY_TREE },
     openEntries: [],
     selectedEntry: null,
+    navigationWidth: null,
     panels: null,
     resizing: null,
     focus: null,

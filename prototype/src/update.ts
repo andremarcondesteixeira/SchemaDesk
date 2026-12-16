@@ -43,14 +43,22 @@ export type Action =
     | { type: 'tabMoved'; from: string; move: TabMove }
     | { type: 'tabClosed'; id: string }
     // The resize handle between the panels
-    | { type: 'resizeStarted'; pointerX: number; width: number }
-    | { type: 'panelResized'; width: number; available: number }
-    | { type: 'resizeEnded' };
+    | { type: 'panelsMeasured'; navigation: number; available: number }
+    | { type: 'resizeStarted'; pointerX: number }
+    | { type: 'resizeDragged'; pointerX: number }
+    | { type: 'resizeEnded' }
+    | { type: 'resizeKeyPressed'; to: ResizeStep };
+
+/** What the keys do to the navigation panel's width on the resize handle */
+export type ResizeStep = 'narrower' | 'wider' | 'narrowest' | 'widest';
 
 export type Dispatch = (action: Action) => void;
 
-/** Neither panel can be made narrower than this, in pixels */
+/** Neither panel can be made narrower than this, in pixels. The stylesheet enforces it too (tab-panel.css). */
 export const MIN_PANEL_WIDTH = 160;
+
+/** How much an arrow key resizes the navigation panel, in pixels */
+export const RESIZE_KEY_STEP = 16;
 
 export function update(state: AppState, action: Action): AppState {
     // A refused drop's explanation stays on screen until the user does something else
@@ -212,17 +220,39 @@ function handle(state: AppState, action: Action): AppState {
         case 'tabClosed':
             return withTabClosed(state, action.id);
 
-        case 'resizeStarted':
-            return { ...state, resizing: { pointerX: action.pointerX, width: action.width } };
-
-        case 'panelResized': {
-            const widest = action.available - MIN_PANEL_WIDTH;
-            const navigation = Math.min(Math.max(action.width, MIN_PANEL_WIDTH), widest);
-            return { ...state, panels: { navigation, available: action.available } };
+        case 'panelsMeasured': {
+            const { navigation, available } = action;
+            return state.panels?.navigation === navigation && state.panels.available === available
+                ? state
+                : { ...state, panels: { navigation, available } };
         }
 
+        case 'resizeStarted':
+            return state.panels
+                ? { ...state, resizing: { pointerX: action.pointerX, width: state.panels.navigation } }
+                : state;
+
+        case 'resizeDragged':
+            return state.resizing
+                ? withNavigationWidth(state, state.resizing.width + action.pointerX - state.resizing.pointerX)
+                : state;
+
         case 'resizeEnded':
-            return { ...state, resizing: null };
+            return state.resizing ? { ...state, resizing: null } : state;
+
+        case 'resizeKeyPressed': {
+            if (!state.panels) {
+                return state;
+            }
+            // From the width the panel really has, which a narrow window may have made less than was asked for
+            const width = {
+                narrower: state.panels.navigation - RESIZE_KEY_STEP,
+                wider: state.panels.navigation + RESIZE_KEY_STEP,
+                narrowest: 0,
+                widest: Infinity,
+            }[action.to];
+            return withNavigationWidth(state, width);
+        }
     }
 }
 
@@ -234,6 +264,15 @@ function withTree(state: AppState, layer: Layer, change: Partial<TreeState>): Ap
 
 function withFocus(state: AppState, elementId: string): AppState {
     return { ...state, focus: { elementId } };
+}
+
+/** Gives the navigation panel the width asked for, or the nearest that leaves both panels their minimum. */
+function withNavigationWidth(state: AppState, width: number): AppState {
+    if (!state.panels) {
+        return state;
+    }
+    const widest = state.panels.available - MIN_PANEL_WIDTH;
+    return { ...state, navigationWidth: Math.max(MIN_PANEL_WIDTH, Math.min(width, widest)) };
 }
 
 function withoutRefusedDrops(state: AppState): AppState {

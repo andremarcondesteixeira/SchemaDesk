@@ -146,6 +146,18 @@ test('a narrower window takes room from the navigation panel, and leaves both pa
   expect(await getWidthOf(navigationPanel(page))).toBe(wideNavigation); // the width the user asked for is back
 });
 
+test('the handle works from the width the panel has now, however it got it', async ({ page }) => {
+  // A bigger text makes the navigation panel wider (its default width follows the font size),
+  // and the window is not resized: nothing but the panel itself tells the page that it changed
+  await page.evaluate(() => { document.documentElement.style.fontSize = '20px'; });
+  const widthWithBiggerText = await getWidthOf(navigationPanel(page));
+  expect(widthWithBiggerText).toBe(480);
+
+  await resizeHandle(page).focus();
+  await page.keyboard.press('ArrowRight');
+  expect(await getWidthOf(navigationPanel(page))).toBe(widthWithBiggerText + KEY_STEP_IN_PIXELS);
+});
+
 test('the share reported to assistive technology follows the window', async ({ page }) => {
   const getNavigationPanelShare = async () => Number(await resizeHandle(page).getAttribute('aria-valuenow'));
   const shareBefore = await getNavigationPanelShare();

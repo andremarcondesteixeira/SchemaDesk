@@ -8,20 +8,46 @@ import type { ItemKind } from './domain/item-kinds';
 import { DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_ITEM_IN_MILLISECONDS } from './services/folder-auto-opening-service';
 import { startApplication } from './start-application';
 import type { ApplicationStore } from './state/application-store';
-import { APPLICATION_ELEMENT_ID, getAddItemButtonId, getFolderTreeId, getNewItemNameInputId } from './state/page-element-ids';
+import {
+    APPLICATION_ELEMENT_ID, getAddItemButtonId, getFolderTreeId, getNewItemNameInputId, MAIN_PANEL_ID, NAVIGATION_PANEL_ID,
+} from './state/page-element-ids';
 
 /** Shorter to read in the tests about the timer */
 const DELAY = DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_ITEM_IN_MILLISECONDS;
 
 let store: ApplicationStore;
 
+/**
+ * jsdom lays nothing out, so it has no ResizeObserver. This one stands in for it: it does nothing by itself,
+ * and lets a test say "the browser gave the observed elements another size" (`tellObserversThatSizesChanged`).
+ */
+class ResizeObserverControlledByTheTest {
+    static readonly callbacksOfAllObservers: Array<() => void> = [];
+
+    constructor(callback: () => void) {
+        ResizeObserverControlledByTheTest.callbacksOfAllObservers.push(callback);
+    }
+
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+}
+
+function tellObserversThatSizesChanged(): void {
+    ResizeObserverControlledByTheTest.callbacksOfAllObservers.forEach(callback => callback());
+}
+
 beforeEach(() => {
+    ResizeObserverControlledByTheTest.callbacksOfAllObservers.length = 0;
+    vi.stubGlobal('ResizeObserver', ResizeObserverControlledByTheTest);
+
     document.body.innerHTML = `<div id="${APPLICATION_ELEMENT_ID}"></div>`;
     store = startApplication(document.getElementById(APPLICATION_ELEMENT_ID)!);
 });
 
 afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -513,5 +539,31 @@ describe('dragging', () => {
         getSchemaTreeElement().dispatchEvent(new Event('dragleave', { bubbles: true }));
         vi.advanceTimersByTime(DELAY);
         expect(getTreeItem('Box').getAttribute('aria-expanded')).toBe('false');
+    });
+});
+
+describe('the widths of the panels', () => {
+    /** jsdom gives every element a width of 0. This says what the browser would have measured. */
+    const setWidthOnScreen = (elementId: string, widthInPixels: number) =>
+        Object.defineProperty(document.getElementById(elementId), 'offsetWidth', { value: widthInPixels, configurable: true });
+
+    it('are measured again whenever the browser gives a panel another size, whatever the reason', () => {
+        setWidthOnScreen(NAVIGATION_PANEL_ID, 480);
+        setWidthOnScreen(MAIN_PANEL_ID, 720);
+        tellObserversThatSizesChanged();
+        expect(store.getCurrentState().measuredPanelWidths).toEqual({ navigationPanel: 480, bothPanels: 1200 });
+    });
+
+    it('are measured again right after the user asks for another width, without waiting for the browser', () => {
+        setWidthOnScreen(NAVIGATION_PANEL_ID, 480);
+        setWidthOnScreen(MAIN_PANEL_ID, 720);
+        tellObserversThatSizesChanged();
+
+        const resizeHandle = document.querySelector('[role="separator"]')!;
+        setWidthOnScreen(NAVIGATION_PANEL_ID, 496); // what the stylesheet will have made of the width asked for
+        setWidthOnScreen(MAIN_PANEL_ID, 704);
+        pressKey(resizeHandle, 'ArrowRight');
+        expect(store.getCurrentState().requestedNavigationPanelWidth).toBe(496);
+        expect(store.getCurrentState().measuredPanelWidths).toEqual({ navigationPanel: 496, bothPanels: 1200 });
     });
 });

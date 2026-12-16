@@ -22,13 +22,23 @@
  */
 
 /**
- * The events that end a press. Normally "mouseup". But when the press turns into a drag (of a tree row),
- * the browser sends no "mouseup" at all: the drag ends with "dragend" instead.
+ * The events that end a press. Normally it is "mouseup", but not always:
+ *
+ *   - "dragend" and "drop": when the press turns into a drag (of a tree row), the browser sends no "mouseup"
+ *     at all. The drag ends with "dragend", which is sent to the element that was dragged. Both are needed,
+ *     because "dragend" does not always get here: after a drop the tree is drawn again with the moved item
+ *     in its new folder, the row that was dragged is no longer in the page, and an event sent to an element
+ *     that is out of the page reaches nothing else. "drop" comes first, and is sent to where the item landed.
+ *   - "contextmenu": on some systems, a press of the secondary button opens the context menu when the button
+ *     goes down, and the menu takes the "mouseup" for itself.
+ *
+ * Ending a press that had already ended does no harm, so an event too many in this list costs nothing,
+ * while an event missing leaves the service believing that a button is down until the next click.
  *
  * Mouse events are enough for a finger or a pen too: for those, browsers send the mouse events of a tap
  * (mousedown, mouseup, click) as well.
  */
-const EVENT_TYPES_THAT_END_A_PRESS = ['mouseup', 'dragend'];
+const EVENT_TYPES_THAT_END_A_PRESS = ['mouseup', 'dragend', 'drop', 'contextmenu'];
 
 /** Whether a button is held down right now. Kept up to date by the listeners that the service installs. */
 let isPointerPressed = false;

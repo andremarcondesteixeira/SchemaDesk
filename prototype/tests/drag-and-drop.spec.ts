@@ -229,6 +229,36 @@ for (const layer of ['Schema', 'Data'] as const) {
   });
 }
 
+test('after an item was dropped into a folder, leaving the name input with the keyboard still gives up the name', async ({ page }) => {
+  await addItem(page, 'Schema', 'Composite', 'Order');
+  await addItem(page, 'Schema', 'Folder', 'Sales');
+  await rowOfTreeItem(treeItem(page, 'Schema', 'Order', 'Composite')).dragTo(rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')));
+  await expect(treeItem(page, 'Schema', 'Sales', 'Folder').getByRole('treeitem', { name: /^Order,/ })).toBeVisible();
+
+  await addItemButton(page, 'Schema', 'Composite').focus();
+  await page.keyboard.press('Enter');
+  await newItemNameInput(page, 'Schema').fill('Unfinished');
+  await page.keyboard.press('Shift+Tab');
+  await expect(newItemNameInput(page, 'Schema')).toHaveCount(0);
+});
+
+test('a refused drop is still explained after the release when a name was being typed', async ({ page }) => {
+  await addItem(page, 'Schema', 'Composite', 'Order');
+  await addItem(page, 'Schema', 'Folder', 'Sales');
+  await rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')).click(); // opened, and the next entry goes inside it
+  await addItem(page, 'Schema', 'Enumeration', 'order');
+  await addItemButton(page, 'Schema', 'Enumeration').click();
+  await newItemNameInput(page, 'Schema').fill('Unfinished');
+
+  await startDragging(page, rowOfTreeItem(treeItem(page, 'Schema', 'Order', 'Composite')));
+  await movePointerOnto(page, rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')));
+  await page.mouse.up();
+
+  await expect(newItemNameInput(page, 'Schema')).toHaveCount(0); // the drag took the focus: the name was given up
+  await expect(folderTreeElement(page, 'Schema').locator('.folder-tree--refused-drop-explanation'))
+    .toHaveText('"Order" already exists in this folder.');
+});
+
 test('visual: a refused drop explains why', async ({ page }) => {
   await addItem(page, 'Schema', 'Composite', 'Order');
   await addItem(page, 'Schema', 'Folder', 'Sales');

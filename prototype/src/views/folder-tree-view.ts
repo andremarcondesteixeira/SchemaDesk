@@ -345,11 +345,20 @@ function newItemNameInputView(newItemBeingNamed: NewItemBeingNamed, { layer, dis
             // Some languages are typed through an input method editor (IME): several key presses compose one
             // character, and Enter or Escape confirms or cancels the character being composed. While that
             // is going on, those keys are the IME's, and are not about the name.
-            if (event.isComposing) {
+            // (Safari sends the Enter that confirms the character AFTER it says the composing is over,
+            // so `isComposing` is false for it. Every browser gives that key press the code 229, and no real key.)
+            const KEY_CODE_OF_A_KEY_HANDLED_BY_AN_IME = 229;
+            if (event.isComposing || event.keyCode === KEY_CODE_OF_A_KEY_HANDLED_BY_AN_IME) {
                 return;
             }
             if (event.key === 'Enter') {
                 event.preventDefault();
+                // Only on the press itself, not on the repeats that the keyboard sends while the key is held.
+                // The input gets the focus as soon as Enter is pressed on a "+" button; if the key is held
+                // a moment too long, its repeats arrive here and would submit the name before any was typed.
+                if (event.repeat) {
+                    return;
+                }
                 const typedName = (event.currentTarget as HTMLInputElement).value;
                 dispatchAction({ type: 'newItemNameSubmitted', layer, name: typedName });
             } else if (event.key === 'Escape') {
@@ -362,11 +371,7 @@ function newItemNameInputView(newItemBeingNamed: NewItemBeingNamed, { layer, dis
         input: () => dispatchAction({ type: 'newItemNameEdited', layer }),
 
         // The input lost the keyboard focus
-        blur: event => {
-            // `inputElement` above is only the description that this view built. The element that is really
-            // in the page, and that just lost the focus, is the one the event arrived on.
-            const inputElementInPage = event.currentTarget as HTMLElement;
-
+        blur: () => {
             // The input also "loses the focus" when the user goes to another window or another browser tab.
             // That is not giving up: the name is still there when they come back.
             if (!document.hasFocus()) {
@@ -379,11 +384,17 @@ function newItemNameInputView(newItemBeingNamed: NewItemBeingNamed, { layer, dis
             // When the button then came UP, it would be over another row than the one that was pressed,
             // and the browser would send the click to the wrong row, or to none.
             runAfterCurrentPointerPressEnds(() => {
-                // Meanwhile the input may have gone away (another "+" button was clicked: the naming was
-                // replaced), or have the focus again (its own "+" button was clicked: the naming goes on)
-                const isInputStillInPage = inputElementInPage.isConnected;
-                const hasInputTheFocusAgain = document.activeElement === inputElementInPage;
-                if (isInputStillInPage && !hasInputTheFocusAgain) {
+                // Meanwhile the click may have been on a "+" button, and then the naming goes on: on the same
+                // button, the input has the focus again; on another one, a new input took its place and
+                // has the focus. In every other case the naming is given up.
+                //
+                // The input is looked up in the page as it is NOW, by its id, rather than remembered from
+                // the moment it lost the focus. That input may be out of the page by now without the naming
+                // being over: when the click closed the folder that the input was in, for example.
+                const nameInputNowInPage = document.getElementById(getNewItemNameInputId(layer));
+                const isUserBackInNameInput = nameInputNowInPage !== null && nameInputNowInPage === document.activeElement;
+                if (!isUserBackInNameInput) {
+                    // (If the naming is over already, because the name was accepted, this changes nothing.)
                     dispatchAction({ type: 'newItemNamingCancelled', layer, returnFocusToAddItemButton: false });
                 }
             });

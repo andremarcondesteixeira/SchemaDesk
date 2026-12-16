@@ -66,8 +66,9 @@ function addItemButtonView(layer: Layer, itemKind: ItemKind, dispatchAction: Dis
             // When the user presses Enter in the name input, the item is created and the keyboard focus comes
             // back to this button. If they are still holding Enter at that moment, the keyboard keeps sending
             // repeats of the key, now to this button, and each one would press it and start naming another item.
-            // A repeat is therefore ignored: the button reacts to a new press only.
-            if (event.repeat) {
+            // A repeat of Enter is therefore ignored: the button reacts to a new press only.
+            // Only of Enter: a held Tab key, for example, must go on moving through the page.
+            if (event.repeat && event.key === 'Enter') {
                 event.preventDefault();
             }
         },

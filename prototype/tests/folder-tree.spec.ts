@@ -20,7 +20,7 @@ import {
 } from './helpers';
 import type { Locator } from '@playwright/test';
 
-/** The entries shown inside an expanded folder: items, the name input rowOfTreeItem, or "Empty". */
+/** The entries shown inside an expanded folder: items, the name input row, or "Empty". */
 const directChildrenOfFolder = (folder: Locator) => folder.locator(':scope > ul[role="group"] > li');
 
 // Both layers share the same folder tree component, so they share the same behavior tests.
@@ -55,7 +55,7 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
 
         const item = treeItem(page, layer, 'Example', kind);
         await expect(item).toBeVisible();
-        // Root items are direct children of the layerTree, not of a folder's group
+        // Root items are direct children of the tree, not of a folder's group
         await expect(layerTree(page, layer).locator(':scope > [role="treeitem"]')).toHaveCount(1);
         await expect(newItemNameInput(page, layer)).toHaveCount(0);
       });
@@ -504,6 +504,41 @@ test('clicking an entry while a name is being typed opens that entry', async ({ 
   await expect(newItemNameInput(page, 'Schema')).toHaveCount(0);
   await expect(treeItem(page, 'Schema', 'Alpha', 'Composite')).toHaveAttribute('aria-selected', 'true');
   await expect(treeItem(page, 'Schema', 'Alpha', 'Composite')).toBeFocused();
+});
+
+test('closing the folder that the name input is in gives up the name', async ({ page }) => {
+  await addItem(page, 'Schema', 'Folder', 'Box');
+  const box = treeItem(page, 'Schema', 'Box', 'Folder');
+  await rowOfTreeItem(box).click(); // opens Box: the next item goes into it
+  await addItemButton(page, 'Schema', 'Composite').click();
+  await newItemNameInput(page, 'Schema').fill('Unfinished');
+
+  await rowOfTreeItem(box).click(); // closes Box, and the input goes out of the page with what Box contains
+  await expect(box).toHaveAttribute('aria-expanded', 'false');
+  await rowOfTreeItem(box).click(); // opens it again
+  await expect(box).toHaveAttribute('aria-expanded', 'true');
+  await expect(newItemNameInput(page, 'Schema')).toHaveCount(0);
+  await expect(directChildrenOfFolder(box)).toHaveText(['Empty']);
+});
+
+test('a held Tab key goes past the "+" buttons', async ({ page }) => {
+  await addItem(page, 'Schema', 'Folder', 'Box');
+  await addItemButton(page, 'Schema', 'Enumeration').focus();
+  // Each press() with the key already down is a repeat of the key, as when it is held
+  await page.keyboard.down('Tab');
+  await page.keyboard.down('Tab');
+  await page.keyboard.down('Tab');
+  await page.keyboard.up('Tab');
+  await expect(treeItem(page, 'Schema', 'Box', 'Folder')).toBeFocused();
+});
+
+test('holding Enter on a "+" button a moment too long does not refuse the name before any is typed', async ({ page }) => {
+  await addItemButton(page, 'Schema', 'Composite').focus();
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter'); // a repeat of the key, which arrives in the name input
+  await page.keyboard.up('Enter');
+  await expect(newItemNameInput(page, 'Schema')).toBeFocused();
+  await expect(newItemNameError(page, 'Schema')).toHaveText('');
 });
 
 test('the two layers have separate trees', async ({ page }) => {

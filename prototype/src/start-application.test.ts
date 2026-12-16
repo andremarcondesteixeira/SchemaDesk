@@ -194,6 +194,27 @@ describe('keys in the name input', () => {
         expect(pressKey(getAddItemButton('composite'), 'Enter', { repeat: true })).toBe(true); // taken: the browser won't click
         expect(pressKey(getAddItemButton('composite'), 'Enter')).toBe(false); // a new press is the button's to handle
     });
+
+    it('any other key held on a "+" button is left to the browser: a held Tab goes on through the page', () => {
+        expect(pressKey(getAddItemButton('composite'), 'Tab', { repeat: true })).toBe(false);
+        expect(pressKey(getAddItemButton('composite'), 'Tab', { repeat: true, shiftKey: true })).toBe(false);
+    });
+
+    it('Enter held a moment too long on a "+" button does not submit the name before any is typed', () => {
+        pressKey(getNameInput()!, 'Enter', { repeat: true });
+        expect(getNameInput()!.getAttribute('aria-invalid')).toBeNull();
+        expect(document.querySelector('.folder-tree--error-message')?.textContent).toBe('');
+
+        pressKey(getNameInput()!, 'Enter'); // a press of its own does submit, and an empty name is refused
+        expect(document.querySelector('.folder-tree--error-message')?.textContent).toBe('Enter a name.');
+    });
+
+    it('the Enter that confirms an IME character in Safari, which no longer says it is composing, adds nothing', () => {
+        getNameInput()!.value = 'ちゅ';
+        pressKey(getNameInput()!, 'Enter', { isComposing: false, keyCode: 229 });
+        expect(getVisibleItemNames()).toEqual([]);
+        expect(getNameInput()!.value).toBe('ちゅ');
+    });
 });
 
 describe('leaving the name input', () => {
@@ -245,6 +266,51 @@ describe('leaving the name input', () => {
         vi.runAllTimers();
         expect(getNameInput()?.getAttribute('aria-label')).toBe('New folder name');
         expect(getNameInput()?.value).toBe('');
+    });
+
+    it('with a click that closes the folder the input is in gives up the name too', () => {
+        vi.useFakeTimers();
+        pressKey(getNameInput()!, 'Escape');
+        addItem('folder', 'Box');
+        getTreeItemRow('Box').click(); // opens Box: the next item goes into it
+        getAddItemButton('composite').click();
+        expect(getTreeItem('Box').contains(getNameInput())).toBe(true);
+
+        sendMouseEvent('mousedown');
+        getTreeItem('Box').focus();
+        sendMouseEvent('mouseup');
+        getTreeItemRow('Box').click(); // closes Box: the input leaves the page with what Box contains
+        vi.runAllTimers();
+        expect(store.getCurrentState().treeByLayer.Schema.newItemBeingNamed).toBeNull();
+
+        getTreeItemRow('Box').click(); // opens Box again
+        expect(getNameInput()).toBeNull();
+    });
+
+    it('after an item was dropped into a folder, still gives up the name at once when left with the keyboard', () => {
+        pressKey(getNameInput()!, 'Escape');
+        addItem('folder', 'Box');
+
+        // A whole drag and drop, as the browser reports it: no "mouseup", and the "dragend" goes to the row
+        // that was dragged, which the drop has taken out of the page
+        const draggedRow = getTreeItemRow('Order');
+        sendMouseEvent('mousedown');
+        sendDragEvent('dragstart', draggedRow);
+        sendDragEvent('dragover', getTreeItemRow('Box'));
+        sendDragEvent('drop', getTreeItemRow('Box'));
+        expect(draggedRow.isConnected).toBe(false);
+        sendDragEvent('dragend', draggedRow);
+
+        getAddItemButton('composite').click();
+        getAddItemButton('folder').focus(); // Shift+Tab, say
+        expect(getNameInput()).toBeNull();
+    });
+
+    it('is given up at once after the context menu was opened, even on a system that sends no "mouseup" for it', () => {
+        sendMouseEvent('mousedown');
+        document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+        getAddItemButton('folder').focus();
+        expect(getNameInput()).toBeNull();
     });
 
     it('for a drag gives up the name when the drag ends', () => {

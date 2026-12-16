@@ -58,6 +58,10 @@ export function getItem(items: Items, id: string): Item {
 // Natural order: "Item 2" before "Item 10", ignoring case
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
+// Two names clash when they differ at most by case: "order" and "Order". Compared as text rather than
+// character by character, so the same letter typed in two ways (é as one character, or as e plus an accent) clashes too.
+const nameComparer = new Intl.Collator(undefined, { sensitivity: 'accent' });
+
 /** What a folder contains, in display order: its folders, then its entries, each sorted by name. */
 export function childrenOf(items: Items, folder: FolderId): { folders: Folder[]; entries: Entry[] } {
     const children = Object.values(items)
@@ -103,7 +107,7 @@ export function nameError(items: Items, folder: FolderId, name: string): string 
         return 'Enter a name.';
     }
     const taken = Object.values(items)
-        .some(item => item.parent === folder && item.name.toLowerCase() === name.toLowerCase());
+        .some(item => item.parent === folder && nameComparer.compare(item.name, name) === 0);
     return taken ? nameTakenMessage(name) : null;
 }
 

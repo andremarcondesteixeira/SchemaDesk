@@ -125,6 +125,12 @@ describe('nameError', () => {
         expect(nameError(NESTED, null, 'OTHER')).toBe('"OTHER" already exists in this folder.');
     });
 
+    it('refuses a name that is the same letters typed another way, but not one with other accents', () => {
+        const items = itemsOf(entry('Café')); // é as one character
+        expect(nameError(items, null, 'CAFÉ')).not.toBeNull(); // E followed by a combining accent
+        expect(nameError(items, null, 'Cafe')).toBeNull();
+    });
+
     it('accepts a name used in another folder', () => {
         expect(nameError(NESTED, 'Outer', 'Top')).toBeNull();
         expect(nameError(NESTED, null, 'Nested')).toBeNull();

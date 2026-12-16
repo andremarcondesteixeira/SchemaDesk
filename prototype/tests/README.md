@@ -91,7 +91,7 @@ time it is used.
 | Function | What it does |
 | --- | --- |
 | `selectLayer(page, layer)` | Clicks a layer's tab. |
-| `addItem(page, layer, kindLabel, name)` | Adds an item: the layer's tab, the "+" button, the name, Enter. The item goes where the tree's current item says: directly in the root of the tree in a test that focused nothing. |
+| `addItem(page, layer, kindLabel, name)` | Adds an item: the layer's tab, the "+" button, the name, Enter. The item goes where the tree's current item says: directly in the root folder in a test that focused nothing. |
 | `getAccessibleNamesOfTreeItems(page, layer)` | The accessible names of a tree's items, from top to bottom. |
 | `getWidthOf(locator)` | The width of an element on screen, in pixels. |
 | `dragResizeHandleBy(page, distanceInPixels)` | Drags the resize handle from its center, to the right when positive, and lets go. |

@@ -95,7 +95,7 @@ same view.
 
 ```
 <div class="folder-tree">                    the element around the tree
-  <div class="…refused-drop-explanation">    only while the root of the tree refuses a drop
+  <div class="…refused-drop-explanation">    only while the root folder refuses a drop
   <ul role="tree">                           the tree itself
     <li role="treeitem">                     one item
       <div class="folder-tree--row">         its row: chevron, icon, name, unsaved dot

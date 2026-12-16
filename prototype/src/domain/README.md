@@ -81,8 +81,8 @@ it is worked out from the names every time (`getFolderContents`).
 
 | Export | What it is |
 | --- | --- |
-| `ROOT_OF_TREE` | The root of the tree: what every item is inside, directly or through the folders it is in. It is the value of `parentFolderId` for an item that is directly in the root. It is `null`; the name says what the `null` means. The root is not an item. |
-| `ParentFolderId` | The id of a folder, or `ROOT_OF_TREE`. |
+| `ROOT_FOLDER` | The root folder of a tree: the folder that every item is inside, directly or through the folders it is in. It is the value of `parentFolderId` for an item that is directly in the root folder. It is `null`; the name says what the `null` means. See "The root folder" below. |
+| `ParentFolderId` | The folder an item is directly in: the id of a `Folder`, or `ROOT_FOLDER`. |
 | `SaveState` | `'new'` (never saved), `'modified'` (saved, then changed) or `'saved'`. |
 | `Folder` | An item of kind `folder`. It has `isExpanded`: whether it is open. |
 | `Entry` | An item of any other kind. It has `saveState`. |
@@ -90,6 +90,29 @@ it is worked out from the names every time (`getFolderContents`).
 | `ItemsById` | The whole tree: every item, by its id. |
 | `FolderContents` | What is directly inside a folder, in display order: `folders`, then `entries`. |
 | `ReasonItemCannotMove` | Why an item can't go into a folder: `'already-in-that-folder'`, `'folder-into-itself'` or `'name-already-exists'`. |
+
+### The root folder
+
+Every tree has a root folder, which contains everything in the tree. Its name is the name of its layer:
+the root folder of the Schema layer is "Schema", and the root folder of the Data layer is "Data".
+
+**It is a folder.** Items are added to it, moved into it and out of it, and two items directly in it
+can't have the same name, exactly as in any other folder. Every function of this file that takes a
+`ParentFolderId` takes the root folder like any other.
+
+**It is not an item**, and that is all that sets it apart from the folders of type `Folder`:
+
+| | A `Folder` | The root folder |
+| --- | --- | --- |
+| Stored in `ItemsById`, with an id | yes | no: it is `ROOT_FOLDER` |
+| Has a row in the tree | yes | no: the layer's tab and the tree itself stand for it |
+| Its name | typed by the user | the layer's name |
+| Is in a folder | yes | no, so it can't be moved |
+| Can be closed | yes | no: it is always open |
+| Can be removed | yes | no |
+
+Each tree has its own root folder, and one value says "the root folder of this tree": an `ItemsById`
+holds one tree, so there is never a doubt about which tree is meant.
 
 ### Questions about one item
 
@@ -104,7 +127,7 @@ it is worked out from the names every time (`getFolderContents`).
 
 | Function | What it answers |
 | --- | --- |
-| `getFolderContents(itemsById, parentFolderId)` | What is directly inside a folder (or directly in the root), folders first, each group sorted by name. Upper and lower case are mixed, and numbers count as numbers: "item 2" comes before "Item 10". |
+| `getFolderContents(itemsById, parentFolderId)` | What is directly inside a folder (the root folder included), folders first, each group sorted by name. Upper and lower case are mixed, and numbers count as numbers: "item 2" comes before "Item 10". |
 | `getVisibleItemsFromTopToBottom(itemsById)` | Every item the user can see, in one list from top to bottom. What is inside a closed folder is left out. The arrow keys move through this list. |
 | `getDestinationFolderId(itemsById, targetItemId)` | The folder that something aimed at this item goes into: the item itself if it is a folder, otherwise the folder it is in. Used for new items (aimed at the current item) and for drops (aimed at the item under the pointer). |
 | `isItemInsideOrSameAs(itemsById, itemId, possibleContainerId)` | Is the item the container itself, or inside it at any depth? |

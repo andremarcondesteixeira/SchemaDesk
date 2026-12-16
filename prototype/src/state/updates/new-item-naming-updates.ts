@@ -27,7 +27,7 @@ import { changeTreeState, requestFocusOnElement } from './shared-update-helpers'
  * Starts naming a new item: an input row appears in the tree, and the keyboard focus goes into it.
  *
  * WHERE the new item will go is decided now, from the tree's current item: into it if it is a folder,
- * next to it if it is an entry, directly into the root of the tree if there is no current item.
+ * next to it if it is an entry, directly into the root folder if there is no current item.
  * That folder is opened, so that the input row, which is drawn inside it, can be seen.
  *
  * If the user was already naming an item in this tree, this replaces it: pressing another "+" button

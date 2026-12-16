@@ -12,7 +12,10 @@ import type { ItemKind } from './item-kinds';
 /** Every layer, in the order of their tabs in the navigation panel. */
 export const LAYERS = ['Schema', 'Data'] as const;
 
-/** The name of a layer. The name is also the text shown on the layer's tab. */
+/**
+ * The name of a layer. The name is also the text shown on the layer's tab, and the name of the root folder
+ * of the layer's tree: the folder that everything in the tree is inside (see `ROOT_FOLDER` in item-tree.ts).
+ */
 export type Layer = (typeof LAYERS)[number];
 
 /** What is different from one layer to the other. */

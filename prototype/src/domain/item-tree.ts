@@ -23,16 +23,27 @@ import { ITEM_KIND_LABELS, type EntryKind, type ItemKind } from './item-kinds';
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * The root of the tree: what every item of the tree is inside, directly or through the folders it is in.
- * It is the value of `parentFolderId` for an item that is directly in the root.
+ * The root folder of a tree: the folder that contains everything in the tree. Every item is inside it,
+ * directly or through the folders it is in.
  *
- * The root is not an item: it has no name and no row, and it is not in `ItemsById`.
- * Written `ROOT_OF_TREE` instead of a bare `null`, so that the code says what it means.
+ * IT IS A FOLDER. Items are added to it and moved into it and out of it, and two items that are directly
+ * in it can't have the same name, exactly as in any other folder. Its name is the name of its layer:
+ * the root folder of the Schema layer is "Schema", the root folder of the Data layer is "Data" (see layers.ts).
+ *
+ * IT IS NOT AN ITEM, and that is all that sets it apart from the folders of type `Folder`:
+ *   - it is not in `ItemsById`, and it has no row of its own in the tree;
+ *   - it is in no folder itself, so it can't be moved;
+ *   - it is always open, and it can't be renamed or removed.
+ *
+ * Each tree has its own root folder. A tree is always handled on its own (an `ItemsById` holds one tree),
+ * so one value is enough to say "the root folder of this tree": `ROOT_FOLDER`, which is `null`.
+ * It is the value of `parentFolderId` for an item that is directly in the root folder.
+ * Written with a name instead of a bare `null`, so that the code says what it means.
  */
-export const ROOT_OF_TREE = null;
+export const ROOT_FOLDER = null;
 
-/** Where an item is: the id of the folder it is directly in, or `ROOT_OF_TREE` when it is directly in the root. */
-export type ParentFolderId = string | typeof ROOT_OF_TREE;
+/** The folder an item is directly in: the id of a `Folder` of the same tree, or `ROOT_FOLDER`. */
+export type ParentFolderId = string | typeof ROOT_FOLDER;
 
 /**
  * Whether an entry has something that is not saved yet.
@@ -55,7 +66,10 @@ interface ItemBase {
     readonly parentFolderId: ParentFolderId;
 }
 
-/** An item that contains other items. Folders only organize entries, so they have nothing to save. */
+/**
+ * An item that contains other items. Folders only organize entries, so they have nothing to save.
+ * (The root folder of the tree is a folder too, but it is not an item: see `ROOT_FOLDER`.)
+ */
 export interface Folder extends ItemBase {
     readonly kind: 'folder';
     /** Whether the folder is open, showing what it contains. */
@@ -127,7 +141,7 @@ export interface FolderContents {
 const nameSortingCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 /**
- * What is directly inside a folder (or directly in the root of the tree, for `ROOT_OF_TREE`), in display order:
+ * What is directly inside a folder (the root folder included), in display order:
  * the folders first, then the entries, each group sorted by name.
  * It does not look inside the folders it finds: see `getVisibleItemsFromTopToBottom` for that.
  */
@@ -151,7 +165,7 @@ export function getFolderContents(itemsById: ItemsById, parentFolderId: ParentFo
  * @param parentFolderId where to start. Callers leave it out to get the whole tree; the function passes it
  *                       to itself to walk into each open folder.
  */
-export function getVisibleItemsFromTopToBottom(itemsById: ItemsById, parentFolderId: ParentFolderId = ROOT_OF_TREE): Item[] {
+export function getVisibleItemsFromTopToBottom(itemsById: ItemsById, parentFolderId: ParentFolderId = ROOT_FOLDER): Item[] {
     const { folders, entries } = getFolderContents(itemsById, parentFolderId);
     return [
         ...folders.flatMap(folder => [
@@ -168,12 +182,12 @@ export function getVisibleItemsFromTopToBottom(itemsById: ItemsById, parentFolde
  *
  *   - Aimed at a folder: it goes INTO that folder.
  *   - Aimed at an entry: it goes NEXT TO that entry, so into the folder the entry is in.
- *   - Aimed at no item (`null`), or at an item that no longer exists: it goes directly into the root of the tree.
+ *   - Aimed at no item (`null`), or at an item that no longer exists: it goes directly into the root folder.
  */
 export function getDestinationFolderId(itemsById: ItemsById, targetItemId: string | null): ParentFolderId {
     const targetItem = targetItemId === null ? undefined : itemsById[targetItemId];
     if (!targetItem) {
-        return ROOT_OF_TREE;
+        return ROOT_FOLDER;
     }
     return isFolder(targetItem) ? targetItem.id : targetItem.parentFolderId;
 }
@@ -184,13 +198,13 @@ export function getDestinationFolderId(itemsById: ItemsById, targetItemId: strin
  * Used to refuse moving a folder into itself, to find everything that goes away with a removed folder,
  * and to keep a dragged folder from opening itself.
  *
- * @param itemId              the item to look for. `ROOT_OF_TREE` is accepted, and is inside nothing.
+ * @param itemId              the item to look for. `ROOT_FOLDER` is accepted, and is inside nothing.
  * @param possibleContainerId the item that may contain it.
  */
 export function isItemInsideOrSameAs(itemsById: ItemsById, itemId: ParentFolderId, possibleContainerId: string): boolean {
-    // Walk up from the item, one folder at a time, until the container is met or the root of the tree is reached
+    // Walk up from the item, one folder at a time, until the container is met or the root folder is reached
     let currentId = itemId;
-    while (currentId !== ROOT_OF_TREE) {
+    while (currentId !== ROOT_FOLDER) {
         if (currentId === possibleContainerId) {
             return true;
         }
@@ -349,11 +363,11 @@ export function moveItemToFolder(itemsById: ItemsById, itemId: string, destinati
  * The items, with one folder open or closed.
  *
  * Returns the very same object when there is nothing to change: the folder is already that way,
- * the id is `ROOT_OF_TREE` (the root of the tree is always "open"), or the id is not a folder's.
+ * the id is `ROOT_FOLDER` (the root folder is always open), or the id is not a folder's.
  * Callers rely on this to pass any destination without checking what it is first.
  */
 export function setFolderExpanded(itemsById: ItemsById, folderId: ParentFolderId, isExpanded: boolean): ItemsById {
-    const item = folderId === ROOT_OF_TREE ? undefined : itemsById[folderId];
+    const item = folderId === ROOT_FOLDER ? undefined : itemsById[folderId];
     if (!item || !isFolder(item) || item.isExpanded === isExpanded) {
         return itemsById;
     }
@@ -366,9 +380,9 @@ export function setFolderExpanded(itemsById: ItemsById, folderId: ParentFolderId
  */
 export function expandFoldersAroundItem(itemsById: ItemsById, itemId: string): ItemsById {
     let itemsWithFoldersExpanded = itemsById;
-    // Walk up from the item's folder to the root of the tree, opening each folder on the way
+    // Walk up from the item's folder to the root folder, opening each folder on the way
     let folderId = getItemById(itemsById, itemId).parentFolderId;
-    while (folderId !== ROOT_OF_TREE) {
+    while (folderId !== ROOT_FOLDER) {
         itemsWithFoldersExpanded = setFolderExpanded(itemsWithFoldersExpanded, folderId, true);
         folderId = getItemById(itemsById, folderId).parentFolderId;
     }

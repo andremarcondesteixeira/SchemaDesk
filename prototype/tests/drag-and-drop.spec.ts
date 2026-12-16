@@ -149,7 +149,7 @@ for (const layer of ['Schema', 'Data'] as const) {
         await page.mouse.up();
       });
 
-      test('is explained above the items for the root of the tree', async ({ page }) => {
+      test('is explained above the items for the root folder', async ({ page }) => {
         await folderTreeElement(page, layer).click({ position: await getPointInEmptySpaceOfTree(page, layer) });
         await addItemButton(page, layer, 'Folder').click();
         await newItemNameInput(page, layer).fill('Box');

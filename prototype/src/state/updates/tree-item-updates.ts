@@ -11,7 +11,7 @@
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
 import {
-    getItemById, getVisibleItemsFromTopToBottom, isFolder, setFolderExpanded, ROOT_OF_TREE, type Item,
+    getItemById, getVisibleItemsFromTopToBottom, isFolder, setFolderExpanded, ROOT_FOLDER, type Item,
 } from '../../domain/item-tree';
 import type { Layer } from '../../domain/layers';
 import type { TreeNavigationDirection } from '../actions';
@@ -61,7 +61,7 @@ export function activateTreeItem(state: ApplicationState, layer: Layer, itemId: 
  * Handles a click in a tree that is on none of its rows.
  *
  * It is how the user says "nothing in particular": the tree has no current item and no highlighted item
- * any more, so the next new item is created directly in the root of the tree.
+ * any more, so the next new item is created directly in the root folder.
  */
 export function clearCurrentAndHighlightedItems(state: ApplicationState, layer: Layer): ApplicationState {
     return changeTreeState(state, layer, { currentItemId: null, highlightedItemId: null });
@@ -121,7 +121,7 @@ export function navigateTreeWithKey(
                 return setFolderExpandedInTree(state, layer, fromItem.id, false);
             }
             // A closed folder or an entry: go to the folder it is in, if it is in one
-            const parentFolder = fromItem.parentFolderId === ROOT_OF_TREE
+            const parentFolder = fromItem.parentFolderId === ROOT_FOLDER
                 ? undefined
                 : treeState.itemsById[fromItem.parentFolderId];
             return moveKeyboardToTreeItem(state, layer, parentFolder);

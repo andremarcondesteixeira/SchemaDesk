@@ -133,7 +133,7 @@ export const newItemNameError = (page: Page, layer: Layer) =>
 
 /**
  * Adds an item to a layer the way a user does: the layer's tab, the "+" button, the name, Enter.
- * The item goes where the tree's current item says: directly in the root of the tree in a test that focused nothing.
+ * The item goes where the tree's current item says: directly in the root folder in a test that focused nothing.
  */
 export async function addItem(page: Page, layer: Layer, kindLabel: string, name: string) {
   await selectLayer(page, layer);

@@ -34,25 +34,33 @@ import {
 } from './updates/tree-item-updates';
 
 /**
- * The types of the actions that are part of dragging a tree item.
+ * The types of the actions that leave the explanation of a refused drop on screen.
  *
- * They are singled out for one rule: the explanation of a refused drop stays on screen through the whole drag,
- * and until the user does something else. So these actions leave it alone (each decides for itself what
- * happens to it), and every other action removes it.
+ * The rule is: the explanation stays through the whole drag, and then until the user does something else.
+ * Every action removes it, except the ones listed here, which are of two sorts:
+ *
+ *   - the steps of dragging a tree item. Each decides for itself what happens to the explanation
+ *     (see updates/item-drag-updates.ts).
+ *   - what happens without the user doing something new, and may well happen right after a drop was refused:
+ *     the browser laid the panels out again, or the name input gave up a name because the drag that
+ *     has just ended took the keyboard focus away from it.
  */
-const ITEM_DRAG_ACTION_TYPES: ReadonlySet<Action['type']> = new Set([
+const ACTION_TYPES_THAT_KEEP_REFUSED_DROP_EXPLANATION: ReadonlySet<Action['type']> = new Set([
     'itemDragStarted',
     'itemDraggedOverFolder',
     'itemDraggedOutOfTree',
     'itemDragRestedOnClosedFolder',
     'itemDroppedOnFolder',
     'itemDragEnded',
+
+    'panelWidthsMeasured',
+    'newItemNamingCancelled',
 ]);
 
 /** Returns the state that follows `state` when `action` happens. See the top of this file. */
 export function updateApplicationState(state: ApplicationState, action: Action): ApplicationState {
-    const isPartOfAnItemDrag = ITEM_DRAG_ACTION_TYPES.has(action.type);
-    const stateBeforeAction = isPartOfAnItemDrag ? state : clearRefusedDropExplanations(state);
+    const keepsRefusedDropExplanation = ACTION_TYPES_THAT_KEEP_REFUSED_DROP_EXPLANATION.has(action.type);
+    const stateBeforeAction = keepsRefusedDropExplanation ? state : clearRefusedDropExplanations(state);
     return handleAction(stateBeforeAction, action);
 }
 

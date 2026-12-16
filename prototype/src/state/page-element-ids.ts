@@ -71,6 +71,15 @@ export function getTreeItemElementId(itemId: string): string {
     return itemId;
 }
 
+/**
+ * The explanation of a refused drop, in a layer's tree: "Schema-Refused-Drop-Explanation".
+ * A tree shows one at most. It needs an id because it comes and goes in front of elements that stay
+ * (see the rule at the top of src/dom/update-element-in-page.ts).
+ */
+export function getRefusedDropExplanationId(layer: Layer): string {
+    return `${layer}-Refused-Drop-Explanation`;
+}
+
 /** The tab of an open entry, in the main panel: "item-3-Tab". */
 export function getEntryTabId(entryId: string): string {
     return `${entryId}-Tab`;

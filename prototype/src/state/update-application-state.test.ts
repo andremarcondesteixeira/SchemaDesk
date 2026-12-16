@@ -12,7 +12,7 @@ import {
 } from './page-element-ids';
 import {
     getDropTargetFolderId, getIdOfClosedFolderUnderDraggedItem, getIdOfTreeItemReachableWithTabKey, getOpenEntries,
-    NO_DROP_TARGET,
+    getRefusedDropToShow, NO_DROP_TARGET,
 } from './state-selectors';
 import { updateApplicationState } from './update-application-state';
 import {
@@ -726,6 +726,24 @@ describe('drag and drop', () => {
         expect(getRefusedDrop(clickLayerTab(refused, 'Data'))).toBeNull();
         expect(getRefusedDrop(focusItemNamed(refused, 'Schema', 'Root item'))).toBeNull();
         expect(getRefusedDrop(startDraggingFrom(refused, 'Root item'))).toBeNull();
+    });
+
+    it('keeps the explanation through what happens without the user doing something new', () => {
+        const refused = endDrag(dragOver(startDragging('Deep item'), 'Other'), true);
+        // The browser laid the panels out again
+        expect(getRefusedDrop(measurePanelWidths(refused, 300, 1000))).not.toBeNull();
+        // A name was being typed when the drag started: the name input gives it up once the drag is over
+        expect(getRefusedDrop(cancelNamingByLeavingNameInput(refused, 'Schema'))).not.toBeNull();
+    });
+
+    it('shows the explanation only while the dragged item is in the tree, and once the drag is over', () => {
+        const getRefusedDropShown = (state: ApplicationState) => getRefusedDropToShow(state.treeByLayer.Schema);
+        const overRefusingFolder = dragOver(startDragging('Deep item'), 'Other');
+        expect(getRefusedDropShown(overRefusingFolder)).not.toBeNull();
+        expect(getRefusedDropShown(dragOutOfTree(overRefusingFolder))).toBeNull();
+        expect(getRefusedDropShown(dragOver(dragOutOfTree(overRefusingFolder), 'Other'))).not.toBeNull();
+        expect(getRefusedDropShown(endDrag(dragOutOfTree(overRefusingFolder), true))).not.toBeNull();
+        expect(getRefusedDropShown(tree)).toBeNull(); // no drag, and nothing was refused
     });
 
     it('ignores the end of a drag that a drop already ended', () => {

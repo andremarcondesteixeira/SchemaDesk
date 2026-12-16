@@ -34,11 +34,14 @@ import {
 import { LAYER_DEFINITIONS, type Layer } from '../domain/layers';
 import { runAfterCurrentPointerPressEnds } from '../services/pointer-press-service';
 import type { DispatchAction, TreeNavigationDirection } from '../state/actions';
-import type { NewItemBeingNamed, TreeState } from '../state/application-state';
+import type { NewItemBeingNamed, RefusedDrop, TreeState } from '../state/application-state';
 import {
-    getFolderTreeId, getNewItemNameErrorId, getNewItemNameInputId, getNewItemNameInputRowId, getTreeItemElementId,
+    getFolderTreeId, getNewItemNameErrorId, getNewItemNameInputId, getNewItemNameInputRowId,
+    getRefusedDropExplanationId, getTreeItemElementId,
 } from '../state/page-element-ids';
-import { getDropTargetFolderId, getIdOfTreeItemReachableWithTabKey, type NO_DROP_TARGET } from '../state/state-selectors';
+import {
+    getDropTargetFolderId, getIdOfTreeItemReachableWithTabKey, getRefusedDropToShow, type NO_DROP_TARGET,
+} from '../state/state-selectors';
 import { iconView, unsavedChangesIndicatorView } from './icon-views';
 
 /** The key that leads to each direction, when pressed on a tree item. */
@@ -53,7 +56,7 @@ const TREE_NAVIGATION_DIRECTION_BY_KEY: Record<string, TreeNavigationDirection> 
 
 /**
  * What every view of this file needs in order to draw its part of one tree.
- * It is worked out once, by `folderTreeView`, and handed down, instead of being passed as five separate arguments.
+ * It is worked out once, by `folderTreeView`, and handed down, instead of being passed as six separate arguments.
  */
 interface FolderTreeViewContext {
     readonly treeState: TreeState;
@@ -61,6 +64,8 @@ interface FolderTreeViewContext {
     readonly dispatchAction: DispatchAction;
     /** The folder that would take the dragged item if it were dropped now. See `getDropTargetFolderId`. */
     readonly dropTargetFolderId: ParentFolderId | typeof NO_DROP_TARGET;
+    /** The refused drop to explain on screen now, if any. See `getRefusedDropToShow`. */
+    readonly refusedDropToShow: RefusedDrop | null;
     /** The one item that the Tab key stops on. See `getIdOfTreeItemReachableWithTabKey`. */
     readonly idOfItemReachableWithTabKey: string | undefined;
 }
@@ -75,13 +80,15 @@ export function folderTreeView(treeState: TreeState, layer: Layer, dispatchActio
         layer,
         dispatchAction,
         dropTargetFolderId: getDropTargetFolderId(treeState),
+        refusedDropToShow: getRefusedDropToShow(treeState),
         idOfItemReachableWithTabKey: getIdOfTreeItemReachableWithTabKey(treeState),
     };
 
     // The top level of the tree is a place to drop too. When it is the drop target, or when it refuses the drop,
     // there is no folder row to mark, so the whole tree is outlined and the explanation goes above the items.
     const isTopOfTreeTheDropTarget = context.dropTargetFolderId === TOP_OF_TREE;
-    const dropRefusedByTopOfTree = treeState.refusedDrop?.refusingFolderId === TOP_OF_TREE ? treeState.refusedDrop : null;
+    const dropRefusedByTopOfTree =
+        context.refusedDropToShow?.refusingFolderId === TOP_OF_TREE ? context.refusedDropToShow : null;
 
     const hasNothingToShow = Object.keys(treeState.itemsById).length === 0 && !treeState.newItemBeingNamed;
 
@@ -95,7 +102,7 @@ export function folderTreeView(treeState: TreeState, layer: Layer, dispatchActio
         hasNothingToShow
             ? htmlElement('p', { class: 'folder-tree--empty-tree-message' }, LAYER_DEFINITIONS[layer].emptyTreeMessage)
             : [
-                dropRefusedByTopOfTree && refusedDropExplanationView(dropRefusedByTopOfTree.explanation),
+                dropRefusedByTopOfTree && refusedDropExplanationView(dropRefusedByTopOfTree.explanation, layer),
                 // The tree's accessible name is its layer's name
                 htmlElement('ul', { role: 'tree', 'aria-label': layer }, folderContentsViews(TOP_OF_TREE, context)),
             ]);
@@ -125,15 +132,6 @@ export function folderTreeView(treeState: TreeState, layer: Layer, dispatchActio
             if (!isPointerStillInsideTree) {
                 dispatchAction({ type: 'itemDraggedOutOfTree', layer });
             }
-        },
-
-        dragend: event => {
-            // The browser sends "dragend" to the row that was dragged, however the drag ended, and it travels
-            // up to here. What the update needs to know is whether the item was released over the tree.
-            const treeBox = (event.currentTarget as Element).getBoundingClientRect();
-            const endedInsideTree = event.clientX >= treeBox.left && event.clientX <= treeBox.right
-                && event.clientY >= treeBox.top && event.clientY <= treeBox.bottom;
-            dispatchAction({ type: 'itemDragEnded', layer, endedInsideTree });
         },
     });
 }
@@ -181,7 +179,8 @@ function folderContentsViews(parentFolderId: ParentFolderId, context: FolderTree
 function treeItemView(item: Item, context: FolderTreeViewContext): HTMLElement {
     const { treeState, layer, dispatchAction } = context;
     const isDropTarget = context.dropTargetFolderId === item.id;
-    const dropRefusedByThisItem = treeState.refusedDrop?.refusingFolderId === item.id ? treeState.refusedDrop : null;
+    const dropRefusedByThisItem =
+        context.refusedDropToShow?.refusingFolderId === item.id ? context.refusedDropToShow : null;
 
     const treeItemElement = htmlElement('li', {
         role: 'treeitem',
@@ -202,7 +201,7 @@ function treeItemView(item: Item, context: FolderTreeViewContext): HTMLElement {
         tabindex: item.id === context.idOfItemReachableWithTabKey ? '0' : '-1',
     },
         treeItemRowView(item, context),
-        dropRefusedByThisItem && refusedDropExplanationView(dropRefusedByThisItem.explanation),
+        dropRefusedByThisItem && refusedDropExplanationView(dropRefusedByThisItem.explanation, layer),
         // What an open folder contains is a list inside the folder's own <li>.
         // The stylesheet indents that inner list, which is what draws the levels of the tree.
         isFolder(item) && item.isExpanded
@@ -275,13 +274,39 @@ function treeItemRowView(item: Item, { layer, dispatchAction }: FolderTreeViewCo
             event.dataTransfer.setData('text/plain', item.name);
             dispatchAction({ type: 'itemDragStarted', layer, itemId: item.id });
         },
+
+        // The browser sends "dragend" to the element that was dragged, however the drag ended: with a drop,
+        // with a release where no drop is allowed, or with the Escape key.
+        //
+        // The listener is here on the row, and not on the tree around it, for the case where the row has left
+        // the page by the time the drag ends (a drop redraws the item inside its new folder, with a new row).
+        // An event sent to an element that is out of the page reaches that element and nothing else.
+        dragend: event => {
+            // What the update needs to know is whether the item was released over the tree
+            const folderTreeElement = document.getElementById(getFolderTreeId(layer));
+            const treeBox = folderTreeElement?.getBoundingClientRect();
+            const endedInsideTree = treeBox !== undefined
+                && event.clientX >= treeBox.left && event.clientX <= treeBox.right
+                && event.clientY >= treeBox.top && event.clientY <= treeBox.bottom;
+            dispatchAction({ type: 'itemDragEnded', layer, endedInsideTree });
+        },
     });
 }
 
-/** The explanation shown under a folder (or above the tree) that refuses the dragged item. */
-function refusedDropExplanationView(explanation: string): HTMLElement {
-    // role="status": assistive technology announces the text without interrupting what it is saying
-    return htmlElement('div', { class: 'folder-tree--error-message folder-tree--refused-drop-explanation', role: 'status' }, explanation);
+/**
+ * The explanation shown under a folder (or above the tree) that refuses the dragged item.
+ *
+ * It has an id because it comes and goes in front of an element that stays: the list of what the folder
+ * contains, or the tree itself. Without an id, the page updater would take the list that follows for
+ * another element each time the explanation appears or disappears, and build the whole list again.
+ * The row being dragged is in that list: built again, it is no longer the element that the browser is dragging.
+ */
+function refusedDropExplanationView(explanation: string, layer: Layer): HTMLElement {
+    return htmlElement('div', {
+        id: getRefusedDropExplanationId(layer),
+        class: 'folder-tree--error-message folder-tree--refused-drop-explanation',
+        role: 'status', // assistive technology announces the text without interrupting what it is saying
+    }, explanation);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

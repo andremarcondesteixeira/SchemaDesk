@@ -13,7 +13,7 @@ import {
     type Entry, type ParentFolderId,
 } from '../domain/item-tree';
 import { LAYERS } from '../domain/layers';
-import { POINTER_OUTSIDE_TREE, type ApplicationState, type TreeState } from './application-state';
+import { POINTER_OUTSIDE_TREE, type ApplicationState, type RefusedDrop, type TreeState } from './application-state';
 
 /**
  * The entries that have a tab in the main panel, in the order of the tabs.
@@ -87,6 +87,20 @@ export function getDropTargetFolderId(treeState: TreeState): ParentFolderId | ty
     return canItemMoveToFolder(itemsById, itemDrag.draggedItemId, destinationFolderId)
         ? destinationFolderId
         : NO_DROP_TARGET;
+}
+
+/**
+ * The refused drop that the tree must show now, or `null` when it must show none.
+ *
+ * It is the tree's `refusedDrop`, except while the dragged item is outside the tree: the outline and
+ * the explanation are about the folder under the pointer, and out there the pointer is on no folder.
+ * The state keeps the refused drop meanwhile, because it comes back on screen if the pointer comes back,
+ * or if the drag turns out to have ended inside the tree (see `endItemDrag`).
+ */
+export function getRefusedDropToShow(treeState: TreeState): RefusedDrop | null {
+    const { itemDrag, refusedDrop } = treeState;
+    const isDraggedItemOutsideTree = itemDrag !== null && itemDrag.destinationFolderIdUnderPointer === POINTER_OUTSIDE_TREE;
+    return isDraggedItemOutsideTree ? null : refusedDrop;
 }
 
 /**

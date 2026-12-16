@@ -334,6 +334,77 @@ describe('dragging', () => {
         expect(document.activeElement).toBe(getTreeItem('Order'));
     });
 
+    it('ends when the browser says so, even if the dragged row has left the page meanwhile', () => {
+        const draggedRow = getTreeItemRow('Order');
+        sendDragEvent('dragstart', draggedRow);
+        draggedRow.remove(); // an event sent to an element out of the page reaches that element only
+        sendDragEvent('dragend', draggedRow);
+        expect(store.getCurrentState().treeByLayer.Schema.itemDrag).toBeNull();
+    });
+
+    describe('onto a folder that has an item of that name', () => {
+        const getRefusedDropExplanation = () => document.querySelector('.folder-tree--refused-drop-explanation');
+
+        // Box (open)
+        // └─ Order   <- the one that is dragged
+        // Order
+        beforeEach(() => {
+            getTreeItemRow('Box').click(); // opens Box, and the next item goes into it
+            addItem('composite', 'Order');
+        });
+        const getOrderInsideBox = () => getTreeItem('Box').querySelector<HTMLElement>('[role="treeitem"]')!;
+        const getRowOfOrderInsideBox = () => getOrderInsideBox().querySelector<HTMLElement>('.folder-tree--row')!;
+
+        /** Ends the drag with the pointer over the tree. (For jsdom, the tree is a box of no size at 0,0.) */
+        const releaseDraggedRowInsideTree = (draggedRow: Element) =>
+            draggedRow.dispatchEvent(new MouseEvent('dragend', { bubbles: true, clientX: 0, clientY: 0 }));
+
+        it('explains the refusal, and takes the explanation away, without rebuilding the row being dragged', () => {
+            const draggedRow = getRowOfOrderInsideBox();
+            sendDragEvent('dragstart', draggedRow);
+
+            sendDragEvent('dragover', getSchemaTreeElement()); // over the top of the tree, which has an "Order"
+            expect(getRefusedDropExplanation()?.textContent).toBe('"Order" already exists in this folder.');
+            expect(getRowOfOrderInsideBox()).toBe(draggedRow);
+
+            sendDragEvent('dragover', getTreeItemRow('Box')); // back over the folder it is in
+            expect(getRefusedDropExplanation()).toBeNull();
+            expect(getRowOfOrderInsideBox()).toBe(draggedRow);
+        });
+
+        it('keeps the keyboard focus on an item of the tree when the explanation goes away', () => {
+            const draggedItem = getOrderInsideBox();
+            draggedItem.focus();
+            sendDragEvent('dragstart', getRowOfOrderInsideBox());
+            sendDragEvent('dragover', getSchemaTreeElement());
+            releaseDraggedRowInsideTree(getRowOfOrderInsideBox());
+            expect(getRefusedDropExplanation()).not.toBeNull();
+
+            // The user does something else, which changes nothing but takes the explanation away:
+            // the right arrow opens a folder, and this is an entry
+            pressKey(draggedItem, 'ArrowRight');
+            expect(getRefusedDropExplanation()).toBeNull();
+            expect(document.activeElement).toBe(draggedItem);
+        });
+
+        it('hides the explanation while the dragged item is outside the tree', () => {
+            sendDragEvent('dragstart', getRowOfOrderInsideBox());
+            sendDragEvent('dragover', getSchemaTreeElement());
+            getSchemaTreeElement().dispatchEvent(new Event('dragleave', { bubbles: true }));
+            expect(getRefusedDropExplanation()).toBeNull();
+            expect(getSchemaTreeElement().classList.contains('folder-tree--drop-refused')).toBe(false);
+        });
+
+        it('keeps the explanation when a name is given up or the panels are measured right after the drag', () => {
+            sendDragEvent('dragstart', getRowOfOrderInsideBox());
+            sendDragEvent('dragover', getSchemaTreeElement());
+            releaseDraggedRowInsideTree(getRowOfOrderInsideBox());
+            store.dispatch({ type: 'newItemNamingCancelled', layer: 'Schema', returnFocusToAddItemButton: false });
+            store.dispatch({ type: 'panelWidthsMeasured', navigationPanelWidth: 300, bothPanelsWidth: 1000 });
+            expect(getRefusedDropExplanation()?.textContent).toBe('"Order" already exists in this folder.');
+        });
+    });
+
     it('opens a closed folder that the item rests on for a moment', () => {
         vi.useFakeTimers();
         sendDragEvent('dragstart', getTreeItemRow('Order'));

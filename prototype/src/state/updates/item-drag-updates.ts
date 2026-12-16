@@ -71,9 +71,10 @@ export function moveItemDragOverFolder(
 /**
  * Records that the pointer left the tree: a drop now would go nowhere.
  *
- * The explanation of a refused drop is NOT removed here. Browsers report that the pointer left the tree
- * just before they report the end of the drag, even when the item was released inside the tree;
- * `endItemDrag`, which knows where the item really was released, decides what happens to the explanation.
+ * The explanation of a refused drop is NOT removed from the state here, although the tree stops showing it
+ * (see `getRefusedDropToShow`). Browsers report that the pointer left the tree just before they report
+ * the end of the drag, even when the item was released inside the tree; `endItemDrag`, which knows where
+ * the item really was released, decides what happens to the explanation.
  */
 export function moveItemDragOutOfTree(state: ApplicationState, layer: Layer): ApplicationState {
     const itemDrag = state.treeByLayer[layer].itemDrag;
@@ -152,8 +153,8 @@ export function endItemDrag(state: ApplicationState, layer: Layer, endedInsideTr
 /**
  * Removes the explanation of a refused drop from every tree.
  *
- * `updateApplicationState` calls this before it handles any action that is not part of a drag:
- * the explanation is meant to stay only until the user does something else.
+ * `updateApplicationState` calls this before it handles any action that means the user did something else
+ * than dragging: the explanation is meant to stay only until then.
  */
 export function clearRefusedDropExplanations(state: ApplicationState): ApplicationState {
     let stateWithoutExplanations = state;

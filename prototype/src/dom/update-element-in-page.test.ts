@@ -106,6 +106,32 @@ describe('children', () => {
         expect(elementInPage.firstElementChild).not.toBe(childA);
     });
 
+    it('keeps a child without id when a child with an id comes and goes in front of it', () => {
+        // The case of a message shown above a list for a moment: the list must not be built again
+        showChildrenInPage(htmlElement('ul', {}, focusableListItem('a')));
+        const listElement = elementInPage.querySelector('ul')!;
+        const childA = listElement.firstElementChild as HTMLElement;
+        childA.focus();
+
+        showChildrenInPage(htmlElement('p', { id: 'message' }, 'Not here.'), htmlElement('ul', {}, focusableListItem('a')));
+        expect(elementInPage.innerHTML).toBe('<p id="message">Not here.</p><ul><li id="a" tabindex="0"></li></ul>');
+        expect(elementInPage.querySelector('ul')).toBe(listElement);
+
+        showChildrenInPage(htmlElement('ul', {}, focusableListItem('a')));
+        expect(elementInPage.innerHTML).toBe('<ul><li id="a" tabindex="0"></li></ul>');
+        expect(elementInPage.querySelector('ul')).toBe(listElement);
+        expect(document.activeElement).toBe(childA); // it never left the page
+    });
+
+    it('builds a child without id again when a child without id goes away in front of it', () => {
+        // Why the rule exists: with no ids, children are matched by position, and the two do not have the same tag
+        showChildrenInPage(htmlElement('p', {}, 'Not here.'), htmlElement('ul', {}, listItem('a')));
+        const listElement = elementInPage.querySelector('ul');
+        showChildrenInPage(htmlElement('ul', {}, listItem('a')));
+        expect(elementInPage.innerHTML).toBe('<ul><li id="a"></li></ul>');
+        expect(elementInPage.querySelector('ul')).not.toBe(listElement);
+    });
+
     it('updates every level', () => {
         showChildrenInPage(htmlElement('ul', {}, htmlElement('li', { id: 'a' }, htmlElement('span', {}, 'one'))));
         const spanElement = elementInPage.querySelector('span');

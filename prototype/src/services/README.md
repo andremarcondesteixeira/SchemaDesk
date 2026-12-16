@@ -13,7 +13,12 @@ function (it is pure, and never touches the page).
 - A service is started by a function named `start…Service`, called once, from `src/start-application.ts`.
 - A service **follows the state**: it subscribes to the store, looks at what changed, and does its job.
   It does not decide anything about the application. If it has something to report (a timer ran out,
-  the page was measured), it dispatches an action, and the update functions decide what it means.
+  the page was measured, the user left an input), it dispatches an action, and the update functions
+  decide what it means. One service does not follow the state but watches the page: the name input
+  leaving service, which has nothing to learn from the state and only reports.
+- **Nothing outside this folder calls a service**, except `src/start-application.ts`, which starts them.
+  A view that needs something only a service can do (waiting, remembering, looking at the page) does not
+  call one: the job goes to a service, which listens to the page itself.
 - What a service remembers is only what its own job needs (a running timer, whether a button is down).
   Nothing the page shows is kept in a service: that is the state's.
 - **The order in which services are started matters.** The store tells its listeners in the order they
@@ -26,7 +31,7 @@ function (it is pure, and never touches the page).
 | [`keyboard-focus-service.ts`](#keyboard-focus-servicets) | Moves the keyboard focus where the state asks. | yes | nothing |
 | [`folder-auto-opening-service.ts`](#folder-auto-opening-servicets) | Opens a closed folder that a dragged item rests on. | yes | `itemDragRestedOnClosedFolder` |
 | [`panel-width-measuring-service.ts`](#panel-width-measuring-servicets) | Tells the state how wide the panels really are. | yes | `panelWidthsMeasured` |
-| [`pointer-press-service.ts`](#pointer-press-servicets) | Knows whether a mouse button is held down. | no | nothing |
+| [`name-input-leaving-service.ts`](#name-input-leaving-servicets) | Gives up the naming of a new item when the user leaves the name input. | no: it watches the page | `newItemNamingCancelled` |
 
 The services have no test file of their own. They are tested with everything else running, on a
 simulated page, in `src/start-application.test.ts`.
@@ -103,26 +108,36 @@ Must be started after the page rendering service: the panels must be in the page
 
 ---
 
-## `pointer-press-service.ts`
+## `name-input-leaving-service.ts`
 
-Knows whether a mouse button is being held down right now, and can run something as soon as it is
-released. The browser offers no way to ask, so the service listens to every press and release on the
-page and keeps track.
+`startNameInputLeavingService(store, applicationElement)` gives up the naming of a new item when the
+user leaves the name input of a tree by clicking or tabbing somewhere else: it dispatches
+`newItemNamingCancelled`. (Enter and Escape are key presses in the input, and the input's view handles
+them.)
 
-| Export | What it does |
-| --- | --- |
-| `startPointerPressService()` | Starts keeping track. Calling it again does nothing. |
-| `runAfterCurrentPointerPressEnds(functionToRun)` | Runs the function once the press in progress is over and its click has been delivered; at once if no button is down. |
+It listens for "focusout" on `applicationElement`, the element the application is drawn into. The name
+inputs come and go inside it; "focusout" is the "blur" that also reaches the elements around the one
+that lost the focus, so one listener on the element that stays hears about all of them. A name input
+is recognized by its id.
 
-**Why it is needed.** A click is two moments: the button goes down, then up. The browser moves the
-keyboard focus when it goes down, and sends "click" when it comes up, to whatever is under the pointer
-then. The tree's name input gives up its name when it loses the focus; if it did so at once, its row
+**Why it waits for the end of the click.** A click is two moments: the button goes down, then up. The
+browser moves the keyboard focus when it goes down, and sends "click" when it comes up, to whatever is
+under the pointer then. If the naming were given up as soon as the input loses the focus, its row
 would disappear between the two moments, the rows below would move up, and the click would land on
-another row than the one the user pressed. So the input waits for the end of the press.
+another row than the one the user pressed. So the service waits until the press is over and its click
+has been delivered. The browser offers no way to ask whether a button is down, so the service listens
+to every press and release on the page and keeps track.
 
-**This is the one service that a view calls directly**, and the one service that does not follow the
-state. The waiting has to happen between two events of the browser, before any action is dispatched,
-so it can't go through the state.
+**What it checks before giving up.**
 
-A press ends with "mouseup", but not only: a press that became a drag ends with "dragend" or "drop",
-and a right click may end with "contextmenu". The file explains each.
+- The page still has the focus. Going to another window makes the input lose the focus too, and that
+  is not giving up.
+- The user is not back in the name input. A click on a "+" button puts the focus back into the input
+  (or into the new input that replaced it), and then the naming goes on.
+
+**Why this is a service, and not a listener of the input's view.** A view's listener says at once what
+an event means. This takes waiting between events, remembering whether a button is down, and looking
+at the page afterwards: none of which a view does, and a view never calls a service to have it done.
+
+This is the one service that does not follow the state, so the order in which it is started makes no
+difference.

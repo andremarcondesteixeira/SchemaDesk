@@ -92,15 +92,21 @@ Both meet the browser, in two different ways.
 | What it is | A function: state in, description of a part of the page out. | Something started once, which keeps doing a job while the page is open. |
 | Does it remember anything? | No. Called twice with the same state, it returns the same thing. | It may: a running timer, whether a mouse button is down. |
 | Does it act on the browser? | No. It builds elements that are not in the page; a service puts them there. | Yes: that is what it is for. |
-| How it hears about the state | It is given the state as an argument. | It subscribes to the store. |
+| How it hears about the state | It is given the state as an argument. | It subscribes to the store. (One service watches the page instead.) |
 | How it changes the state | By dispatching an action from an event listener. | By dispatching an action. |
 | Named | `somethingView` | `startSomethingService` |
 
 So the test for "is this a view?" is: **does it return elements that describe a part of the page?**
-A piece of code that produces no elements is not a view, whichever folder it used to be in. Tracking
-whether a mouse button is down produces no elements and remembers something: it is a service
-(`src/services/pointer-press-service.ts`). Reading which key an event is about produces no elements and
-remembers nothing: it is a plain helper about the DOM (`src/dom/keyboard-events.ts`).
+A piece of code that produces no elements is not a view, whichever folder it used to be in. Reading
+which key an event is about produces no elements and remembers nothing: it is a plain helper about the
+DOM (`src/dom/keyboard-events.ts`).
+
+And the test for "may this be in a view's event listener?" is: **does the event mean one thing, which
+the listener can say at once with an action?** A click on a row does. The name input losing the keyboard
+focus does not: whether the user gave up the name is only known once the click that took the focus away
+is over, and by looking at the page then. Waiting, remembering whether a mouse button is down, and
+looking at the page are what a service does, so that one is a service
+(`src/services/name-input-leaving-service.ts`), and the input's view has no listener for it.
 
 ## Which folder may use which
 
@@ -122,8 +128,7 @@ remembers nothing: it is a plain helper about the DOM (`src/dom/keyboard-events.
 
 - `domain` and `state` never touch the page. Nothing in them uses `document`, `window`, or a timer.
 - `dom` knows nothing about SchemaDesk: it could be used for any other page.
-- Views do not import services, with one exception that its file explains: the tree's name input asks
-  the pointer press service to wait for the end of a click (`runAfterCurrentPointerPressEnds`).
+- Views do not import services. There is no exception.
 
 ## The words the code uses
 

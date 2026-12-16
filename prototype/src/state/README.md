@@ -88,7 +88,7 @@ The views report; the update functions decide.
 | `addItemButtonPressed` | a "+" button is pressed | `startNamingNewItem` |
 | `newItemNameEdited` | the text in the name input changes | `clearNewItemNameError` |
 | `newItemNameSubmitted` | Enter is pressed in the name input | `addItemWithSubmittedName` |
-| `newItemNamingCancelled` | Escape is pressed in the name input, or the input loses the focus | `cancelNamingNewItem` |
+| `newItemNamingCancelled` | Escape is pressed in the name input, or the user leaves the input (reported by the name input leaving service) | `cancelNamingNewItem` |
 | `treeItemFocused` | a tree item gets the keyboard focus | `makeTreeItemCurrent` |
 | `treeItemActivated` | a tree item's row is clicked, or Enter or Space is pressed on the item | `activateTreeItem` |
 | `treeNavigationKeyPressed` | an arrow key, Home or End is pressed on a tree item | `navigateTreeWithKey` |

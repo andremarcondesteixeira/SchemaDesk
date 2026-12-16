@@ -43,7 +43,8 @@ export function createStore<State, Action>(
 
     // Actions can be dispatched while another action is still being handled. It happens when a listener
     // redraws the page and the page reacts with an event of its own: for example, removing the focused
-    // element makes the browser fire "blur", and the blur handler dispatches an action.
+    // element makes some browsers say that it lost the focus, and the service that listens for that
+    // dispatches an action.
     //
     // Handling that second action at once would call the listeners again while they are still in the middle
     // of the first call, and they would see states out of order. So actions wait in a queue and are handled

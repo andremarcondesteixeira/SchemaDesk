@@ -26,6 +26,10 @@ applicationView
   widths, positions in a list, or what can be dropped where: it asks a selector or the domain.
 - A view's event listeners are the one place where a view reads the page: the event that arrived, and
   now and then the element it arrived on (the text typed in an input, where the pointer is).
+- **A listener says at once what its event means**, with an action. It does not wait for another event
+  and it calls no service. When what happened can only be known later, or by remembering something,
+  the job is a service's: that is why the name input has no listener for losing the keyboard focus
+  (see [name-input-leaving-service.ts](../services/README.md#name-input-leaving-servicets)).
 - Everything in this folder returns elements. Code that does not is not a view: helpers about events
   are in `src/dom/`, and whatever is started once and keeps running is in `src/services/`.
 - A view function's name ends in `View`. It takes what it draws from, and `dispatchAction` if the user
@@ -113,7 +117,8 @@ one item only that the Tab key stops on, the others being reached with the arrow
 | clicks the tree where there is no item | `treeEmptySpaceClicked` |
 | edits the text of the name input | `newItemNameEdited` |
 | presses Enter in the name input | `newItemNameSubmitted` |
-| presses Escape in the name input, or leaves it | `newItemNamingCancelled` |
+| presses Escape in the name input | `newItemNamingCancelled` |
+| leaves the name input by clicking or tabbing elsewhere | `newItemNamingCancelled`, dispatched by the name input leaving service, not by this view |
 | starts dragging a row | `itemDragStarted` |
 | drags over an item, or over the tree's empty space | `itemDraggedOverFolder` |
 | drags out of the tree | `itemDraggedOutOfTree` |
@@ -126,8 +131,8 @@ Things in this file that are not obvious, each explained where it is written:
   drag: the browser sends that event to the element that was dragged, even if it has left the page.
 - **"dragover" must be answered** with `preventDefault()` where a drop is allowed; that is how the
   browser knows to allow it.
-- The name input **waits for the end of a click** before giving up its name, so that the click lands on
-  the row that was pressed (`runAfterCurrentPointerPressEnds`, from the pointer press service).
+- The name input **has no listener for losing the keyboard focus**. Giving up the name when the user
+  leaves the input takes waiting for the end of the click, so the name input leaving service does it.
 - Keys that confirm a character composed with an **input method editor** (IME) are left alone.
 
 Private views of this file: `folderContentsViews`, `treeItemView`, `treeItemRowView`,

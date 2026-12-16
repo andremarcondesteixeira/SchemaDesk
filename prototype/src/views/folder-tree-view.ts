@@ -32,7 +32,6 @@ import {
     isFolder, TOP_OF_TREE, type Item, type ParentFolderId,
 } from '../domain/item-tree';
 import { LAYER_DEFINITIONS, type Layer } from '../domain/layers';
-import { runAfterCurrentPointerPressEnds } from '../services/pointer-press-service';
 import type { DispatchAction, TreeNavigationDirection } from '../state/actions';
 import type { NewItemBeingNamed, RefusedDrop, TreeState } from '../state/application-state';
 import {
@@ -319,7 +318,10 @@ function refusedDropExplanationView(explanation: string, layer: Layer): HTMLElem
  *
  *   - Enter creates the item (or shows why the name is refused);
  *   - Escape gives up;
- *   - clicking or tabbing anywhere else gives up too.
+ *   - clicking or tabbing anywhere else gives up too. That one is NOT handled here: knowing that the user
+ *     really left the input takes waiting for the click to be over and looking at the page afterwards,
+ *     which a view does not do. The name input leaving service does it
+ *     (src/services/name-input-leaving-service.ts).
  *
  * The text being typed is not in the state. It stays in the <input> of the page, which the page keeps
  * from one drawing to the next, and it is read when Enter is pressed.
@@ -370,35 +372,7 @@ function newItemNameInputView(newItemBeingNamed: NewItemBeingNamed, { layer, dis
         // The user changed the text
         input: () => dispatchAction({ type: 'newItemNameEdited', layer }),
 
-        // The input lost the keyboard focus
-        blur: () => {
-            // The input also "loses the focus" when the user goes to another window or another browser tab.
-            // That is not giving up: the name is still there when they come back.
-            if (!document.hasFocus()) {
-                return;
-            }
-
-            // Clicking elsewhere gives up the naming, but not before the click is over.
-            // The focus leaves the input as soon as the mouse button goes DOWN. Giving up at that moment would
-            // remove the input row, and every row below it would move up, away from under the pointer.
-            // When the button then came UP, it would be over another row than the one that was pressed,
-            // and the browser would send the click to the wrong row, or to none.
-            runAfterCurrentPointerPressEnds(() => {
-                // Meanwhile the click may have been on a "+" button, and then the naming goes on: on the same
-                // button, the input has the focus again; on another one, a new input took its place and
-                // has the focus. In every other case the naming is given up.
-                //
-                // The input is looked up in the page as it is NOW, by its id, rather than remembered from
-                // the moment it lost the focus. That input may be out of the page by now without the naming
-                // being over: when the click closed the folder that the input was in, for example.
-                const nameInputNowInPage = document.getElementById(getNewItemNameInputId(layer));
-                const isUserBackInNameInput = nameInputNowInPage !== null && nameInputNowInPage === document.activeElement;
-                if (!isUserBackInNameInput) {
-                    // (If the naming is over already, because the name was accepted, this changes nothing.)
-                    dispatchAction({ type: 'newItemNamingCancelled', layer, returnFocusToAddItemButton: false });
-                }
-            });
-        },
+        // There is no listener for the input losing the keyboard focus: see the comment above this function
     });
 
     // role="none": this row is not an item of the tree. See getNewItemNameInputRowId for why the id has the kind.

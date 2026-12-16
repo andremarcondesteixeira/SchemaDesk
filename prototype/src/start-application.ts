@@ -23,9 +23,9 @@
  */
 import { startFolderAutoOpeningService } from './services/folder-auto-opening-service';
 import { startKeyboardFocusService } from './services/keyboard-focus-service';
+import { startNameInputLeavingService } from './services/name-input-leaving-service';
 import { startPageRenderingService } from './services/page-rendering-service';
 import { startPanelWidthMeasuringService } from './services/panel-width-measuring-service';
-import { startPointerPressService } from './services/pointer-press-service';
 import { createApplicationStore, type ApplicationStore } from './state/application-store';
 
 /**
@@ -45,8 +45,9 @@ export function startApplication(applicationElement: Element): ApplicationStore 
     startFolderAutoOpeningService(store);
     startPanelWidthMeasuringService(store);
 
-    // This one does not follow the state, so its place in the order makes no difference
-    startPointerPressService();
+    // This one does not follow the state: it watches the page, and dispatches an action when the user
+    // leaves a name input. So its place in the order makes no difference.
+    startNameInputLeavingService(store, applicationElement);
 
     return store;
 }

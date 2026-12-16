@@ -1,4 +1,6 @@
-import { expect, mainPanel, navigationPanel, resizeHandle, selectLayer, test, width } from './helpers';
+import {
+  addButton, addItem, entryTabs, expect, layerTab, mainPanel, navigationPanel, resizeHandle, selectLayer, test, treeItem, width,
+} from './helpers';
 
 test('the navigation panel starts at the default width of 24rem', async ({ page }) => {
   expect(await width(navigationPanel(page))).toBeCloseTo(24 * 16, 0);
@@ -42,6 +44,32 @@ test('the panels are landmarks, and each row of tabs says what its tabs are', as
   await expect(page.getByRole('region', { name: 'Navigation' })).toHaveClass(/tab-panel_navigation/);
   await expect(page.getByRole('main')).toHaveClass(/tab-panel_main/);
   await expect(page.getByRole('tablist', { name: 'Layers' }).getByRole('tab')).toHaveText(['Schema', 'Data']);
+});
+
+test('a long tree scrolls on its own: the layer tabs and the "+" buttons stay in view', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 300 });
+  for (let number = 1; number <= 20; number++) {
+    await addItem(page, 'Schema', 'Folder', `Folder ${number}`);
+  }
+  await treeItem(page, 'Schema', 'Folder 20', 'Folder').scrollIntoViewIfNeeded();
+
+  await expect(treeItem(page, 'Schema', 'Folder 20', 'Folder')).toBeInViewport();
+  await expect(treeItem(page, 'Schema', 'Folder 1', 'Folder')).not.toBeInViewport();
+  await expect(layerTab(page, 'Schema')).toBeInViewport();
+  await expect(addButton(page, 'Schema', 'Folder')).toBeInViewport();
+});
+
+test('more tabs than fit in a row go on a second row, and none is pushed out of the panel', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 700 });
+  for (const name of ['First entry', 'Second entry', 'Third entry', 'Fourth entry', 'Fifth entry', 'Sixth entry']) {
+    await addItem(page, 'Schema', 'Composite', name);
+  }
+  const panel = (await mainPanel(page).boundingBox())!;
+  for (const tab of await entryTabs(page).all()) {
+    const box = (await tab.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
+  }
+  expect(await mainPanel(page).evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 });
 
 test('the default font is Atkinson Hyperlegible', async ({ page }) => {

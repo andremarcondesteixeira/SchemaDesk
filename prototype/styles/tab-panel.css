@@ -5,9 +5,9 @@
     /* Column, so the active content can fill the panel's height */
     display: flex;
     flex-direction: column;
-    /* Let panels shrink below their content width; scroll instead of overflowing */
+    /* Let panels shrink below their content width. What doesn't fit scrolls in the content, under the tabs. */
     min-width: 0;
-    overflow: auto;
+    overflow: hidden;
 
     /* Explicit modifiers, not :first-child/:last-child, so other elements in <body> can't break the layout */
     &.tab-panel_navigation {
@@ -31,6 +31,11 @@
     &.tab-panel_main {
         /* Takes the rest of the width, and never less than the minimum */
         flex: 1 0 var(--panel-min-width);
+
+        /* More tabs than fit in a row go on the next row */
+        [role="tablist"] {
+            flex-wrap: wrap;
+        }
 
         /*
          * Each chip holds a tab and its close button, and is only as wide as they are, up to a limit.
@@ -124,6 +129,9 @@
             display: flex;
             flex: 1;
             flex-direction: column;
+            /* No taller than the room the panel has left, and scrolling when its own content is */
+            min-height: 0;
+            overflow: auto;
         }
     }
 }

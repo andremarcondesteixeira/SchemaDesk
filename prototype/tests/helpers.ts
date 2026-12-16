@@ -65,6 +65,9 @@ export const itemName = (name: string, kind: string) => new RegExp(`^${escapeReg
 export const treeItem = (page: Page, layer: Layer, name: string, kind: string) =>
   tree(page, layer).getByRole('treeitem', { name: itemName(name, kind) });
 
+/** An item's own row; clicking the <li> itself could hit a child of an expanded folder. */
+export const row = (item: Locator) => item.locator(':scope > .folder-tree--row');
+
 // The main panel: one tab per open entry
 export const entryTabs = (page: Page) => mainPanel(page).getByRole('tab');
 export const entryTab = (page: Page, name: string, kind: string) =>

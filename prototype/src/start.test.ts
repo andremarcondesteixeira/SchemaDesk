@@ -1,0 +1,220 @@
+// @vitest-environment jsdom
+// The whole loop, on jsdom's simulated page: what the views send for what the user does, and how the page follows
+// the state. The rules themselves are tested in update.test.ts; layout and real dragging, in the Playwright suite.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addButtonId, nameInputId } from './element-ids';
+import type { ItemKind } from './kinds';
+import { OPEN_FOLDER_AFTER_MS, start } from './start';
+import type { AppState } from './state';
+import type { Store } from './store';
+import type { Action } from './update';
+
+let store: Store<AppState, Action>;
+
+beforeEach(() => {
+    document.body.innerHTML = '<div id="app"></div>';
+    store = start(document.getElementById('app')!);
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+});
+
+// ----- Helpers -----
+
+const nameInput = () => document.getElementById(nameInputId('Schema')) as HTMLInputElement | null;
+const addButton = (kind: ItemKind) => document.getElementById(addButtonId('Schema', kind))!;
+
+function add(kind: ItemKind, name: string): void {
+    addButton(kind).click();
+    nameInput()!.value = name;
+    press(nameInput()!, 'Enter');
+}
+
+function treeItem(name: string): HTMLElement {
+    const item = Array.from(document.querySelectorAll<HTMLElement>('[role="treeitem"]'))
+        .find(element => element.getAttribute('aria-label')?.startsWith(`${name}, `));
+    if (!item) {
+        throw new Error(`No tree item named "${name}"`);
+    }
+    return item;
+}
+
+const row = (name: string) => treeItem(name).querySelector<HTMLElement>(':scope > .folder-tree--row')!;
+const shownItems = () => Array.from(document.querySelectorAll('#Schema-Tree [role="treeitem"]'))
+    .map(element => element.querySelector('.folder-tree--name')!.textContent);
+
+/** Presses a key on the element, and says whether the page took it (so the browser must not act on it too). */
+function press(target: Element, key: string, modifiers: KeyboardEventInit = {}): boolean {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+}
+
+/** A drag event: jsdom has no DragEvent, so a plain event gets the one property the views use. */
+function drag(type: string, target: Element): Event {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.assign(event, { dataTransfer: { setData: () => {}, effectAllowed: 'none', dropEffect: 'none' } });
+    target.dispatchEvent(event);
+    return event;
+}
+
+// ----- Tests -----
+
+describe('the page', () => {
+    it('is drawn from the state as soon as it starts', () => {
+        expect(document.querySelector('#Schema-Tree')?.textContent).toBe('No schema items yet.');
+        expect(document.querySelector('.tab-panel_main')?.textContent).toBe('No entry open.');
+    });
+
+    it('follows every action', () => {
+        add('composite', 'Order');
+        expect(shownItems()).toEqual(['Order']);
+        expect(document.querySelector('.tab-panel_main [role="tab"]')?.getAttribute('aria-label')).toBe('Order, Composite, unsaved');
+    });
+
+    it('moves the keyboard focus where the action asks', () => {
+        addButton('composite').click();
+        expect(document.activeElement).toBe(nameInput());
+        nameInput()!.value = 'Order';
+        press(nameInput()!, 'Enter');
+        expect(document.activeElement).toBe(addButton('composite'));
+    });
+
+    it('keeps the text being typed when it is redrawn', () => {
+        add('composite', 'Order');
+        addButton('enumeration').click();
+        nameInput()!.value = 'order';
+        press(nameInput()!, 'Enter');
+        expect(document.querySelector('.folder-tree--error')?.textContent).toBe('"order" already exists in this folder.');
+        expect(nameInput()!.value).toBe('order');
+        expect(document.activeElement).toBe(nameInput());
+    });
+
+    it('gives a new name input no text left from the one before', () => {
+        addButton('composite').click();
+        nameInput()!.value = 'Unfinished';
+        addButton('folder').click();
+        expect(nameInput()!.value).toBe('');
+    });
+});
+
+describe('keys in the tree', () => {
+    beforeEach(() => {
+        add('composite', 'Alpha');
+        add('composite', 'Beta');
+        treeItem('Alpha').focus();
+    });
+
+    it('move the focus, and are not left to the browser', () => {
+        expect(press(treeItem('Alpha'), 'ArrowDown')).toBe(true);
+        expect(document.activeElement).toBe(treeItem('Beta'));
+    });
+
+    it('are left to the browser when Ctrl, Alt or the Meta key is held', () => {
+        for (const modifier of ['ctrlKey', 'altKey', 'metaKey']) {
+            expect(press(treeItem('Alpha'), 'ArrowDown', { [modifier]: true })).toBe(false);
+            expect(press(treeItem('Alpha'), 'Enter', { [modifier]: true })).toBe(false);
+        }
+        expect(document.activeElement).toBe(treeItem('Alpha'));
+    });
+
+    it('are left alone when they mean nothing in a tree', () => {
+        expect(press(treeItem('Alpha'), 'a')).toBe(false);
+    });
+
+    it('typed in the name input do not move through the tree', () => {
+        add('folder', 'Box');
+        row('Box').click(); // opens Box, and new items go into it
+        add('composite', 'Inside');
+        addButton('composite').click(); // the input is inside Box now, next to Inside
+        const state = store.state;
+
+        expect(press(nameInput()!, 'ArrowLeft')).toBe(false); // would close Box, if the tree took it
+        expect(press(nameInput()!, 'ArrowDown')).toBe(false);
+        expect(press(nameInput()!, ' ')).toBe(false);
+        expect(store.state).toBe(state);
+    });
+});
+
+describe('dragging', () => {
+    beforeEach(() => {
+        add('folder', 'Box');
+        add('composite', 'Order');
+    });
+
+    it('starts when a row is dragged', () => {
+        drag('dragstart', row('Order'));
+        expect(store.state.trees.Schema.drag).not.toBeNull();
+    });
+
+    it('does not start when what is dragged is text selected in a row', () => {
+        drag('dragstart', row('Order').querySelector('.folder-tree--name')!.firstChild as unknown as Element);
+        drag('dragstart', row('Order').querySelector('.folder-tree--name')!);
+        expect(store.state.trees.Schema.drag).toBeNull();
+    });
+
+    it('allows a drop only where the item can go', () => {
+        drag('dragstart', row('Order'));
+        expect(drag('dragover', row('Box')).defaultPrevented).toBe(true);
+        expect(drag('dragover', row('Order')).defaultPrevented).toBe(false); // the top of the tree: where it already is
+    });
+
+    it('ignores what is dragged in from outside the tree', () => {
+        expect(drag('dragover', row('Box')).defaultPrevented).toBe(false);
+        drag('drop', row('Box'));
+        expect(treeItem('Order').parentElement?.getAttribute('role')).toBe('tree');
+    });
+
+    it('moves the item into the folder it is dropped on, and nowhere else on the way up', () => {
+        drag('dragstart', row('Order'));
+        drag('dragover', row('Box'));
+        drag('drop', row('Box'));
+        expect(treeItem('Order').parentElement?.closest('[role="treeitem"]')).toBe(treeItem('Box'));
+        expect(document.activeElement).toBe(treeItem('Order'));
+    });
+
+    it('opens a closed folder that the item rests on for a moment', () => {
+        vi.useFakeTimers();
+        drag('dragstart', row('Order'));
+        drag('dragover', row('Box'));
+        vi.advanceTimersByTime(OPEN_FOLDER_AFTER_MS - 1);
+        expect(treeItem('Box').getAttribute('aria-expanded')).toBe('false');
+        vi.advanceTimersByTime(1);
+        expect(treeItem('Box').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('keeps counting while the pointer rests, whatever else changes', () => {
+        vi.useFakeTimers();
+        drag('dragstart', row('Order'));
+        drag('dragover', row('Box'));
+        vi.advanceTimersByTime(OPEN_FOLDER_AFTER_MS - 1);
+        drag('dragover', row('Box')); // the browser repeats the event
+        store.dispatch({ type: 'panelResized', width: 300, available: 1000 }); // e.g. the window was resized
+        vi.advanceTimersByTime(1);
+        expect(treeItem('Box').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('starts over when the pointer moves to another folder', () => {
+        vi.useFakeTimers();
+        add('folder', 'Crate');
+        drag('dragstart', row('Order'));
+        drag('dragover', row('Box'));
+        vi.advanceTimersByTime(OPEN_FOLDER_AFTER_MS - 1);
+        drag('dragover', row('Crate'));
+        vi.advanceTimersByTime(OPEN_FOLDER_AFTER_MS - 1);
+        expect(treeItem('Box').getAttribute('aria-expanded')).toBe('false');
+        expect(treeItem('Crate').getAttribute('aria-expanded')).toBe('false');
+        vi.advanceTimersByTime(1);
+        expect(treeItem('Crate').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('does not open a folder once the pointer has left the tree', () => {
+        vi.useFakeTimers();
+        drag('dragstart', row('Order'));
+        drag('dragover', row('Box'));
+        document.getElementById('Schema-Tree')!.dispatchEvent(new Event('dragleave', { bubbles: true }));
+        vi.advanceTimersByTime(OPEN_FOLDER_AFTER_MS);
+        expect(treeItem('Box').getAttribute('aria-expanded')).toBe('false');
+    });
+});

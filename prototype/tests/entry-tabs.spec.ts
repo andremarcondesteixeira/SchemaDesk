@@ -7,6 +7,7 @@ import {
   expect,
   LAYER_KINDS,
   mainPanel,
+  row,
   selectLayer,
   test,
   treeContainer,
@@ -14,8 +15,6 @@ import {
   type Layer,
 } from './helpers';
 import type { Locator, Page } from '@playwright/test';
-
-const row = (item: Locator) => item.locator(':scope > .folder-tree--row');
 
 const LAYERS: Layer[] = ['Schema', 'Data'];
 
@@ -92,10 +91,10 @@ test.describe('opening an existing entry from the tree', () => {
   });
 
   test('moving through the tree with the arrow keys opens nothing', async ({ page }) => {
-    await treeItem(page, 'Schema', 'Order', 'Composite').focus();
-    await page.keyboard.press('ArrowDown');
-    await expect(entryTab(page, 'Status', 'Enumeration')).toHaveAttribute('aria-selected', 'true');
-    await expect(entryTabs(page)).toHaveCount(2);
+    await treeItem(page, 'Schema', 'Status', 'Enumeration').focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(treeItem(page, 'Schema', 'Order', 'Composite')).toBeFocused();
+    await expect(entryTab(page, 'Status', 'Enumeration')).toHaveAttribute('aria-selected', 'true'); // still
   });
 
   test('clicking a folder opens nothing', async ({ page }) => {
@@ -247,6 +246,13 @@ test.describe('closing a tab', () => {
     await addItem(page, 'Schema', 'Composite', 'Order');
     await expect(entryTab(page, 'Order', 'Composite')).toHaveAttribute('aria-selected', 'true');
   });
+});
+
+test('closing the only tab with Delete moves the focus to the message shown instead', async ({ page }) => {
+  await addItem(page, 'Schema', 'Composite', 'Order');
+  await entryTab(page, 'Order', 'Composite').focus();
+  await page.keyboard.press('Delete');
+  await expect(mainPanel(page).getByText('No entry open.')).toBeFocused();
 });
 
 test("closing a Data entry's tab removes it from the Data tree", async ({ page }) => {

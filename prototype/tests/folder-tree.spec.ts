@@ -9,6 +9,7 @@ import {
   nameError,
   nameInput,
   navigationPanel,
+  row,
   selectLayer,
   test,
   tree,
@@ -20,9 +21,6 @@ import {
 import type { Locator } from '@playwright/test';
 
 /** The entries shown inside an expanded folder: items, the name input row, or "Empty". */
-/** An item's own row; clicking the <li> itself could hit a child of an expanded folder. */
-const row = (item: Locator) => item.locator(':scope > .folder-tree--row');
-
 const folderEntries = (folder: Locator) => folder.locator(':scope > ul[role="group"] > li');
 
 // Both layers share the same folder tree component, so they share the same behavior tests.
@@ -480,6 +478,15 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
     });
   });
 }
+
+test('a folder reached with the Tab key is where new entries go', async ({ page }) => {
+  await addItem(page, 'Schema', 'Folder', 'Box'); // leaves the focus on "+ Folder", the last button before the tree
+  await page.keyboard.press('Tab');
+  await expect(treeItem(page, 'Schema', 'Box', 'Folder')).toBeFocused();
+
+  await addItem(page, 'Schema', 'Composite', 'Inside');
+  await expect(treeItem(page, 'Schema', 'Box', 'Folder').getByRole('treeitem', { name: /^Inside,/ })).toBeVisible();
+});
 
 test('the two layers have separate trees', async ({ page }) => {
   await addItem(page, 'Schema', 'Composite', 'Order');

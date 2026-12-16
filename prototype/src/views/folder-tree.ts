@@ -192,7 +192,8 @@ function nameInput(naming: Naming, { layer, dispatch }: TreeContext): HTMLElemen
         },
     });
 
-    return h('li', { role: 'none', id: `${inputId}-row` },
+    // The row's id has the kind in it: an input for another kind is another element, which starts empty
+    return h('li', { role: 'none', id: `${inputId}-${naming.kind}-row` },
         h('div', { class: 'folder-tree--row' }, icon(naming.kind), input),
         // In the page from the start, empty, so that screen readers announce the error when it is filled in
         h('div', { id: errorId, class: 'folder-tree--error', 'aria-live': 'polite' }, naming.error));

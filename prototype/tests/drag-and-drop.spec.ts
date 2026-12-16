@@ -1,9 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import {
-  addButton, addItem, expect, LAYER_KINDS, nameInput, test, treeContainer, treeItem, type Layer,
+  addButton, addItem, entryTabs, expect, LAYER_KINDS, nameInput, row, test, treeContainer, treeItem, type Layer,
 } from './helpers';
-
-const row = (item: Locator) => item.locator(':scope > .folder-tree--row');
 
 /** The accessible name of the folder holding the item, or "root". */
 async function folderOf(item: Locator): Promise<string> {
@@ -174,6 +172,16 @@ for (const layer of ['Schema', 'Data'] as const) {
         expect(await folderOf(deepItem(page))).toBe('Deepest, Folder');
 
         await treeContainer(page, layer).click({ position: await emptySpace(page, layer) });
+        await expect(moveError(page)).toHaveCount(0);
+      });
+
+      test('goes away as soon as the user does something else, anywhere on the page', async ({ page }) => {
+        await startDragging(page, row(deepItem(page)));
+        await moveOnto(page, row(folder(page, 'Other')));
+        await page.mouse.up();
+        await expect(moveError(page)).toHaveCount(1);
+
+        await entryTabs(page).first().click();
         await expect(moveError(page)).toHaveCount(0);
       });
 

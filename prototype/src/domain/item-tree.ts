@@ -1,6 +1,6 @@
 /**
  * The items of one tree, and every rule about them: how they are ordered, which names are allowed,
- * what can be moved where.
+ * what a new item is like, what can be moved where, what happens to what was not saved.
  *
  * HOW A TREE IS STORED
  *
@@ -16,7 +16,7 @@
  * the one it received exactly as it was. This is what lets the rest of the code compare two states with `===`
  * to know whether anything changed.
  */
-import { ITEM_KIND_LABELS, type EntryKind } from './item-kinds';
+import { ITEM_KIND_LABELS, type EntryKind, type ItemKind } from './item-kinds';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The data
@@ -222,15 +222,27 @@ function areNamesTheSame(firstName: string, secondName: string): boolean {
 }
 
 /**
+ * The name an item is stored under, for a name as the user typed it: the same text, without the spaces
+ * around it. " Order " and "Order" are one name, and a name made of spaces alone is no name at all.
+ *
+ * Every function of this file that is given a typed name starts by calling this, so that the code
+ * that handles the name input never has to know the rule.
+ */
+function getNameWithoutSpacesAround(typedName: string): string {
+    return typedName.trim();
+}
+
+/**
  * Why a name can't be given to an item in a folder, as a sentence to show the user.
  * Returns `null` when the name is fine.
  *
  * The rules: a name is required, and two items in the same folder can't have the same name,
  * whatever their kinds. The same name in two different folders is fine.
  *
- * @param name the name to check, already without the spaces around it.
+ * @param typedName the name to check, exactly as the user typed it. The spaces around it do not count.
  */
-export function getNameErrorMessage(itemsById: ItemsById, parentFolderId: ParentFolderId, name: string): string | null {
+export function getNameErrorMessage(itemsById: ItemsById, parentFolderId: ParentFolderId, typedName: string): string | null {
+    const name = getNameWithoutSpacesAround(typedName);
     if (!name) {
         return 'Enter a name.';
     }
@@ -277,6 +289,31 @@ export function getReasonItemCannotMoveToFolder(
 
 export function canItemMoveToFolder(itemsById: ItemsById, itemId: string, destinationFolderId: ParentFolderId): boolean {
     return getReasonItemCannotMoveToFolder(itemsById, itemId, destinationFolderId) === null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The rules about a new item
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * A new item, as it is right after the user named it.
+ *
+ *   - Its name is the name that was typed, without the spaces around it.
+ *   - A new ENTRY has never been saved: its save state is 'new'.
+ *   - A new FOLDER starts closed: it is empty, so opening it would show nothing.
+ *
+ * The item is not in a tree yet: `addOrReplaceItem` puts it in one.
+ * This does not check that the name is allowed in that folder: callers ask `getNameErrorMessage` first.
+ *
+ * @param id        unique among the items of both layers. The caller chooses it, because the caller is
+ *                  the one that knows which ids were given already (see `nextItemNumber` in the state).
+ * @param typedName the name exactly as the user typed it.
+ */
+export function createNewItem(id: string, itemKind: ItemKind, typedName: string, parentFolderId: ParentFolderId): Item {
+    const name = getNameWithoutSpacesAround(typedName);
+    return itemKind === 'folder'
+        ? { id, name, parentFolderId, kind: 'folder', isExpanded: false }
+        : { id, name, parentFolderId, kind: itemKind, saveState: 'new' };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -333,4 +370,24 @@ export function expandFoldersAroundItem(itemsById: ItemsById, itemId: string): I
         folderId = getItemById(itemsById, folderId).parentFolderId;
     }
     return itemsWithFoldersExpanded;
+}
+
+/**
+ * The items, after what was not saved in one entry is thrown away. This is the rule that `SaveState` states:
+ *
+ *   - an entry that was never saved ('new') is removed from the tree altogether;
+ *   - an entry that was saved before and changed since ('modified') goes back to how it was saved;
+ *   - an entry with nothing to save ('saved') stays as it is, and so does a folder, which never has
+ *     anything to save. The very same object is returned then.
+ *
+ * (Nothing can be saved in the prototype yet, so today every entry is a 'new' one, and is removed.)
+ */
+export function discardUnsavedChangesOfEntry(itemsById: ItemsById, entryId: string): ItemsById {
+    const entry = getItemById(itemsById, entryId);
+    if (isFolder(entry) || entry.saveState === 'saved') {
+        return itemsById;
+    }
+    return entry.saveState === 'new'
+        ? removeItemAndItsContents(itemsById, entryId)
+        : addOrReplaceItem(itemsById, { ...entry, saveState: 'saved' });
 }

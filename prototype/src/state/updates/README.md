@@ -11,8 +11,10 @@ folder, which does the work. There is one file per part of the page.
   service that watches the state.
 - A function that has nothing to change returns the very same state object.
 - A function is named after what it does to the state, as an order: `closeEntryTab`, `startItemDrag`.
-- A rule about items alone (is this name allowed? can this item go there?) is not written here: it is
-  asked of `src/domain/item-tree.ts`.
+- **No business rule is written here.** These functions decide how the page behaves: what is selected,
+  highlighted, open, focused. A rule that would still hold with a completely different interface (is this
+  name allowed? what is a new item like? can this item go there? what happens to what was not saved?)
+  is asked of `src/domain/item-tree.ts`, which is the only place where it is written.
 
 | File | The part of the page it is about |
 | --- | --- |
@@ -45,7 +47,7 @@ The steps of adding an item: a "+" button is pressed, a name is typed, then Ente
 | --- | --- | --- |
 | `startNamingNewItem(state, layer, itemKind)` | `addItemButtonPressed` | An input row appears in the tree, and the focus goes into it. Where the item will go is decided now, from the tree's current item: into it if it is a folder, next to it if it is an entry, at the top if there is none. That folder is opened. |
 | `clearNewItemNameError(state, layer)` | `newItemNameEdited` | The error under the input goes away: it was about a name that is no longer the one typed. |
-| `addItemWithSubmittedName(state, layer, submittedName)` | `newItemNameSubmitted` | If the name is refused, the reason is shown and the input stays. Otherwise the item is created (the spaces around the name removed), the focus goes back to the "+" button, and a new entry is opened in a tab. A new folder opens no tab. |
+| `addItemWithSubmittedName(state, layer, submittedName)` | `newItemNameSubmitted` | If the domain refuses the name, the reason is shown and the input stays. Otherwise the item that the domain creates is added to the tree, the focus goes back to the "+" button, and a new entry is opened in a tab. A new folder opens no tab. |
 | `cancelNamingNewItem(state, layer, returnFocusToAddItemButton)` | `newItemNamingCancelled` | The input row goes away and nothing is created. After Escape the focus goes back to the "+" button; after a click or a Tab elsewhere it stays where the user put it. |
 
 ---
@@ -87,7 +89,7 @@ The life of a drag, in order:
 | --- | --- | --- |
 | `selectEntryTab(state, entryId)` | `entryTabSelected` | Selects the entry's tab, opening one first if the entry has none: **this is how an entry gets opened**, so the two files above call it too. The tree that has the entry highlights it and opens the folders around it; the other tree highlights nothing. `null` selects no tab. |
 | `selectEntryTabReachedByNavigationKey(state, fromEntryId, direction)` | `entryTabNavigationKeyPressed` | Selects the tab that an arrow key, Home or End leads to, and asks for the focus on it. |
-| `closeEntryTab(state, closedEntryId)` | `entryTabClosed` | Closes the tab without saving: an entry that was never saved is removed from its tree. If the closed tab was the selected one, its neighbor is selected. The focus goes to the selected tab, or to the "no entry open" message when no tab is left. |
+| `closeEntryTab(state, closedEntryId)` | `entryTabClosed` | Closes the tab without saving: what was not saved in the entry is thrown away, as the domain's `discardUnsavedChangesOfEntry` says (an entry that was never saved is removed from its tree). If the closed tab was the selected one, its neighbor is selected. The focus goes to the selected tab, or to the "no entry open" message when no tab is left. |
 
 ---
 

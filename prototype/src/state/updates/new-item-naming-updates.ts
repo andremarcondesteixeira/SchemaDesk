@@ -7,11 +7,15 @@
  *                                                (`addItemWithSubmittedName`);
  *      or they press Escape / click elsewhere -> the input row goes away (`cancelNamingNewItem`).
  *
+ * What is decided here is how the page behaves: where the input row appears, where the keyboard focus goes,
+ * which tab opens. The rules about the item itself (which names are allowed, what a new item is like)
+ * are not written here: they are asked of src/domain/item-tree.ts.
+ *
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
 import type { ItemKind } from '../../domain/item-kinds';
 import {
-    addOrReplaceItem, getDestinationFolderId, getNameErrorMessage, isFolder, setFolderExpanded, type Item,
+    addOrReplaceItem, createNewItem, getDestinationFolderId, getNameErrorMessage, isFolder, setFolderExpanded,
 } from '../../domain/item-tree';
 import { LAYER_DEFINITIONS, type Layer } from '../../domain/layers';
 import type { ApplicationState } from '../application-state';
@@ -66,9 +70,9 @@ export function clearNewItemNameError(state: ApplicationState, layer: Layer): Ap
  *   - the keyboard focus goes back to the "+" button that was pressed, so that pressing it again adds
  *     another item of the same kind, into the same folder;
  *   - a new ENTRY is opened in a tab at once, so that the user can start working on it;
- *   - a new FOLDER opens no tab (a folder is never opened in a tab), and starts closed.
+ *   - a new FOLDER opens no tab (a folder is never opened in a tab).
  *
- * @param submittedName the text of the input, exactly as typed. The spaces around it are removed here.
+ * @param submittedName the text of the input, exactly as typed. The domain removes the spaces around it.
  */
 export function addItemWithSubmittedName(state: ApplicationState, layer: Layer, submittedName: string): ApplicationState {
     const treeState = state.treeByLayer[layer];
@@ -78,16 +82,12 @@ export function addItemWithSubmittedName(state: ApplicationState, layer: Layer, 
     }
     const { itemKind, parentFolderId } = newItemBeingNamed;
 
-    const name = submittedName.trim();
-    const errorMessage = getNameErrorMessage(treeState.itemsById, parentFolderId, name);
+    const errorMessage = getNameErrorMessage(treeState.itemsById, parentFolderId, submittedName);
     if (errorMessage !== null) {
         return changeTreeState(state, layer, { newItemBeingNamed: { ...newItemBeingNamed, errorMessage } });
     }
 
-    const id = `item-${state.nextItemNumber}`;
-    const newItem: Item = itemKind === 'folder'
-        ? { id, name, parentFolderId, kind: 'folder', isExpanded: false }
-        : { id, name, parentFolderId, kind: itemKind, saveState: 'new' };
+    const newItem = createNewItem(`item-${state.nextItemNumber}`, itemKind, submittedName, parentFolderId);
 
     const stateWithNewItem = changeTreeState({ ...state, nextItemNumber: state.nextItemNumber + 1 }, layer, {
         itemsById: addOrReplaceItem(treeState.itemsById, newItem),

@@ -1,8 +1,10 @@
-// The rules about the items of a tree: order, names, moves. Pure functions, tested without a page.
+// The rules about the items of a tree: order, names, new items, moves, unsaved changes.
+// Pure functions, tested without a page.
 import { describe, expect, it } from 'vitest';
 import {
-    addOrReplaceItem, canItemMoveToFolder, expandFoldersAroundItem, getAccessibleItemName, getDestinationFolderId,
-    getFolderContents, getItemById, getNameErrorMessage, getReasonItemCannotMoveToFolder,
+    addOrReplaceItem, canItemMoveToFolder, createNewItem, discardUnsavedChangesOfEntry, expandFoldersAroundItem,
+    getAccessibleItemName, getDestinationFolderId, getFolderContents, getItemById, getNameErrorMessage,
+    getReasonItemCannotMoveToFolder,
     getVisibleItemsFromTopToBottom, hasUnsavedChanges, isItemInsideOrSameAs, moveItemToFolder,
     removeItemAndItsContents, setFolderExpanded, TOP_OF_TREE,
     type Entry, type Folder, type Item, type ItemsById, type ParentFolderId, type SaveState,
@@ -143,6 +145,12 @@ describe('getNameErrorMessage', () => {
         expect(getNameErrorMessage(NESTED_ITEMS, TOP_OF_TREE, '')).toBe('Enter a name.');
     });
 
+    it('does not count the spaces around the name', () => {
+        expect(getNameErrorMessage(NESTED_ITEMS, TOP_OF_TREE, '   ')).toBe('Enter a name.');
+        expect(getNameErrorMessage(NESTED_ITEMS, TOP_OF_TREE, '  New  ')).toBeNull();
+        expect(getNameErrorMessage(NESTED_ITEMS, TOP_OF_TREE, '  Top  ')).toBe('"Top" already exists in this folder.');
+    });
+
     it('accepts a name not yet used in the folder', () => {
         expect(getNameErrorMessage(NESTED_ITEMS, TOP_OF_TREE, 'New')).toBeNull();
     });
@@ -202,11 +210,24 @@ describe('getReasonItemCannotMoveToFolder', () => {
     });
 });
 
+describe('createNewItem', () => {
+    it('creates an entry that was never saved, under the name typed without the spaces around it', () => {
+        expect(createNewItem('item-1', 'composite', '  Order  ', 'Outer'))
+            .toEqual({ id: 'item-1', name: 'Order', parentFolderId: 'Outer', kind: 'composite', saveState: 'new' });
+    });
+
+    it('creates a folder that is closed, and has no save state', () => {
+        expect(createNewItem('item-2', 'folder', 'Sales', TOP_OF_TREE))
+            .toEqual({ id: 'item-2', name: 'Sales', parentFolderId: TOP_OF_TREE, kind: 'folder', isExpanded: false });
+    });
+});
+
 describe('the functions that change the items', () => {
     it('never touch the items they are given', () => {
         const itemsBefore = structuredClone(NESTED_ITEMS);
         addOrReplaceItem(NESTED_ITEMS, createEntry('New'));
         removeItemAndItsContents(NESTED_ITEMS, 'Outer');
+        discardUnsavedChangesOfEntry(NESTED_ITEMS, 'Deep');
         moveItemToFolder(NESTED_ITEMS, 'Top', 'Other');
         setFolderExpanded(NESTED_ITEMS, 'Outer', true);
         expandFoldersAroundItem(NESTED_ITEMS, 'Deep');
@@ -252,5 +273,21 @@ describe('the functions that change the items', () => {
         expect(getIds(getVisibleItemsFromTopToBottom(withDeepRevealed)))
             .toEqual(['Other', 'Outer', 'Inner', 'Deep', 'Nested', 'Top']);
         expect(getItemById(withDeepRevealed, 'Other')).toMatchObject({ isExpanded: false });
+    });
+
+    it('discardUnsavedChangesOfEntry removes an entry that was never saved', () => {
+        expect(Object.keys(discardUnsavedChangesOfEntry(NESTED_ITEMS, 'Top')))
+            .toEqual(['Outer', 'Inner', 'Deep', 'Nested', 'Other']);
+    });
+
+    it('discardUnsavedChangesOfEntry keeps an entry that was saved and then modified, as it was saved', () => {
+        const itemsById = createItemsById(createEntry('Order', TOP_OF_TREE, 'modified'));
+        expect(getItemById(discardUnsavedChangesOfEntry(itemsById, 'Order'), 'Order')).toMatchObject({ saveState: 'saved' });
+    });
+
+    it('discardUnsavedChangesOfEntry returns the same items for a saved entry and for a folder', () => {
+        const itemsById = createItemsById(createEntry('Order', TOP_OF_TREE, 'saved'), createFolder('Sales'));
+        expect(discardUnsavedChangesOfEntry(itemsById, 'Order')).toBe(itemsById);
+        expect(discardUnsavedChangesOfEntry(itemsById, 'Sales')).toBe(itemsById);
     });
 });

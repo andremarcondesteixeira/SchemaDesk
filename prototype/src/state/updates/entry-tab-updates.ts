@@ -7,9 +7,7 @@
  *
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
-import {
-    addOrReplaceItem, expandFoldersAroundItem, isFolder, removeItemAndItsContents,
-} from '../../domain/item-tree';
+import { discardUnsavedChangesOfEntry, expandFoldersAroundItem } from '../../domain/item-tree';
 import { LAYERS } from '../../domain/layers';
 import type { TabNavigationDirection } from '../actions';
 import type { ApplicationState, TreeState } from '../application-state';
@@ -79,7 +77,7 @@ export function selectEntryTabReachedByNavigationKey(
 /**
  * Closes an entry's tab, without saving.
  *
- *   - What was not saved is thrown away (see `discardUnsavedChangesOfEntry`).
+ *   - What was not saved is thrown away (see `discardUnsavedChangesOfClosedEntry`).
  *   - If the closed tab was the selected one, a neighbor is selected instead: the tab to its right,
  *     or the tab to its left if it was the last of the row. If another tab was selected, it stays selected.
  *   - The keyboard focus goes to the selected tab, or, when no tab is left, to the "No entry open." message.
@@ -99,7 +97,7 @@ export function closeEntryTab(state: ApplicationState, closedEntryId: string): A
         const neighborEntryId = remainingEntryIds[closedTabIndex] ?? remainingEntryIds[closedTabIndex - 1] ?? null;
         nextState = selectEntryTab(nextState, neighborEntryId);
     }
-    nextState = discardUnsavedChangesOfEntry(nextState, closedEntryId);
+    nextState = discardUnsavedChangesOfClosedEntry(nextState, closedEntryId);
 
     const elementIdToFocus = nextState.selectedEntryId === null
         ? NO_ENTRY_OPEN_MESSAGE_ID
@@ -108,27 +106,29 @@ export function closeEntryTab(state: ApplicationState, closedEntryId: string): A
 }
 
 /**
- * Throws away what was not saved in an entry whose tab is closing:
+ * Throws away what was not saved in an entry whose tab is closing.
  *
- *   - an entry that was never saved ('new') is removed from its tree altogether;
- *   - an entry that was saved before and changed since ('modified') goes back to how it was saved.
+ * WHAT that does to the entry is a rule about items, so it is not written here: the domain's
+ * `discardUnsavedChangesOfEntry` (src/domain/item-tree.ts) removes an entry that was never saved,
+ * and puts a modified one back as it was saved.
  *
- * (Nothing can be saved in the prototype yet, so today every closed entry is a 'new' one, and is removed.)
+ * What is decided here is what the tree shows afterwards, when the entry was removed:
+ * it can no longer be the highlighted item or the current item.
  */
-function discardUnsavedChangesOfEntry(state: ApplicationState, entryId: string): ApplicationState {
+function discardUnsavedChangesOfClosedEntry(state: ApplicationState, entryId: string): ApplicationState {
     for (const layer of LAYERS) {
         const treeState = state.treeByLayer[layer];
         const entry = treeState.itemsById[entryId];
-        if (!entry || isFolder(entry)) {
+        if (!entry) {
             continue; // the entry is in the other layer's tree
         }
-        if (entry.saveState !== 'new') {
-            return changeTreeState(state, layer, {
-                itemsById: addOrReplaceItem(treeState.itemsById, { ...entry, saveState: 'saved' }),
-            });
+        const itemsById = discardUnsavedChangesOfEntry(treeState.itemsById, entryId);
+        const wasEntryRemoved = itemsById[entryId] === undefined;
+        if (!wasEntryRemoved) {
+            return changeTreeState(state, layer, { itemsById });
         }
         return changeTreeState(state, layer, {
-            itemsById: removeItemAndItsContents(treeState.itemsById, entryId),
+            itemsById,
             highlightedItemId: treeState.highlightedItemId === entryId ? null : treeState.highlightedItemId,
             // If the removed entry was the current item, the folder it was in becomes the current item,
             // so that the next new item still goes into that same folder

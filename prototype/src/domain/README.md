@@ -4,6 +4,11 @@ This folder describes the things the application deals with (layers, kinds of it
 and the rules about them. It is the part of the code that would stay the same if the page were drawn
 in a completely different way.
 
+**Every business rule is in this folder, and nowhere else.** A business rule is one that would still hold
+with a completely different interface: which names are allowed, what a new item is like, what can be moved
+where, what happens to what was not saved. The update functions (`src/state/updates/`) decide how the page
+behaves, and ask this folder whenever such a rule is involved; they never state one themselves.
+
 **Rules of this folder**
 
 - It imports nothing from the other folders, and nothing in it touches the page.
@@ -106,6 +111,10 @@ it is worked out from the names every time (`getFolderContents`).
 
 ### The rules about names
 
+A name is required. The spaces around a name are not part of it: " Order " is the name "Order", and
+spaces alone are no name. Callers pass names exactly as the user typed them; removing the spaces is done
+here, so that no other part of the code has to know this rule.
+
 Two items in the same folder can't have the same name, whatever their kinds. Two names are the same
 when they differ at most by upper and lower case: "order" and "Order" are the same, "Cafe" and "Café"
 are not. The same letter stored in two different ways (é as one character, or as e plus an accent)
@@ -113,8 +122,16 @@ is the same letter.
 
 | Function | What it does |
 | --- | --- |
-| `getNameErrorMessage(itemsById, parentFolderId, name)` | Why this name can't be used in this folder, as a sentence for the user (`"Enter a name."`, or that it already exists), or `null` if the name is fine. |
+| `getNameErrorMessage(itemsById, parentFolderId, typedName)` | Why this name can't be used in this folder, as a sentence for the user (`"Enter a name."`, or that it already exists), or `null` if the name is fine. It is given the name exactly as typed. |
 | `getNameAlreadyExistsMessage(name)` | The sentence for a name that is already used: `"Order" already exists in this folder.` |
+
+### The rules about a new item
+
+A new entry has never been saved, so its save state is `new`. A new folder starts closed.
+
+| Function | What it does |
+| --- | --- |
+| `createNewItem(id, itemKind, typedName, parentFolderId)` | The new item, named with the name typed, without the spaces around it. It is not in a tree yet (`addOrReplaceItem` puts it in one), and the name is not checked: ask `getNameErrorMessage` first. The caller chooses the id. |
 
 ### The rules about moving an item
 
@@ -137,6 +154,7 @@ Each returns a new `ItemsById`. The one it is given is never changed.
 | `moveItemToFolder(itemsById, itemId, destinationFolderId)` | With the item in that folder. It does not check that the move is allowed: ask `canItemMoveToFolder` first. |
 | `setFolderExpanded(itemsById, folderId, isExpanded)` | With the folder open or closed. The same tree if it already was, or if the id is not a folder's. |
 | `expandFoldersAroundItem(itemsById, itemId)` | With every folder around the item open, so that the item can be seen. |
+| `discardUnsavedChangesOfEntry(itemsById, entryId)` | With what was not saved in the entry thrown away: an entry that was never saved (`new`) is removed, a `modified` one goes back to `saved`. The same tree for a `saved` entry, and for a folder. |
 
 Used by: the update functions (`src/state/updates/`), the selectors (`src/state/state-selectors.ts`),
 and the views, which only ask questions and never call a change.

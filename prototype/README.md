@@ -49,9 +49,10 @@ Everything the page shows is in **one object, the state**. Data goes one way onl
    page. They decide nothing. When the user clicks, types or drags, a view dispatches an **action**:
    a small object that says what happened, like `{ type: 'entryTabClosed', entryId: 'item-3' }`.
 3. **`updateApplicationState`** (`src/state/update-application-state.ts`) takes the state and an action,
-   and returns the next state. Every rule of the application is there, in the files of
-   `src/state/updates/` that it calls, or in `src/domain/`. These are pure functions: they never touch
-   the page, so they are tested without a browser.
+   and returns the next state. It hands each action to a function of `src/state/updates/`, which decides
+   how the page behaves, and which asks `src/domain/` whenever a business rule is involved (see
+   "Where the rules are" below). These are pure functions: they never touch the page, so they are
+   tested without a browser.
 4. **The store** (`src/state/store.ts`) holds the current state. `dispatch(action)` is the only way to
    change it. After each change the store tells the **services** (`src/services/`), which bring the
    browser up to date: the page is drawn again, the keyboard focus is moved, a timer is started.
@@ -65,6 +66,22 @@ and actions as the only way in.
 
 **To start reading the code, open `src/state/update-application-state.ts`.** Its `switch` has one line
 per thing that can happen in the application, and each line names the function that handles it.
+
+## Where the rules are
+
+There are two sorts of rule, and each sort has one place.
+
+| | A business rule | A rule about how the page behaves |
+| --- | --- | --- |
+| What it is about | Items, whatever the screen looks like. | What the screen does when the user acts. |
+| Examples | Two items of a folder can't have the same name. A folder can't be moved into itself. A new entry has never been saved. Closing an entry that was never saved removes it. | A new entry opens in a tab. After a tab is closed, the keyboard focus goes to its neighbor. The explanation of a refused drop stays until the next action. |
+| Would it still hold with a completely different interface? | Yes. | No. |
+| Where it is written | **`src/domain/`, and nowhere else.** | `src/state/updates/`, and nowhere else. |
+
+So an update function never states a business rule: it asks the domain (`getNameErrorMessage`,
+`canItemMoveToFolder`, `createNewItem`, `discardUnsavedChangesOfEntry`) and decides what the page does
+with the answer. And the views decide nothing at all: what they need to know about items, they ask
+the domain too.
 
 ## Views and services: what the difference is
 
@@ -174,7 +191,8 @@ drawings of the icons (as SVG `<symbol>`s, which the icon views refer to by name
   draw it in a view.
 - **A value that can be worked out from the state.** Don't store it: write a selector in
   `src/state/state-selectors.ts`.
-- **A rule about items** (names, order, what can be moved where): `src/domain/item-tree.ts`.
+- **A business rule** (names, order, what a new item is like, what can be moved where, what happens to
+  what was not saved): `src/domain/item-tree.ts`, never an update function.
 - **Something that needs a timer, a measurement, or the browser outside of drawing.** A service, in
   `src/services/`, started in `start-application.ts`.
 - **A new kind of item, or a kind offered by another layer.** `src/domain/item-kinds.ts` and
@@ -183,6 +201,7 @@ drawings of the icons (as SVG `<symbol>`s, which the icon views refer to by name
 ## The rules that keep it simple
 
 - Only the update functions decide what the state becomes. Views keep no data between two drawings.
+- A business rule is written once, in `src/domain/`. The update functions ask it; they don't repeat it.
 - The update functions and the domain never touch the page, and never change the object they are given.
   When nothing changes they return the very same object: that is how the store knows not to redraw.
 - Views do not touch the page either: they build elements, and the page rendering service puts them in.
@@ -198,7 +217,7 @@ drawings of the icons (as SVG `<symbol>`s, which the icon views refer to by name
 
 | Where | What they test | How |
 | --- | --- | --- |
-| `src/domain/item-tree.test.ts` | The rules about items: order, names, moves. | Pure functions, no page. |
+| `src/domain/item-tree.test.ts` | The business rules: order, names, new items, moves, unsaved changes. | Pure functions, no page. |
 | `src/state/update-application-state.test.ts` | What every action does to the state, and the selectors. **Most behavior is tested here.** | Pure functions, no page. |
 | `src/state/store.test.ts` | The store. | With a number as the state. |
 | `src/dom/update-element-in-page.test.ts` | Building elements and updating the page. | On jsdom's simulated page. |

@@ -2,8 +2,7 @@
  * The entry point: the one script that prototype.html loads.
  *
  * It finds the element that the application is drawn into and starts the application in it.
- * Everything else is explained in the README.md of the prototype folder (one folder up: src/ has
- * none of its own, that README describes its files), and at the top of start-application.ts.
+ * Everything else is explained in prototype/README.md and at the top of start-application.ts.
  */
 import { startApplication } from './start-application';
 import { APPLICATION_ELEMENT_ID } from './state/page-element-ids';

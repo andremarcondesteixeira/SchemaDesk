@@ -1,6 +1,15 @@
+/**
+ * Dragging the items of a tree to another folder, with a real mouse in a real browser:
+ * where an item can go, the folder that opens under a dragged item, and drops that are refused.
+ *
+ * The rules themselves (what can move where) are tested without a browser, in
+ * src/domain/item-tree.test.ts and src/state/update-application-state.test.ts. What is tested here
+ * is that the browser's own drag and drop leads to them.
+ */
 import type { Locator, Page } from '@playwright/test';
 import {
-  addItemButton, addItem, entryTabs, expect, ITEM_KIND_LABELS_BY_LAYER, newItemNameInput, rowOfTreeItem, test, folderTreeElement, treeItem, type Layer,
+  addItem, addItemButton, entryTabs, expect, folderTreeElement, ITEM_KIND_LABELS_BY_LAYER, type Layer,
+  newItemNameInput, rowOfTreeItem, test, treeItem,
 } from './helpers';
 
 /** The accessible name of the folder holding the item, or "root". */

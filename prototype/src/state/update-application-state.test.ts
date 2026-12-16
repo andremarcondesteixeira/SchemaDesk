@@ -1,3 +1,23 @@
+/**
+ * What every action does to the state, and what the selectors work out from it.
+ *
+ * MOST OF THE APPLICATION'S BEHAVIOR IS TESTED HERE, without a page: `updateApplicationState` is a pure
+ * function, so a test gives it a state and an action, and looks at the state it returns.
+ *
+ * HOW THE TESTS ARE WRITTEN
+ *
+ * A test builds its starting state the way a user would get there, by applying actions to the initial state,
+ * and not by writing a state object by hand. A state written by hand could be one that the application
+ * can never be in, and the test would prove nothing.
+ *
+ * There is one exception. Nothing can be saved in the prototype yet, so no action leads to a saved or
+ * a modified entry; the tests about those set the save state directly (`setSaveStateOfEntryNamed`).
+ *
+ * The helpers below make that readable. Each stands for one thing a user does (`addItem`, `clickLayerTab`,
+ * `pressNavigationKeyOnEntryTab`, ...) or one thing a test looks at (`getVisibleItemNames`,
+ * `getHighlightedItemName`, ...). Items are referred to by their NAME: ids are an implementation detail
+ * (`item-1`, `item-2`, ...) that would make the tests hard to read.
+ */
 import { describe, expect, it } from 'vitest';
 import type { ItemKind } from '../domain/item-kinds';
 import {

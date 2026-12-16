@@ -1,5 +1,10 @@
+/**
+ * The page as a whole, in a real browser: the two panels side by side with the handle between them,
+ * what scrolls when there is too much to show, tabs that wrap, the landmarks, and the font.
+ */
 import {
-  addItemButton, addItem, entryTabs, expect, layerTab, mainPanel, navigationPanel, resizeHandle, selectLayer, test, treeItem, getWidthOf,
+  addItem, addItemButton, entryTabs, expect, getWidthOf, layerTab, mainPanel, navigationPanel, resizeHandle,
+  selectLayer, test, treeItem,
 } from './helpers';
 
 test('the navigation panel starts at the default width of 24rem', async ({ page }) => {

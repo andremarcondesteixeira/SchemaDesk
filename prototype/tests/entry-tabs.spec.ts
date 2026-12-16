@@ -1,18 +1,11 @@
+/**
+ * The tabs of the open entries, in the main panel, in a real browser: an entry opens in a tab when it is
+ * created or clicked in its tree, tabs are selected and closed with the mouse and the keyboard,
+ * and the tree highlights the entry of the selected tab.
+ */
 import {
-  addItemButton,
-  addItem,
-  EMPTY_TREE_MESSAGE_BY_LAYER,
-  entryTab,
-  entryTabs,
-  expect,
-  ITEM_KIND_LABELS_BY_LAYER,
-  mainPanel,
-  rowOfTreeItem,
-  selectLayer,
-  test,
-  folderTreeElement,
-  treeItem,
-  type Layer,
+  addItem, addItemButton, EMPTY_TREE_MESSAGE_BY_LAYER, entryTab, entryTabs, expect, folderTreeElement,
+  ITEM_KIND_LABELS_BY_LAYER, type Layer, mainPanel, rowOfTreeItem, selectLayer, test, treeItem,
 } from './helpers';
 import type { Locator, Page } from '@playwright/test';
 

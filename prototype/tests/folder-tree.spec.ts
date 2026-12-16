@@ -1,22 +1,14 @@
+/**
+ * The trees of the two layers, in a real browser: adding and naming items, the order of the items,
+ * the indentation of folders, selecting, and moving with the keyboard.
+ *
+ * Both layers are drawn by the same code, so most tests run twice, once per layer (the loop below).
+ * The few tests after the loop are about one situation each and run once.
+ */
 import {
-  addItemButton,
-  addItem,
-  EMPTY_TREE_MESSAGE_BY_LAYER,
-  expect,
-  type Layer,
-  ITEM_KIND_LABELS_BY_LAYER,
-  layerTabPanel,
-  newItemNameError,
-  newItemNameInput,
-  navigationPanel,
-  rowOfTreeItem,
-  selectLayer,
-  test,
-  layerTree,
-  folderTreeElement,
-  treeItem,
-  getAccessibleNamesOfTreeItems,
-  treeItems,
+  addItem, addItemButton, EMPTY_TREE_MESSAGE_BY_LAYER, expect, folderTreeElement, getAccessibleNamesOfTreeItems,
+  ITEM_KIND_LABELS_BY_LAYER, type Layer, layerTabPanel, layerTree, navigationPanel, newItemNameError,
+  newItemNameInput, rowOfTreeItem, selectLayer, test, treeItem, treeItems,
 } from './helpers';
 import type { Locator } from '@playwright/test';
 

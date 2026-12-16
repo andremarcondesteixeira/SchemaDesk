@@ -1,5 +1,13 @@
-import { dragResizeHandleBy, expect, mainPanel, navigationPanel, resizeHandle, selectLayer, test, getWidthOf } from './helpers';
+/**
+ * The handle between the two panels, in a real browser: dragging it, the arrow keys, the limits it keeps
+ * the panels within, and what it reports to assistive technology (the ARIA "window splitter" pattern).
+ */
+import {
+  dragResizeHandleBy, expect, getWidthOf, mainPanel, navigationPanel, resizeHandle, selectLayer, test,
+} from './helpers';
 
+// The same two numbers as in src/state/updates/panel-resize-updates.ts. They are written again here,
+// and not imported, because these tests look at the page from the outside (see tests/README.md).
 const MINIMUM_PANEL_WIDTH_IN_PIXELS = 160;
 const KEY_STEP_IN_PIXELS = 16;
 
@@ -14,7 +22,7 @@ test('the handle shows 2 columns of 3 rows of dots', async ({ page }) => {
   await expect(dots).toHaveCount(6);
 
   const centers = await dots.evaluateAll((circles) =>
-    circles.map((c) => [c.getAttribute('cx'), c.getAttribute('cy')]));
+    circles.map((circle) => [circle.getAttribute('cx'), circle.getAttribute('cy')]));
   expect(new Set(centers.map(([cx]) => cx)).size).toBe(2);
   expect(new Set(centers.map(([, cy]) => cy)).size).toBe(3);
 });

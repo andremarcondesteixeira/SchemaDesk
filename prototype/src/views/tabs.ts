@@ -1,0 +1,60 @@
+import { h, on, type Child } from '../dom/build';
+import { contentId } from '../element-ids';
+import type { TabMove } from '../update';
+import { plainKey } from './keys';
+
+const MOVES: Record<string, TabMove> = { ArrowLeft: 'previous', ArrowRight: 'next', Home: 'first', End: 'last' };
+
+export interface TabOptions {
+    id: string;
+    selected: boolean;
+    /** The accessible name, when it's more than the tab's text */
+    label?: string;
+    onSelect: () => void;
+    /** The arrow keys, Home and End select another tab of the row */
+    onMove: (move: TabMove) => void;
+    /** Given for tabs that can be closed: the Delete key does it */
+    onClose?: () => void;
+}
+
+/**
+ * A tab, following the ARIA tabs pattern, shared by the layer tabs and the entry tabs.
+ * Only the selected tab of a row is reachable with the Tab key; the arrow keys reach the others.
+ */
+export function tab({ id, selected, label, onSelect, onMove, onClose }: TabOptions, ...children: Child[]): HTMLElement {
+    const element = h('a', {
+        href: 'javascript:void(0)',
+        role: 'tab',
+        id,
+        'aria-label': label,
+        'aria-controls': contentId(id),
+        'aria-selected': String(selected),
+        'aria-keyshortcuts': onClose && 'Delete',
+        tabindex: selected ? '0' : '-1',
+    }, ...children);
+
+    return on(element, {
+        click: onSelect,
+        keydown: event => {
+            const key = plainKey(event);
+            const move = key === undefined ? undefined : MOVES[key];
+            if (move) {
+                event.preventDefault();
+                onMove(move);
+            } else if (key === 'Delete' && onClose) {
+                event.preventDefault();
+                onClose();
+            }
+        },
+    });
+}
+
+/** The panel a tab shows. Every tab's panel is in the page; only the selected tab's is displayed. */
+export function tabContent(tabId: string, selected: boolean, ...children: Child[]): HTMLElement {
+    return h('div', {
+        class: selected ? 'tab-panel--content tab-panel--content_active' : 'tab-panel--content',
+        id: contentId(tabId),
+        role: 'tabpanel',
+        'aria-labelledby': tabId,
+    }, ...children);
+}

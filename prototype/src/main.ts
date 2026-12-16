@@ -1,52 +1,58 @@
-// Entry point: connects the page's markup to its behavior.
-import { requireElement, requireElementById } from './dom';
-import { EntryTabs } from './entry-tabs';
-import { FolderTree } from './folder-tree/folder-tree';
-import { isItemKind } from './folder-tree/kinds';
-import { isFolder, type TreeItem } from './folder-tree/model';
-import { setUpResizeHandle } from './resize-handle';
-import { setUpTabs } from './tabs';
+/**
+ * Starts the page. The data goes one way, in a loop:
+ *
+ *     state  ->  views draw it  ->  the user does something  ->  an action  ->  update()  ->  new state
+ *
+ * See README.md for the tour.
+ */
+import { patch } from './dom/patch';
+import { LAYERS } from './kinds';
+import { folderUnderDrag, INITIAL_STATE, type AppState } from './state';
+import { createStore } from './store';
+import { update } from './update';
+import { app, APP_ID } from './views/app';
+import { measurePanels } from './views/resize-handle';
 
-setUpTabs(requireElement('#Left-Panel .tab-panel--header'));
-// The selected tab's entry is the one highlighted in the trees; the tree without it highlights nothing
-const entryTabs = new EntryTabs(requireElementById('Main-Panel'), {
-    onSelect: itemId => Object.values(folderTrees).forEach(tree => tree.select(itemId)),
-    // Closing a tab doesn't save: a new entry disappears, a modified one goes back to how it was saved
-    onClose: itemId => Object.values(folderTrees).forEach(tree => tree.discardChanges(itemId)),
-});
+/** How long a dragged item must rest on a closed folder before the folder opens */
+const OPEN_FOLDER_AFTER_MS = 600;
 
-setUpResizeHandle(requireElement('.resize-handle'));
+const store = createStore(INITIAL_STATE, update);
 
-// A new entry opens right away, so the user can start editing it; folders have nothing to edit
-function openUnlessFolder(item: TreeItem) {
-    if (!isFolder(item)) {
-        entryTabs.open(item);
+const page = document.getElementById(APP_ID);
+if (!page) {
+    throw new Error(`prototype.html is missing the #${APP_ID} element`);
+}
+
+/** Makes the page show the state, then puts the keyboard focus where the last action asked for it. */
+function draw(state: AppState, previous?: AppState): void {
+    patch(page!, app(state, store.dispatch));
+    if (state.focus && state.focus !== previous?.focus) {
+        document.getElementById(state.focus.elementId)?.focus();
     }
 }
 
-const folderTrees: Record<string, FolderTree> = {
-    'Schema-Tree': new FolderTree(requireElementById('Schema-Tree'), {
-        label: 'Schema',
-        kinds: ['folder', 'composite', 'enumeration'],
-        emptyMessage: 'No schema items yet.',
-        onCreate: openUnlessFolder,
-        onOpen: item => entryTabs.open(item),
-    }),
-    'Data-Tree': new FolderTree(requireElementById('Data-Tree'), {
-        label: 'Data',
-        kinds: ['folder', 'collection', 'chart'],
-        emptyMessage: 'No data items yet.',
-        onCreate: openUnlessFolder,
-        onOpen: item => entryTabs.open(item),
-    }),
-};
+draw(store.state);
+store.subscribe(draw);
 
-// Buttons declare which tree they add to and what kind of item they add
-document.querySelectorAll<HTMLButtonElement>('button[data-tree]').forEach(button => {
-    const tree = folderTrees[button.dataset.tree ?? ''];
-    const kind = button.dataset.kind;
-    if (!tree || !isItemKind(kind)) {
-        throw new Error(`Button "${button.textContent}" has an unknown data-tree or data-kind`);
+// A dragged item resting on a closed folder opens it after a moment. The timer follows the state:
+// it restarts whenever the folder under the pointer changes.
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+store.subscribe((state, previous) => {
+    for (const layer of LAYERS) {
+        const id = folderUnderDrag(state.trees[layer]);
+        if (id === folderUnderDrag(previous.trees[layer])) {
+            continue;
+        }
+        clearTimeout(timers.get(layer));
+        if (id !== null) {
+            timers.set(layer, setTimeout(() => store.dispatch({ type: 'dragOpenedFolder', layer, id }), OPEN_FOLDER_AFTER_MS));
+        }
     }
-    button.addEventListener('click', () => tree.startCreating(kind, { returnFocusTo: button }));
 });
+
+// The stylesheet decides the navigation panel's first width; the state learns it by measuring
+const handle = page.querySelector('.resize-handle');
+if (handle) {
+    const { navigation, available } = measurePanels(handle);
+    store.dispatch({ type: 'panelResized', width: navigation, available });
+}

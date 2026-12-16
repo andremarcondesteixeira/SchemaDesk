@@ -1,4 +1,4 @@
-/* The handle between the two panels (behavior: src/resize-handle.js) */
+/* The handle between the two panels (src/views/resize-handle.ts) */
 .resize-handle {
     align-items: center;
     border-radius: var(--border-radius-default);
@@ -26,7 +26,7 @@
 }
 
 /* While dragging the resize handle: keep the resize cursor everywhere and don't select text */
-body.is-resizing {
+.app.is-resizing {
     cursor: col-resize;
     user-select: none;
 }

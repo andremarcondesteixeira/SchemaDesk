@@ -1,4 +1,4 @@
-/* Panels with a tab header (behavior: src/tabs.ts) */
+/* Panels with a row of tabs (src/views/tabs.ts, navigation-panel.ts and main-panel.ts) */
 .tab-panel {
     border: var(--border-default);
     border-radius: var(--border-radius-default);
@@ -28,12 +28,6 @@
 
     &.tab-panel_main {
         flex: 1;
-
-        /* No header until the first entry is opened; the "No entry open" message until then */
-        &:not(:has([role="tab"])) .tab-panel--header,
-        &:has([role="tab"]) .tab-panel--no-tabs {
-            display: none;
-        }
 
         /*
          * Each chip holds a tab and its close button, and is only as wide as they are, up to a limit.

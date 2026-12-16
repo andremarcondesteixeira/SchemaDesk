@@ -46,50 +46,7 @@
         </symbol>
     </svg>
 
-    <section class="tab-panel tab-panel_navigation" id="Left-Panel">
-        <nav class="tab-panel--header">
-            <ul role="tablist">
-                <li role="presentation">
-                    <a href="javascript:void(0)" role="tab" id="Schema-Tab" aria-selected="true" aria-controls="Schema-Tab-Content">Schema</a>
-                </li>
-                <li role="presentation">
-                    <a href="javascript:void(0)" role="tab" id="Data-Tab" aria-selected="false" aria-controls="Data-Tab-Content">Data</a>
-                </li>
-            </ul>
-        </nav>
-        <div class="tab-panel--content tab-panel--content_active" id="Schema-Tab-Content" role="tabpanel" aria-labelledby="Schema-Tab">
-            <div class="toolbar">
-                <button type="button" data-tree="Schema-Tree" data-kind="enumeration">+ Enumeration</button>
-                <button type="button" data-tree="Schema-Tree" data-kind="composite">+ Composite</button>
-                <button type="button" data-tree="Schema-Tree" data-kind="folder">+ Folder</button>
-            </div>
-            <div class="folder-tree" id="Schema-Tree"></div>
-        </div>
-        <div class="tab-panel--content" id="Data-Tab-Content" role="tabpanel" aria-labelledby="Data-Tab">
-            <div class="toolbar">
-                <button type="button" data-tree="Data-Tree" data-kind="folder">+ Folder</button>
-                <button type="button" data-tree="Data-Tree" data-kind="collection">+ Collection</button>
-                <button type="button" data-tree="Data-Tree" data-kind="chart">+ Chart</button>
-            </div>
-            <div class="folder-tree" id="Data-Tree"></div>
-        </div>
-    </section>
-    <div class="resize-handle" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="Left-Panel" aria-label="Resize panels" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
-        <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor" aria-hidden="true">
-            <circle cx="2" cy="3" r="1.25" />
-            <circle cx="6" cy="3" r="1.25" />
-            <circle cx="2" cy="7" r="1.25" />
-            <circle cx="6" cy="7" r="1.25" />
-            <circle cx="2" cy="11" r="1.25" />
-            <circle cx="6" cy="11" r="1.25" />
-        </svg>
-    </div>
-    <section class="tab-panel tab-panel_main" id="Main-Panel">
-        <!-- Tabs are added as entries are opened (src/entry-tabs.ts) -->
-        <nav class="tab-panel--header">
-            <ul role="tablist" aria-label="Open entries"></ul>
-        </nav>
-        <p class="tab-panel--placeholder tab-panel--no-tabs">No entry open.</p>
-    </section>
+    <!-- The page is drawn here from the state (src/main.ts) -->
+    <div class="app" id="app"></div>
 </body>
 </html>

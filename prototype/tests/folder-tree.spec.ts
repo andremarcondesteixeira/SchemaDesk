@@ -486,27 +486,3 @@ test('the two layers have separate trees', async ({ page }) => {
   await selectLayer(page, 'Data');
   await expect(treeContainer(page, 'Data')).toHaveText(EMPTY_MESSAGES.Data);
 });
-
-test('a tree refuses item kinds outside its layer', async ({ page }) => {
-  // Exercises the component directly, since the UI never offers a foreign kind
-  const message = await page.evaluate(async (moduleUrl) => {
-    const element = document.createElement('div');
-    element.id = 'Test-Tree';
-    document.body.append(element);
-    const { FolderTree } = await import(moduleUrl);
-    const tree = new FolderTree(element, {
-      label: 'Data',
-      kinds: ['folder', 'collection', 'chart'],
-      emptyMessage: '',
-    });
-    try {
-      tree.startCreating('composite');
-      return 'no error';
-    } catch (error) {
-      return (error as Error).message;
-    } finally {
-      element.remove();
-    }
-  }, '/src/folder-tree/folder-tree.ts');
-  expect(message).toBe('The Data tree cannot contain items of kind "composite".');
-});

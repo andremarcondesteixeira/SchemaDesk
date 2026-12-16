@@ -11,8 +11,13 @@ html, body {
 
 body {
     color: var(--font-color-default);
-    display: flex;
     font-family: var(--font-family-default);
+}
+
+/* The element the page is drawn into (src/views/app.ts): the two panels, with the resize handle between them */
+.app {
+    display: flex;
+    height: 100%;
     padding: var(--space-sm);
 }
 
@@ -36,7 +41,7 @@ button {
     gap: var(--space-xs);
 }
 
-/* Icons drawn from the <symbol>s in prototype.html (created by createIcon in src/dom.ts) */
+/* Icons drawn from the <symbol>s in prototype.html (src/views/icons.ts) */
 .icon {
     fill: none;
     flex: none;

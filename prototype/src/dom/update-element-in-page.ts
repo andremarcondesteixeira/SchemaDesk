@@ -1,4 +1,4 @@
-import { getListeners, setListeners } from './build';
+import { getListeners, setListeners } from './build-elements';
 
 /**
  * Makes `live`, an element of the page, look like `wanted`, a freshly built description of it,

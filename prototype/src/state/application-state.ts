@@ -2,8 +2,8 @@
  * Everything the page shows, as one plain object. It is never changed in place:
  * update() (update.ts) returns a new state for each thing that happens, and the views (views/) draw it.
  */
-import { LAYERS, type ItemKind, type Layer } from './kinds';
-import { isFolder, isWithin, type Entry, type FolderId, type Items } from './tree';
+import { LAYERS, type ItemKind, type Layer } from '../domain/item-kinds';
+import { isFolder, isWithin, type Entry, type FolderId, type Items } from '../domain/item-tree';
 
 /** The item being named, before it exists: what it is, where it goes, and what's wrong with the name tried last. */
 export interface Naming {

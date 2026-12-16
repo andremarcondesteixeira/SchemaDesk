@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { h, on } from './build';
-import { patch } from './patch';
+import { h, on } from './build-elements';
+import { patch } from './update-element-in-page';
 
 let live: HTMLElement;
 

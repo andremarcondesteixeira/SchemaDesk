@@ -2,7 +2,7 @@
  * The items of one tree, and the rules about them. Plain data and pure functions: nothing here
  * changes an object in place or touches the page. A "change" returns a new set of items.
  */
-import { KIND_LABELS, type EntryKind } from './kinds';
+import { KIND_LABELS, type EntryKind } from './item-kinds';
 
 /** Where an item is: the id of its folder, or null at the top of the tree. */
 export type FolderId = string | null;

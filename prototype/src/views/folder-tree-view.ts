@@ -1,14 +1,14 @@
-import { classNames, h, on, type Child } from '../dom/build';
-import { nameInputId, treeId } from '../element-ids';
-import { KIND_LABELS, LAYER_INFO, type Layer } from '../kinds';
-import type { Naming, TreeState } from '../state';
+import { classNames, h, on, type Child } from '../dom/build-elements';
+import { nameInputId, treeId } from '../state/page-element-ids';
+import { KIND_LABELS, LAYER_INFO, type Layer } from '../domain/item-kinds';
+import type { Naming, TreeState } from '../state/application-state';
 import {
     childrenOf, describeItem, folderFor, isFolder, isUnsaved, moveProblem, visibleItems, type FolderId, type Item,
-} from '../tree';
-import type { CursorMove, Dispatch } from '../update';
-import { icon, unsavedIndicator } from './icons';
-import { plainKey } from './keys';
-import { afterPress } from './press';
+} from '../domain/item-tree';
+import type { CursorMove, Dispatch } from '../state/update-application-state';
+import { icon, unsavedIndicator } from './icon-views';
+import { plainKey } from '../dom/keyboard-events';
+import { afterPress } from '../services/pointer-press-service';
 
 const CURSOR_KEYS: Record<string, CursorMove> = {
     ArrowDown: 'next', ArrowUp: 'previous', Home: 'first', End: 'last', ArrowRight: 'in', ArrowLeft: 'out',

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { addButtonId, entryTabId, layerTabId, nameInputId, NO_ENTRY_MESSAGE_ID } from './element-ids';
-import type { ItemKind, Layer } from './kinds';
-import { folderUnderDrag, INITIAL_STATE, openEntries, type AppState } from './state';
-import { getItem, isFolder, visibleItems, withItem, type SaveState } from './tree';
-import { MIN_PANEL_WIDTH, RESIZE_KEY_STEP, update, type Action, type CursorMove, type ResizeStep } from './update';
+import { addButtonId, entryTabId, layerTabId, nameInputId, NO_ENTRY_MESSAGE_ID } from './page-element-ids';
+import type { ItemKind, Layer } from '../domain/item-kinds';
+import { folderUnderDrag, INITIAL_STATE, openEntries, type AppState } from './application-state';
+import { getItem, isFolder, visibleItems, withItem, type SaveState } from '../domain/item-tree';
+import { MIN_PANEL_WIDTH, RESIZE_KEY_STEP, update, type Action, type CursorMove, type ResizeStep } from './update-application-state';
 
 // ----- Helpers: the tests do what a user does, one action at a time -----
 

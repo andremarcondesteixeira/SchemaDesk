@@ -3,7 +3,7 @@ import {
     childrenOf, describeItem, folderFor, getItem, isUnsaved, isWithin, moveProblem, nameError, visibleItems,
     withExpanded, withItem, withItemRevealed, withoutItem,
     type Entry, type Folder, type FolderId, type Item, type Items, type SaveState,
-} from './tree';
+} from './item-tree';
 
 // Items are named after their id, so the tests read like the tree they build
 const folder = (id: string, parent: FolderId = null, expanded = false): Folder =>

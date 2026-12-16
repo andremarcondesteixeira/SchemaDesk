@@ -1,10 +1,10 @@
-import { h, on } from '../dom/build';
-import { addButtonId, layerTabId, NAVIGATION_PANEL_ID } from '../element-ids';
-import { KIND_LABELS, LAYER_INFO, LAYERS, type Layer } from '../kinds';
-import type { AppState } from '../state';
-import type { Dispatch } from '../update';
-import { folderTree } from './folder-tree';
-import { tab, tabContent, tabList } from './tabs';
+import { h, on } from '../dom/build-elements';
+import { addButtonId, layerTabId, NAVIGATION_PANEL_ID } from '../state/page-element-ids';
+import { KIND_LABELS, LAYER_INFO, LAYERS, type Layer } from '../domain/item-kinds';
+import type { AppState } from '../state/application-state';
+import type { Dispatch } from '../state/update-application-state';
+import { folderTree } from './folder-tree-view';
+import { tab, tabContent, tabList } from './tab-views';
 
 /** The left panel: one tab per layer, each showing the buttons that add items and the layer's tree. */
 export function navigationPanel(state: AppState, dispatch: Dispatch): HTMLElement {

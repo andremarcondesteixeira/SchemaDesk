@@ -2,12 +2,13 @@
 // The whole loop, on jsdom's simulated page: what the views send for what the user does, and how the page follows
 // the state. The rules themselves are tested in update.test.ts; layout and real dragging, in the Playwright suite.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addButtonId, nameInputId } from './element-ids';
-import type { ItemKind } from './kinds';
-import { OPEN_FOLDER_AFTER_MS, start } from './start';
-import type { AppState } from './state';
-import type { Store } from './store';
-import type { Action } from './update';
+import { addButtonId, nameInputId } from './state/page-element-ids';
+import type { ItemKind } from './domain/item-kinds';
+import { OPEN_FOLDER_AFTER_MS } from './services/folder-auto-opening-service';
+import { start } from './start-application';
+import type { AppState } from './state/application-state';
+import type { Store } from './state/store';
+import type { Action } from './state/update-application-state';
 
 let store: Store<AppState, Action>;
 

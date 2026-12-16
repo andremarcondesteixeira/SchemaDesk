@@ -2,7 +2,7 @@
  * The ids of the page's elements that something else refers to: update() names the element
  * the focus goes to, and ARIA attributes link tabs to their panels. An item's element has the item's own id.
  */
-import type { ItemKind, Layer } from './kinds';
+import type { ItemKind, Layer } from '../domain/item-kinds';
 
 export const NAVIGATION_PANEL_ID = 'Left-Panel';
 export const MAIN_PANEL_ID = 'Main-Panel';

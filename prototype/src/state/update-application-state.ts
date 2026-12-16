@@ -3,13 +3,13 @@
  * update() is a pure function: it reads the state and the action, and returns the next state.
  * It never touches the page; the views (views/) turn what the user does into the actions listed here.
  */
-import { addButtonId, entryTabId, layerTabId, nameInputId, NO_ENTRY_MESSAGE_ID } from './element-ids';
-import { LAYER_INFO, LAYERS, type ItemKind, type Layer } from './kinds';
-import type { AppState, TreeState } from './state';
+import { addButtonId, entryTabId, layerTabId, nameInputId, NO_ENTRY_MESSAGE_ID } from './page-element-ids';
+import { LAYER_INFO, LAYERS, type ItemKind, type Layer } from '../domain/item-kinds';
+import type { AppState, TreeState } from './application-state';
 import {
     folderFor, getItem, isFolder, moveProblem, nameError, nameTakenMessage, visibleItems, withExpanded, withItem,
     withItemRevealed, withoutItem, type FolderId, type Item,
-} from './tree';
+} from '../domain/item-tree';
 
 /** Where the arrow keys, Home and End take the selection in a row of tabs */
 export type TabMove = 'next' | 'previous' | 'first' | 'last';

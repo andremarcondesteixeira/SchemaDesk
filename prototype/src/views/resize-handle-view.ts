@@ -1,8 +1,8 @@
-import { h, on, svg } from '../dom/build';
-import { NAVIGATION_PANEL_ID } from '../element-ids';
-import type { AppState } from '../state';
-import { MIN_PANEL_WIDTH, type Dispatch, type ResizeStep } from '../update';
-import { plainKey } from './keys';
+import { h, on, svg } from '../dom/build-elements';
+import { NAVIGATION_PANEL_ID } from '../state/page-element-ids';
+import type { AppState } from '../state/application-state';
+import { MIN_PANEL_WIDTH, type Dispatch, type ResizeStep } from '../state/update-application-state';
+import { plainKey } from '../dom/keyboard-events';
 
 const KEYS: Record<string, ResizeStep> = {
     ArrowLeft: 'narrower', ArrowRight: 'wider', Home: 'narrowest', End: 'widest',

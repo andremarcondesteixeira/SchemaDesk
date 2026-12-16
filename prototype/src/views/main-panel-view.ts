@@ -1,11 +1,11 @@
-import { h, on } from '../dom/build';
-import { entryTabId, MAIN_PANEL_ID, NO_ENTRY_MESSAGE_ID } from '../element-ids';
-import { KIND_LABELS } from '../kinds';
-import { openEntries, type AppState } from '../state';
-import { describeItem, isUnsaved, type Entry } from '../tree';
-import type { Dispatch } from '../update';
-import { icon, unsavedIndicator } from './icons';
-import { tab, tabContent, tabList } from './tabs';
+import { h, on } from '../dom/build-elements';
+import { entryTabId, MAIN_PANEL_ID, NO_ENTRY_MESSAGE_ID } from '../state/page-element-ids';
+import { KIND_LABELS } from '../domain/item-kinds';
+import { openEntries, type AppState } from '../state/application-state';
+import { describeItem, isUnsaved, type Entry } from '../domain/item-tree';
+import type { Dispatch } from '../state/update-application-state';
+import { icon, unsavedIndicator } from './icon-views';
+import { tab, tabContent, tabList } from './tab-views';
 
 /** The right panel: one tab per open entry. */
 export function mainPanel(state: AppState, dispatch: Dispatch): HTMLElement {

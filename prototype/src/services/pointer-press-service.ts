@@ -6,8 +6,17 @@ const RELEASES = ['mouseup', 'dragend'];
  * browsers report a tap as a mouse press too). The page doesn't say, so this keeps track.
  */
 let pressed = false;
-addEventListener('mousedown', () => pressed = true, true);
-RELEASES.forEach(type => addEventListener(type, () => pressed = false, true));
+let started = false;
+
+/** Starts keeping track of presses. Starting twice changes nothing. */
+export function startPointerPressService(): void {
+    if (started) {
+        return;
+    }
+    started = true;
+    addEventListener('mousedown', () => pressed = true, true);
+    RELEASES.forEach(type => addEventListener(type, () => pressed = false, true));
+}
 
 /**
  * Runs the function once the press in progress is over and its click was delivered;

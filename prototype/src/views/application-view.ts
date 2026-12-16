@@ -1,9 +1,9 @@
-import { h } from '../dom/build';
-import type { AppState } from '../state';
-import { MIN_PANEL_WIDTH, type Dispatch } from '../update';
-import { mainPanel } from './main-panel';
-import { navigationPanel } from './navigation-panel';
-import { resizeHandle } from './resize-handle';
+import { h } from '../dom/build-elements';
+import type { AppState } from '../state/application-state';
+import { MIN_PANEL_WIDTH, type Dispatch } from '../state/update-application-state';
+import { mainPanel } from './main-panel-view';
+import { navigationPanel } from './navigation-panel-view';
+import { resizeHandle } from './resize-handle-view';
 
 export const APP_ID = 'app';
 

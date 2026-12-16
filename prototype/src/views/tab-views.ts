@@ -1,7 +1,7 @@
-import { h, on, type Child } from '../dom/build';
-import { contentId } from '../element-ids';
-import type { TabMove } from '../update';
-import { plainKey } from './keys';
+import { h, on, type Child } from '../dom/build-elements';
+import { contentId } from '../state/page-element-ids';
+import type { TabMove } from '../state/update-application-state';
+import { plainKey } from '../dom/keyboard-events';
 
 const MOVES: Record<string, TabMove> = { ArrowLeft: 'previous', ArrowRight: 'next', Home: 'first', End: 'last' };
 

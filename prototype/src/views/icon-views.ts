@@ -1,5 +1,5 @@
-import { svg } from '../dom/build';
-import type { ItemKind } from '../kinds';
+import { svg } from '../dom/build-elements';
+import type { ItemKind } from '../domain/item-kinds';
 
 /**
  * An icon drawn from one of the <symbol>s at the top of prototype.html.

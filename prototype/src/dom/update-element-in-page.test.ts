@@ -1,49 +1,50 @@
 // @vitest-environment jsdom
+// Building elements, and making an element of the page match a newly built one. Run on jsdom's simulated page.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { h, on } from './build-elements';
-import { patch } from './update-element-in-page';
+import { htmlElement, withEventListeners } from './build-elements';
+import { updateElementInPage } from './update-element-in-page';
 
-let live: HTMLElement;
+let elementInPage: HTMLElement;
 
 beforeEach(() => {
-    live = h('div');
-    document.body.replaceChildren(live);
+    elementInPage = htmlElement('div');
+    document.body.replaceChildren(elementInPage);
 });
 
-const childIds = () => Array.from(live.children).map(child => child.id);
+const getChildIds = () => Array.from(elementInPage.children).map(child => child.id);
 
 describe('attributes and text', () => {
     it('sets new and changed attributes, and removes those no longer wanted', () => {
-        patch(live, h('div', { class: 'a', title: 'old', hidden: '' }));
-        patch(live, h('div', { class: 'b', title: 'old', role: 'tree' }));
-        expect(live.outerHTML).toBe('<div class="b" title="old" role="tree"></div>');
+        updateElementInPage(elementInPage, htmlElement('div', { class: 'a', title: 'old', hidden: '' }));
+        updateElementInPage(elementInPage, htmlElement('div', { class: 'b', title: 'old', role: 'tree' }));
+        expect(elementInPage.outerHTML).toBe('<div class="b" title="old" role="tree"></div>');
     });
 
     it('changes text in place', () => {
-        patch(live, h('div', {}, 'before'));
-        const text = live.firstChild;
-        patch(live, h('div', {}, 'after'));
-        expect(live.textContent).toBe('after');
-        expect(live.firstChild).toBe(text);
+        updateElementInPage(elementInPage, htmlElement('div', {}, 'before'));
+        const textNode = elementInPage.firstChild;
+        updateElementInPage(elementInPage, htmlElement('div', {}, 'after'));
+        expect(elementInPage.textContent).toBe('after');
+        expect(elementInPage.firstChild).toBe(textNode);
     });
 
     it('leaves out attributes and children that are false, null or undefined', () => {
-        patch(live, h('div', { class: false, title: null, role: undefined }, false, null, undefined, 'kept'));
-        expect(live.outerHTML).toBe('<div>kept</div>');
+        updateElementInPage(elementInPage, htmlElement('div', { class: false, title: null, role: undefined }, false, null, undefined, 'kept'));
+        expect(elementInPage.outerHTML).toBe('<div>kept</div>');
     });
 });
 
 describe('children', () => {
     it('keeps the elements that stay, so that focus and typed text survive', () => {
-        patch(live, h('div', {}, h('input', { id: 'name' }), h('p', {}, 'one')));
-        const input = live.querySelector('input')!;
-        const paragraph = live.querySelector('p')!;
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('input', { id: 'name' }), htmlElement('p', {}, 'one')));
+        const input = elementInPage.querySelector('input')!;
+        const paragraph = elementInPage.querySelector('p')!;
         input.value = 'typed';
         input.focus();
 
-        patch(live, h('div', {}, h('input', { id: 'name', class: 'invalid' }), h('p', {}, 'two')));
-        expect(live.querySelector('input')).toBe(input);
-        expect(live.querySelector('p')).toBe(paragraph);
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('input', { id: 'name', class: 'invalid' }), htmlElement('p', {}, 'two')));
+        expect(elementInPage.querySelector('input')).toBe(input);
+        expect(elementInPage.querySelector('p')).toBe(paragraph);
         expect(input.value).toBe('typed');
         expect(document.activeElement).toBe(input);
         expect(input.className).toBe('invalid');
@@ -51,90 +52,90 @@ describe('children', () => {
     });
 
     it('adds a child before the ones that stay, without moving them', () => {
-        patch(live, h('div', {}, h('li', { id: 'b' }), h('li', { id: 'c' })));
-        const [b, c] = Array.from(live.children);
-        (b as HTMLElement).tabIndex = 0;
-        (b as HTMLElement).focus();
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', { id: 'b' }), htmlElement('li', { id: 'c' })));
+        const [childB, childC] = Array.from(elementInPage.children);
+        (childB as HTMLElement).tabIndex = 0;
+        (childB as HTMLElement).focus();
 
-        patch(live, h('div', {}, h('li', { id: 'a' }), h('li', { id: 'b', tabindex: '0' }), h('li', { id: 'c' })));
-        expect(childIds()).toEqual(['a', 'b', 'c']);
-        expect(live.children[1]).toBe(b);
-        expect(live.children[2]).toBe(c);
-        expect(document.activeElement).toBe(b); // it never left the page
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', { id: 'a' }), htmlElement('li', { id: 'b', tabindex: '0' }), htmlElement('li', { id: 'c' })));
+        expect(getChildIds()).toEqual(['a', 'b', 'c']);
+        expect(elementInPage.children[1]).toBe(childB);
+        expect(elementInPage.children[2]).toBe(childC);
+        expect(document.activeElement).toBe(childB); // it never left the page
     });
 
     it('removes a child from the middle without moving the others', () => {
-        patch(live, h('div', {}, h('li', { id: 'a' }), h('li', { id: 'b', tabindex: '0' }), h('li', { id: 'c', tabindex: '0' })));
-        const c = live.children[2] as HTMLElement;
-        c.focus();
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', { id: 'a' }), htmlElement('li', { id: 'b', tabindex: '0' }), htmlElement('li', { id: 'c', tabindex: '0' })));
+        const childC = elementInPage.children[2] as HTMLElement;
+        childC.focus();
 
-        patch(live, h('div', {}, h('li', { id: 'a' }), h('li', { id: 'c', tabindex: '0' })));
-        expect(childIds()).toEqual(['a', 'c']);
-        expect(document.activeElement).toBe(c);
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', { id: 'a' }), htmlElement('li', { id: 'c', tabindex: '0' })));
+        expect(getChildIds()).toEqual(['a', 'c']);
+        expect(document.activeElement).toBe(childC);
     });
 
     it('puts children that changed places in the wanted order, reusing them', () => {
-        patch(live, h('div', {}, h('li', { id: 'a' }), h('li', { id: 'b' }), h('li', { id: 'c' })));
-        const [a, b, c] = Array.from(live.children);
-        patch(live, h('div', {}, h('li', { id: 'c' }), h('li', { id: 'a' }), h('li', { id: 'b' })));
-        expect(Array.from(live.children)).toEqual([c, a, b]);
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', { id: 'a' }), htmlElement('li', { id: 'b' }), htmlElement('li', { id: 'c' })));
+        const [childA, childB, childC] = Array.from(elementInPage.children);
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', { id: 'c' }), htmlElement('li', { id: 'a' }), htmlElement('li', { id: 'b' })));
+        expect(Array.from(elementInPage.children)).toEqual([childC, childA, childB]);
     });
 
     it('replaces a child without id by one of another tag', () => {
-        patch(live, h('div', {}, h('p', {}, 'Nothing yet.')));
-        patch(live, h('div', {}, h('ul', {}, h('li', { id: 'a' }))));
-        expect(live.innerHTML).toBe('<ul><li id="a"></li></ul>');
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('p', {}, 'Nothing yet.')));
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('ul', {}, htmlElement('li', { id: 'a' }))));
+        expect(elementInPage.innerHTML).toBe('<ul><li id="a"></li></ul>');
     });
 
     it('does not take a child with an id for one without', () => {
-        patch(live, h('div', {}, h('li', { id: 'a' }, 'item')));
-        const a = live.firstElementChild;
-        patch(live, h('div', {}, h('li', {}, 'Empty')));
-        expect(live.innerHTML).toBe('<li>Empty</li>');
-        expect(live.firstElementChild).not.toBe(a);
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', { id: 'a' }, 'item')));
+        const childA = elementInPage.firstElementChild;
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', {}, 'Empty')));
+        expect(elementInPage.innerHTML).toBe('<li>Empty</li>');
+        expect(elementInPage.firstElementChild).not.toBe(childA);
     });
 
-    it('patches every level', () => {
-        patch(live, h('div', {}, h('ul', {}, h('li', { id: 'a' }, h('span', {}, 'one')))));
-        const span = live.querySelector('span');
-        patch(live, h('div', {}, h('ul', {}, h('li', { id: 'a' }, h('span', { class: 'name' }, 'two')), h('li', { id: 'b' }))));
-        expect(live.innerHTML).toBe('<ul><li id="a"><span class="name">two</span></li><li id="b"></li></ul>');
-        expect(live.querySelector('span')).toBe(span);
+    it('updates every level', () => {
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('ul', {}, htmlElement('li', { id: 'a' }, htmlElement('span', {}, 'one')))));
+        const spanElement = elementInPage.querySelector('span');
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('ul', {}, htmlElement('li', { id: 'a' }, htmlElement('span', { class: 'name' }, 'two')), htmlElement('li', { id: 'b' }))));
+        expect(elementInPage.innerHTML).toBe('<ul><li id="a"><span class="name">two</span></li><li id="b"></li></ul>');
+        expect(elementInPage.querySelector('span')).toBe(spanElement);
     });
 });
 
 describe('listeners', () => {
-    const click = () => live.querySelector('button')!.click();
+    const clickButton = () => elementInPage.querySelector('button')!.click();
 
-    it('work on elements that patch put into the page', () => {
+    it('work on elements that were put into the page as they were built', () => {
         const listener = vi.fn();
-        patch(live, h('div', {}, on(h('button'), { click: listener })));
-        click();
+        updateElementInPage(elementInPage, htmlElement('div', {}, withEventListeners(htmlElement('button'), { click: listener })));
+        clickButton();
         expect(listener).toHaveBeenCalledOnce();
     });
 
     it('are replaced by those of the latest description, on elements that stay', () => {
         const first = vi.fn();
         const second = vi.fn();
-        patch(live, h('div', {}, on(h('button'), { click: first })));
-        patch(live, h('div', {}, on(h('button'), { click: second })));
-        click();
+        updateElementInPage(elementInPage, htmlElement('div', {}, withEventListeners(htmlElement('button'), { click: first })));
+        updateElementInPage(elementInPage, htmlElement('div', {}, withEventListeners(htmlElement('button'), { click: second })));
+        clickButton();
         expect(first).not.toHaveBeenCalled();
         expect(second).toHaveBeenCalledOnce();
     });
 
     it('stop when the latest description has none', () => {
         const listener = vi.fn();
-        patch(live, h('div', {}, on(h('button'), { click: listener })));
-        patch(live, h('div', {}, h('button')));
-        click();
+        updateElementInPage(elementInPage, htmlElement('div', {}, withEventListeners(htmlElement('button'), { click: listener })));
+        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('button')));
+        clickButton();
         expect(listener).not.toHaveBeenCalled();
     });
 
     it('receive the event, with the element as its currentTarget', () => {
-        let seen: EventTarget | null = null;
-        patch(live, h('div', {}, on(h('button'), { click: event => seen = event.currentTarget })));
-        click();
-        expect(seen).toBe(live.querySelector('button'));
+        let currentTargetSeen: EventTarget | null = null;
+        updateElementInPage(elementInPage, htmlElement('div', {}, withEventListeners(htmlElement('button'), { click: event => currentTargetSeen = event.currentTarget })));
+        clickButton();
+        expect(currentTargetSeen).toBe(elementInPage.querySelector('button'));
     });
 });

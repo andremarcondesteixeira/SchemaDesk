@@ -1,27 +1,65 @@
 /**
- * The items of one tree, and the rules about them. Plain data and pure functions: nothing here
- * changes an object in place or touches the page. A "change" returns a new set of items.
+ * The items of one tree, and every rule about them: how they are ordered, which names are allowed,
+ * what can be moved where.
+ *
+ * HOW A TREE IS STORED
+ *
+ * A tree is not stored as folders that contain lists of children. It is stored flat: one object holding every
+ * item of the tree by its id (`ItemsById`). Each item says which folder it is in (`parentFolderId`).
+ * What a folder contains is worked out by looking for the items whose `parentFolderId` is that folder's id.
+ * Stored this way, moving an item is changing one property, and finding an item never needs a search.
+ *
+ * EVERYTHING HERE IS PURE
+ *
+ * No function in this file changes an object it was given, and none touches the page. A function that
+ * "changes" the tree (`addOrReplaceItem`, `moveItemToFolder`, ...) returns a NEW `ItemsById` and leaves
+ * the one it received exactly as it was. This is what lets the rest of the code compare two states with `===`
+ * to know whether anything changed.
  */
-import { KIND_LABELS, type EntryKind } from './item-kinds';
+import { ITEM_KIND_LABELS, type EntryKind } from './item-kinds';
 
-/** Where an item is: the id of its folder, or null at the top of the tree. */
-export type FolderId = string | null;
+// ---------------------------------------------------------------------------------------------------------------------
+// The data
+// ---------------------------------------------------------------------------------------------------------------------
 
-/** new: created and never saved. modified: saved before, with changes that aren't saved yet. saved: nothing to save. */
+/**
+ * Stands for "in no folder": the item is at the top level of its tree.
+ * Written `TOP_OF_TREE` instead of a bare `null`, so that the code says what it means.
+ */
+export const TOP_OF_TREE = null;
+
+/** Where an item is: the id of the folder it is directly in, or `TOP_OF_TREE` when it is in no folder. */
+export type ParentFolderId = string | typeof TOP_OF_TREE;
+
+/**
+ * Whether an entry has something that is not saved yet.
+ *
+ *   - 'new':      created and never saved. Closing its tab removes it from the tree.
+ *   - 'modified': saved at some point, then changed. Closing its tab drops the changes and keeps the entry.
+ *   - 'saved':    nothing to save.
+ *
+ * Saving does not exist in the prototype yet, so today every entry stays 'new'.
+ */
 export type SaveState = 'new' | 'modified' | 'saved';
 
+/** What every item has, whatever its kind. */
 interface ItemBase {
+    /** Unique among all the items of both layers, and never reused. Also the id of the item's element in the page. */
     readonly id: string;
+    /** The name the user typed, without the spaces around it. */
     readonly name: string;
-    readonly parent: FolderId;
+    /** The folder this item is directly in. */
+    readonly parentFolderId: ParentFolderId;
 }
 
-/** Folders only organize entries, so they have nothing to save. */
+/** An item that contains other items. Folders only organize entries, so they have nothing to save. */
 export interface Folder extends ItemBase {
     readonly kind: 'folder';
-    readonly expanded: boolean;
+    /** Whether the folder is open, showing what it contains. */
+    readonly isExpanded: boolean;
 }
 
+/** Any item that is not a folder. An entry opens in a tab of the main panel. */
 export interface Entry extends ItemBase {
     readonly kind: EntryKind;
     readonly saveState: SaveState;
@@ -29,128 +67,259 @@ export interface Entry extends ItemBase {
 
 export type Item = Folder | Entry;
 
-/** Every item of one tree, by id. What a folder contains is worked out from the items' `parent`. */
-export type Items = Readonly<Record<string, Item>>;
+/** Every item of one tree, each stored under its own id. See "How a tree is stored" at the top of this file. */
+export type ItemsById = Readonly<Record<string, Item>>;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Questions about one item
+// ---------------------------------------------------------------------------------------------------------------------
 
 export function isFolder(item: Item): item is Folder {
     return item.kind === 'folder';
 }
 
-export function isUnsaved(item: Item): boolean {
+/** True for an entry that is new or modified. Always false for a folder: a folder has nothing to save. */
+export function hasUnsavedChanges(item: Item): boolean {
     return !isFolder(item) && item.saveState !== 'saved';
 }
 
-/** The accessible name of an item, wherever it's shown: "Order, Composite" or "Order, Composite, unsaved". */
-export function describeItem(item: Item): string {
-    const description = `${item.name}, ${KIND_LABELS[item.kind]}`;
-    return isUnsaved(item) ? `${description}, unsaved` : description;
+/**
+ * The name that assistive technology (a screen reader) announces for an item, wherever the item is shown:
+ * "Order, Composite", or "Order, Composite, unsaved" for an entry with unsaved changes.
+ * The tree row and the entry's tab use the same text, so that they are recognized as the same thing.
+ */
+export function getAccessibleItemName(item: Item): string {
+    const nameAndKind = `${item.name}, ${ITEM_KIND_LABELS[item.kind]}`;
+    return hasUnsavedChanges(item) ? `${nameAndKind}, unsaved` : nameAndKind;
 }
 
-/** Fails loudly for an id that isn't in the tree: the page only ever sends ids of items it shows. */
-export function getItem(items: Items, id: string): Item {
-    const item = items[id];
+/**
+ * The item with this id. Throws when there is none.
+ *
+ * It throws rather than return `undefined` because an unknown id is a bug in the code, never something the user
+ * did: the page only ever sends the ids of items it is showing. Failing at once makes such a bug easy to find.
+ */
+export function getItemById(itemsById: ItemsById, itemId: string): Item {
+    const item = itemsById[itemId];
     if (!item) {
-        throw new Error(`No item "${id}" in this tree.`);
+        throw new Error(`No item "${itemId}" in this tree.`);
     }
     return item;
 }
 
-// Natural order: "Item 2" before "Item 10", ignoring case
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+// ---------------------------------------------------------------------------------------------------------------------
+// Questions about how items are arranged
+// ---------------------------------------------------------------------------------------------------------------------
 
-// Two names clash when they differ at most by case: "order" and "Order". Compared as text rather than
-// character by character, so the same letter typed in two ways (é as one character, or as e plus an accent) clashes too.
-const nameComparer = new Intl.Collator(undefined, { sensitivity: 'accent' });
+/** What is directly inside one folder, already in the order it is displayed. */
+export interface FolderContents {
+    readonly folders: Folder[];
+    readonly entries: Entry[];
+}
 
-/** What a folder contains, in display order: its folders, then its entries, each sorted by name. */
-export function childrenOf(items: Items, folder: FolderId): { folders: Folder[]; entries: Entry[] } {
-    const children = Object.values(items)
-        .filter(item => item.parent === folder)
-        .toSorted((a, b) => collator.compare(a.name, b.name));
+/**
+ * Puts names in the order people expect: "item 2" before "Item 10" (numbers are compared as numbers),
+ * and upper and lower case mixed together rather than all capitals first.
+ */
+const nameSortingCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+/**
+ * What is directly inside a folder (or at the top of the tree, for `TOP_OF_TREE`), in display order:
+ * the folders first, then the entries, each group sorted by name.
+ * It does not look inside the folders it finds: see `getVisibleItemsFromTopToBottom` for that.
+ */
+export function getFolderContents(itemsById: ItemsById, parentFolderId: ParentFolderId): FolderContents {
+    const itemsInFolder = Object.values(itemsById)
+        .filter(item => item.parentFolderId === parentFolderId)
+        .toSorted((firstItem, secondItem) => nameSortingCollator.compare(firstItem.name, secondItem.name));
     return {
-        folders: children.filter(isFolder),
-        entries: children.filter((item): item is Entry => !isFolder(item)),
+        folders: itemsInFolder.filter(isFolder),
+        entries: itemsInFolder.filter((item): item is Entry => !isFolder(item)),
     };
 }
 
-/** The items the user can see, from top to bottom: what is inside a closed folder is left out. */
-export function visibleItems(items: Items, folder: FolderId = null): Item[] {
-    const { folders, entries } = childrenOf(items, folder);
+/**
+ * Every item the user can see right now, in one flat list from the top of the tree to the bottom.
+ * What is inside a closed folder is left out, at every depth. What is inside an open folder comes
+ * right after the folder itself.
+ *
+ * The arrow keys move through this list: "down" is the next element of it, "up" the previous one.
+ *
+ * @param parentFolderId where to start. Callers leave it out to get the whole tree; the function passes it
+ *                       to itself to walk into each open folder.
+ */
+export function getVisibleItemsFromTopToBottom(itemsById: ItemsById, parentFolderId: ParentFolderId = TOP_OF_TREE): Item[] {
+    const { folders, entries } = getFolderContents(itemsById, parentFolderId);
     return [
-        ...folders.flatMap(child => [child, ...(child.expanded ? visibleItems(items, child.id) : [])]),
+        ...folders.flatMap(folder => [
+            folder,
+            ...(folder.isExpanded ? getVisibleItemsFromTopToBottom(itemsById, folder.id) : []),
+        ]),
         ...entries,
     ];
 }
 
-/** Where a new entry goes for a given item: into it if it's a folder, else next to it. The top if there's no item. */
-export function folderFor(items: Items, id: string | null): FolderId {
-    const item = id === null ? undefined : items[id];
-    if (!item) {
-        return null;
+/**
+ * The folder that receives something aimed at a given item. Two things are "aimed at an item":
+ * a new item created while that item is the tree's current one, and a dragged item dropped on that item's row.
+ *
+ *   - Aimed at a folder: it goes INTO that folder.
+ *   - Aimed at an entry: it goes NEXT TO that entry, so into the folder the entry is in.
+ *   - Aimed at no item (`null`), or at an item that no longer exists: it goes to the top of the tree.
+ */
+export function getDestinationFolderId(itemsById: ItemsById, targetItemId: string | null): ParentFolderId {
+    const targetItem = targetItemId === null ? undefined : itemsById[targetItemId];
+    if (!targetItem) {
+        return TOP_OF_TREE;
     }
-    return isFolder(item) ? item.id : item.parent;
+    return isFolder(targetItem) ? targetItem.id : targetItem.parentFolderId;
 }
 
-/** Whether the folder is the item itself, or anywhere inside it. */
-export function isWithin(items: Items, folder: FolderId, id: string): boolean {
-    for (let inside = folder; inside !== null; inside = getItem(items, inside).parent) {
-        if (inside === id) {
+/**
+ * Whether the first item IS the second item, or is somewhere inside it, however many folders deep.
+ *
+ * Used to refuse moving a folder into itself, to find everything that goes away with a removed folder,
+ * and to keep a dragged folder from opening itself.
+ *
+ * @param itemId              the item to look for. `TOP_OF_TREE` is accepted, and is inside nothing.
+ * @param possibleContainerId the item that may contain it.
+ */
+export function isItemInsideOrSameAs(itemsById: ItemsById, itemId: ParentFolderId, possibleContainerId: string): boolean {
+    // Walk up from the item, one folder at a time, until the container is met or the top of the tree is reached
+    let currentId = itemId;
+    while (currentId !== TOP_OF_TREE) {
+        if (currentId === possibleContainerId) {
             return true;
         }
+        currentId = getItemById(itemsById, currentId).parentFolderId;
     }
     return false;
 }
 
-/** Why the name can't be used in the folder, in words for the user; null when it can. */
-export function nameError(items: Items, folder: FolderId, name: string): string | null {
+// ---------------------------------------------------------------------------------------------------------------------
+// The rules about names
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Decides whether two names are "the same name". They are when they differ at most by upper and lower case:
+ * "order" and "Order" are the same, "Cafe" and "Café" are not.
+ *
+ * Names are compared as text, not character by character. The same letter can be stored in two ways
+ * (é as one character, or as e followed by a separate accent character); to the user both are the same name,
+ * so both must be treated as the same name here.
+ */
+const nameClashCollator = new Intl.Collator(undefined, { sensitivity: 'accent' });
+
+/**
+ * Why a name can't be given to an item in a folder, as a sentence to show the user.
+ * Returns `null` when the name is fine.
+ *
+ * The rules: a name is required, and two items in the same folder can't have the same name,
+ * whatever their kinds. The same name in two different folders is fine.
+ *
+ * @param name the name to check, already without the spaces around it.
+ */
+export function getNameErrorMessage(itemsById: ItemsById, parentFolderId: ParentFolderId, name: string): string | null {
     if (!name) {
         return 'Enter a name.';
     }
-    const taken = Object.values(items)
-        .some(item => item.parent === folder && nameComparer.compare(item.name, name) === 0);
-    return taken ? nameTakenMessage(name) : null;
+    const isNameAlreadyUsedInFolder = Object.values(itemsById).some(item =>
+        item.parentFolderId === parentFolderId && nameClashCollator.compare(item.name, name) === 0);
+    return isNameAlreadyUsedInFolder ? getNameAlreadyExistsMessage(name) : null;
 }
 
-export function nameTakenMessage(name: string): string {
+/** The sentence shown when a folder already has an item with this name. */
+export function getNameAlreadyExistsMessage(name: string): string {
     return `"${name}" already exists in this folder.`;
 }
 
-/** Only a name clash is explained to the user; the other two are simply not offered as a place to drop. */
-export type MoveProblem = 'already-there' | 'into-itself' | 'name-taken';
+// ---------------------------------------------------------------------------------------------------------------------
+// The rules about moving an item to another folder
+// ---------------------------------------------------------------------------------------------------------------------
 
-/** Why the item can't be moved into the folder; null when it can. */
-export function moveProblem(items: Items, id: string, folder: FolderId): MoveProblem | null {
-    const item = getItem(items, id);
-    if (item.parent === folder) {
-        return 'already-there';
+/**
+ * Why an item can't be moved into a folder.
+ *
+ *   - 'already-in-that-folder': the item is in that folder already, so there is nothing to do.
+ *   - 'folder-into-itself':     the destination is the dragged folder itself, or is inside it.
+ *   - 'name-already-exists':    the destination already has an item with the same name.
+ *
+ * Only the last one is explained to the user. The first two are simply not offered as places to drop.
+ */
+export type ReasonItemCannotMove = 'already-in-that-folder' | 'folder-into-itself' | 'name-already-exists';
+
+/** Why the item can't be moved into the folder. Returns `null` when it can. */
+export function getReasonItemCannotMoveToFolder(
+    itemsById: ItemsById,
+    itemId: string,
+    destinationFolderId: ParentFolderId,
+): ReasonItemCannotMove | null {
+    const item = getItemById(itemsById, itemId);
+    if (item.parentFolderId === destinationFolderId) {
+        return 'already-in-that-folder';
     }
-    if (isWithin(items, folder, id)) {
-        return 'into-itself';
+    if (isItemInsideOrSameAs(itemsById, destinationFolderId, itemId)) {
+        return 'folder-into-itself';
     }
-    return nameError(items, folder, item.name) === null ? null : 'name-taken';
+    return getNameErrorMessage(itemsById, destinationFolderId, item.name) === null ? null : 'name-already-exists';
 }
 
-/** The items plus this one; an item with the same id is replaced. */
-export function withItem(items: Items, item: Item): Items {
-    return { ...items, [item.id]: item };
+export function canItemMoveToFolder(itemsById: ItemsById, itemId: string, destinationFolderId: ParentFolderId): boolean {
+    return getReasonItemCannotMoveToFolder(itemsById, itemId, destinationFolderId) === null;
 }
 
-/** The items without this one, and without everything in it if it's a folder. */
-export function withoutItem(items: Items, id: string): Items {
-    return Object.fromEntries(Object.entries(items).filter(([itemId]) => !isWithin(items, itemId, id)));
+// ---------------------------------------------------------------------------------------------------------------------
+// Changes. Each returns a new ItemsById; the one it was given stays as it was.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** The items plus this one. If an item with the same id is there already, this one takes its place. */
+export function addOrReplaceItem(itemsById: ItemsById, item: Item): ItemsById {
+    return { ...itemsById, [item.id]: item };
 }
 
-/** The items, with the folder open or closed. */
-export function withExpanded(items: Items, folder: FolderId, expanded: boolean): Items {
-    const item = folder === null ? undefined : items[folder];
-    return item && isFolder(item) && item.expanded !== expanded ? withItem(items, { ...item, expanded }) : items;
+/** The items without this one. If it is a folder, everything inside it goes away with it, at every depth. */
+export function removeItemAndItsContents(itemsById: ItemsById, removedItemId: string): ItemsById {
+    const remainingItems = Object.entries(itemsById)
+        .filter(([itemId]) => !isItemInsideOrSameAs(itemsById, itemId, removedItemId));
+    return Object.fromEntries(remainingItems);
 }
 
-/** The items, with every folder around this one open, so that it can be seen. */
-export function withItemRevealed(items: Items, id: string): Items {
-    let revealed = items;
-    for (let folder = getItem(items, id).parent; folder !== null; folder = getItem(items, folder).parent) {
-        revealed = withExpanded(revealed, folder, true);
+/**
+ * The items, with the item now in another folder. A folder takes everything inside it along,
+ * because what it contains points at the folder, not at where the folder is.
+ *
+ * This does not check that the move is allowed: callers ask `canItemMoveToFolder` first.
+ */
+export function moveItemToFolder(itemsById: ItemsById, itemId: string, destinationFolderId: ParentFolderId): ItemsById {
+    return addOrReplaceItem(itemsById, { ...getItemById(itemsById, itemId), parentFolderId: destinationFolderId });
+}
+
+/**
+ * The items, with one folder open or closed.
+ *
+ * Returns the very same object when there is nothing to change: the folder is already that way,
+ * the id is `TOP_OF_TREE` (the top of the tree is always "open"), or the id is not a folder's.
+ * Callers rely on this to pass any destination without checking what it is first.
+ */
+export function setFolderExpanded(itemsById: ItemsById, folderId: ParentFolderId, isExpanded: boolean): ItemsById {
+    const item = folderId === TOP_OF_TREE ? undefined : itemsById[folderId];
+    if (!item || !isFolder(item) || item.isExpanded === isExpanded) {
+        return itemsById;
     }
-    return revealed;
+    return addOrReplaceItem(itemsById, { ...item, isExpanded });
+}
+
+/**
+ * The items, with every folder around one item open, so that the item can be seen in the tree.
+ * The item itself is not opened or closed, and no other folder is touched.
+ */
+export function expandFoldersAroundItem(itemsById: ItemsById, itemId: string): ItemsById {
+    let itemsWithFoldersExpanded = itemsById;
+    // Walk up from the item's folder to the top of the tree, opening each folder on the way
+    let folderId = getItemById(itemsById, itemId).parentFolderId;
+    while (folderId !== TOP_OF_TREE) {
+        itemsWithFoldersExpanded = setFolderExpanded(itemsWithFoldersExpanded, folderId, true);
+        folderId = getItemById(itemsById, folderId).parentFolderId;
+    }
+    return itemsWithFoldersExpanded;
 }

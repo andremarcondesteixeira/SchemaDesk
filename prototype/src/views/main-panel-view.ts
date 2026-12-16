@@ -1,55 +1,99 @@
-import { h, on } from '../dom/build-elements';
-import { entryTabId, MAIN_PANEL_ID, NO_ENTRY_MESSAGE_ID } from '../state/page-element-ids';
-import { KIND_LABELS } from '../domain/item-kinds';
-import { openEntries, type AppState } from '../state/application-state';
-import { describeItem, isUnsaved, type Entry } from '../domain/item-tree';
-import type { Dispatch } from '../state/update-application-state';
-import { icon, unsavedIndicator } from './icon-views';
-import { tab, tabContent, tabList } from './tab-views';
+/**
+ * The view of the main panel: the panel on the right of the page.
+ *
+ * It has one tab per open entry. The panel of each tab will hold the entry's editor; the editors don't exist
+ * yet, so for now each panel shows a placeholder with the entry's kind and name.
+ * While no entry is open, the whole panel shows a "No entry open." message instead.
+ */
+import { htmlElement, withEventListeners } from '../dom/build-elements';
+import { ITEM_KIND_LABELS } from '../domain/item-kinds';
+import { getAccessibleItemName, hasUnsavedChanges, type Entry } from '../domain/item-tree';
+import type { DispatchAction } from '../state/actions';
+import type { ApplicationState } from '../state/application-state';
+import { getEntryTabChipId, getEntryTabId, MAIN_PANEL_ID, NO_ENTRY_OPEN_MESSAGE_ID } from '../state/page-element-ids';
+import { getOpenEntries } from '../state/state-selectors';
+import { iconView, unsavedChangesIndicatorView } from './icon-views';
+import { tabListView, tabPanelView, tabView } from './tab-views';
 
-/** The right panel: one tab per open entry. */
-export function mainPanel(state: AppState, dispatch: Dispatch): HTMLElement {
-    const entries = openEntries(state);
-    const isSelected = (entry: Entry) => entry.id === state.selectedEntry;
+export function mainPanelView(state: ApplicationState, dispatchAction: DispatchAction): HTMLElement {
+    const openEntries = getOpenEntries(state);
+    const isEntrySelected = (entry: Entry) => entry.id === state.selectedEntryId;
 
-    return h('main', { class: 'tab-panel tab-panel_main', id: MAIN_PANEL_ID }, entries.length === 0
-        // Takes the focus when the last tab closes, so tabindex -1: focusable, but not a Tab stop
-        ? h('p', { class: 'tab-panel--placeholder', id: NO_ENTRY_MESSAGE_ID, tabindex: '-1' }, 'No entry open.')
-        : [
-            tabList('Open entries', entries.map(entry => chip(entry, isSelected(entry), dispatch))),
-            // Placeholders until the editors exist
-            ...entries.map(entry => tabContent(
-                { tabId: entryTabId(entry.id), selected: isSelected(entry), focusable: true },
-                h('p', { class: 'tab-panel--placeholder' }, `${KIND_LABELS[entry.kind]} "${entry.name}"`))),
-        ]);
+    // <main> is a landmark: it tells assistive technology that this is the main content of the page
+    return htmlElement('main', { class: 'tab-panel tab-panel_main', id: MAIN_PANEL_ID },
+        openEntries.length === 0
+            ? noEntryOpenMessageView()
+            : [
+                tabListView('Open entries',
+                    openEntries.map(entry => entryTabWithCloseButtonView(entry, isEntrySelected(entry), dispatchAction))),
+                ...openEntries.map(entry => entryTabPanelView(entry, isEntrySelected(entry))),
+            ]);
 }
 
 /**
- * A tab and its close button. A button can't go inside a tab, so they sit side by side in a chip.
- * The close button isn't a Tab stop: from the keyboard, Delete closes the focused tab.
+ * The message shown while no entry is open.
+ *
+ * `tabindex="-1"` makes it focusable by the code but not a stop for the Tab key. When the last tab is closed,
+ * the keyboard focus is sent here (see `closeEntryTab`), so that it is not lost with the tab.
  */
-function chip(entry: Entry, selected: boolean, dispatch: Dispatch): HTMLElement {
-    const tabId = entryTabId(entry.id);
-    const description = describeItem(entry);
-    const close = () => dispatch({ type: 'tabClosed', id: entry.id });
+function noEntryOpenMessageView(): HTMLElement {
+    return htmlElement('p', { class: 'tab-panel--placeholder', id: NO_ENTRY_OPEN_MESSAGE_ID, tabindex: '-1' },
+        'No entry open.');
+}
 
-    return h('li', { role: 'presentation', class: 'tab-panel--chip', id: `${tabId}-Chip` },
-        tab({
-            id: tabId,
-            selected,
-            label: description,
-            onSelect: () => dispatch({ type: 'tabSelected', id: entry.id }),
-            onMove: move => dispatch({ type: 'tabMoved', from: entry.id, move }),
-            onClose: close,
-        },
-            icon(entry.kind),
-            h('span', { class: 'tab-panel--tab-name' }, entry.name),
-            isUnsaved(entry) && unsavedIndicator()),
-        on(h('button', {
+/**
+ * The tab of an open entry, with its close button.
+ *
+ * HTML does not allow a button inside a button, and a tab is a button. So the close button can't be inside
+ * the tab: the two sit side by side in an <li> (the "chip"), which draws the border and the background
+ * around both, so that together they look like one tab.
+ *
+ * The close button is for the mouse. It is not a stop for the Tab key (`tabindex="-1"`): from the keyboard,
+ * Delete or Backspace on the tab closes it. Otherwise every tab would be two stops instead of one.
+ */
+function entryTabWithCloseButtonView(entry: Entry, isSelected: boolean, dispatchAction: DispatchAction): HTMLElement {
+    const accessibleEntryName = getAccessibleItemName(entry);
+    const closeTab = () => dispatchAction({ type: 'entryTabClosed', entryId: entry.id });
+
+    const entryTabView = tabView({
+        tabId: getEntryTabId(entry.id),
+        isSelected,
+        // "Order, Composite, unsaved": the same name as the entry's row in the tree, so that the icon
+        // and the unsaved dot, which are only pictures, are said in words too
+        accessibleName: accessibleEntryName,
+        onSelected: () => dispatchAction({ type: 'entryTabSelected', entryId: entry.id }),
+        onNavigationKeyPressed: direction =>
+            dispatchAction({ type: 'entryTabNavigationKeyPressed', fromEntryId: entry.id, direction }),
+        onCloseKeyPressed: closeTab,
+    },
+        iconView(entry.kind),
+        htmlElement('span', { class: 'tab-panel--tab-name' }, entry.name),
+        hasUnsavedChanges(entry) && unsavedChangesIndicatorView());
+
+    const closeButtonView = withEventListeners(
+        htmlElement('button', {
             type: 'button',
             class: 'tab-panel--close',
             tabindex: '-1',
-            'aria-label': `Close ${description}`,
-            title: 'Close (Delete)',
-        }, icon('close')), { click: close }));
+            'aria-label': `Close ${accessibleEntryName}`,
+            title: 'Close (Delete)', // the tooltip also teaches the keyboard shortcut
+        }, iconView('close')),
+        { click: closeTab });
+
+    // role="presentation": the <li> is only there for the markup and the looks.
+    // The id lets the page keep this very element while other tabs open, close and change places.
+    return htmlElement('li', { role: 'presentation', class: 'tab-panel--chip', id: getEntryTabChipId(entry.id) },
+        entryTabView,
+        closeButtonView);
+}
+
+/**
+ * What an entry's tab shows. For now, a placeholder: the entry's kind and name, as in: Composite "Order".
+ *
+ * The placeholder has nothing that can take the keyboard focus, so the panel itself is made reachable
+ * with the Tab key. Once an editor with its own fields is here, that will no longer be needed.
+ */
+function entryTabPanelView(entry: Entry, isSelected: boolean): HTMLElement {
+    return tabPanelView({ tabId: getEntryTabId(entry.id), isSelected, isReachableWithTabKey: true },
+        htmlElement('p', { class: 'tab-panel--placeholder' }, `${ITEM_KIND_LABELS[entry.kind]} "${entry.name}"`));
 }

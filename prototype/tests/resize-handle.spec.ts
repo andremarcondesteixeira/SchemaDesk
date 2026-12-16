@@ -91,7 +91,7 @@ test('Home and End resize to the minimum and maximum', async ({ page }) => {
 test('the handle reports the navigation panel share to assistive technology', async ({ page }) => {
   const handle = resizeHandle(page);
   await expect(handle).toHaveAttribute('aria-orientation', 'vertical');
-  await expect(handle).toHaveAttribute('aria-controls', 'Left-Panel');
+  await expect(handle).toHaveAttribute('aria-controls', 'Navigation-Panel');
 
   const before = Number(await handle.getAttribute('aria-valuenow'));
   await dragResizeHandle(page, 100);

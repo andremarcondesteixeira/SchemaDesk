@@ -1,50 +1,88 @@
 /**
- * Holds the current state. The only way to change it is to dispatch an action:
- * the store asks `update` for the next state, then tells its listeners.
+ * The store: the one place that holds the current state.
+ *
+ * Nothing can write to the state directly. The only way to change it is to DISPATCH AN ACTION: a small object
+ * that says what happened. The store hands the current state and the action to a function that computes
+ * the next state, keeps the result, and then tells everyone who asked to be told.
+ *
+ *     dispatch(action)  ->  nextState = computeNextState(currentState, action)  ->  listeners are called
+ *
+ * This file knows nothing about SchemaDesk: the kind of state and the kind of action are type parameters.
+ * application-store.ts creates the store that the application uses.
  */
+
+/** A function that wants to be called every time the state has changed. */
+export type StateChangeListener<State> = (newState: State, previousState: State) => void;
+
 export interface Store<State, Action> {
-    readonly state: State;
+    /** The state as it is right now. */
+    getCurrentState(): State;
+    /** Says that something happened. This is the only way to change the state. */
     dispatch(action: Action): void;
-    /** Calls the listener after every action that changed the state. */
-    subscribe(listener: (state: State, previous: State) => void): void;
+    /**
+     * Asks to be called after every action that changed the state.
+     * Listeners are called in the order they subscribed. An action that leaves the state as it was calls no one.
+     */
+    subscribeToStateChanges(listener: StateChangeListener<State>): void;
 }
 
+/**
+ * Creates a store.
+ *
+ * @param initialState     the state the store starts with.
+ * @param computeNextState given the current state and an action, returns the next state. It must be a pure
+ *                         function: it must not change the state it is given, and when the action changes
+ *                         nothing it must return the very same object, so that the store can tell.
+ */
 export function createStore<State, Action>(
-    initial: State,
-    update: (state: State, action: Action) => State,
+    initialState: State,
+    computeNextState: (currentState: State, action: Action) => State,
 ): Store<State, Action> {
-    let state = initial;
-    const listeners: ((state: State, previous: State) => void)[] = [];
-    const waiting: Action[] = [];
-    let busy = false;
+    let currentState = initialState;
+    const stateChangeListeners: StateChangeListener<State>[] = [];
+
+    // Actions can be dispatched while another action is still being handled. It happens when a listener
+    // redraws the page and the page reacts with an event of its own: for example, removing the focused
+    // element makes the browser fire "blur", and the blur handler dispatches an action.
+    //
+    // Handling that second action at once would call the listeners again while they are still in the middle
+    // of the first call, and they would see states out of order. So actions wait in a queue and are handled
+    // one at a time, each one completely (state computed, every listener called) before the next.
+    const actionsWaitingToBeHandled: Action[] = [];
+    let isHandlingActions = false;
 
     return {
-        get state() {
-            return state;
+        getCurrentState() {
+            return currentState;
         },
+
         dispatch(action) {
-            // An action dispatched while another is being handled (the page fires events as it is redrawn,
-            // e.g. blur when the focused element goes away) waits for its turn, so listeners never overlap
-            waiting.push(action);
-            if (busy) {
-                return;
+            actionsWaitingToBeHandled.push(action);
+            if (isHandlingActions) {
+                return; // the loop below is already running, further up the call stack: it will get to this action
             }
-            busy = true;
+            isHandlingActions = true;
             try {
-                for (let next = waiting.shift(); next !== undefined; next = waiting.shift()) {
-                    const previous = state;
-                    state = update(previous, next);
-                    if (state !== previous) {
-                        listeners.forEach(listener => listener(state, previous));
+                let actionToHandle = actionsWaitingToBeHandled.shift();
+                while (actionToHandle !== undefined) {
+                    const previousState = currentState;
+                    currentState = computeNextState(previousState, actionToHandle);
+                    if (currentState !== previousState) {
+                        const newState = currentState;
+                        stateChangeListeners.forEach(listener => listener(newState, previousState));
                     }
+                    actionToHandle = actionsWaitingToBeHandled.shift();
                 }
             } finally {
-                waiting.length = 0;
-                busy = false;
+                // If computing a state or a listener threw, forget the actions still waiting, so that
+                // the store is usable again for the next dispatch instead of stuck "handling" forever
+                actionsWaitingToBeHandled.length = 0;
+                isHandlingActions = false;
             }
         },
-        subscribe(listener) {
-            listeners.push(listener);
+
+        subscribeToStateChanges(listener) {
+            stateChangeListeners.push(listener);
         },
     };
 }

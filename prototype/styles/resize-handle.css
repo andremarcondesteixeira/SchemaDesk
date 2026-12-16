@@ -1,4 +1,4 @@
-/* The handle between the two panels (src/views/resize-handle.ts) */
+/* The handle between the two panels (src/views/resize-handle-view.ts) */
 .resize-handle {
     align-items: center;
     border-radius: var(--border-radius-default);

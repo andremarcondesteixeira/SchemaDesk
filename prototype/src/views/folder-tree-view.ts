@@ -1,243 +1,425 @@
-import { classNames, h, on, type Child } from '../dom/build-elements';
-import { nameInputId, treeId } from '../state/page-element-ids';
-import { KIND_LABELS, LAYER_INFO, type Layer } from '../domain/item-kinds';
-import type { Naming, TreeState } from '../state/application-state';
+/**
+ * The view of a layer's tree: the list of the layer's items, with folders that open and close.
+ *
+ * Both layers are drawn by this same view, so the two trees look and behave the same.
+ *
+ * WHAT IS DRAWN
+ *
+ *     <div class="folder-tree">                    the element around the tree: it also takes clicks and drops
+ *       <ul role="tree">                           the tree itself                    on the tree's empty space
+ *         <li role="treeitem">                     one item
+ *           <div class="folder-tree--row">         its row: chevron, icon, name, unsaved dot
+ *           <ul role="group">                      for an open folder: what it contains, the same way
+ *
+ * In every folder, the folders come first and the entries after, each group sorted by name.
+ *
+ * The tree follows the ARIA "tree view" pattern (the roles above, `aria-expanded`, `aria-selected`,
+ * and the arrow keys), which is what makes it usable with a keyboard and with a screen reader.
+ *
+ * WHAT THE USER CAN DO HERE, and the action each thing dispatches:
+ *
+ *   - click a row, or press Enter or Space on an item        -> treeItemActivated
+ *   - move with the arrow keys, Home and End                 -> treeNavigationKeyPressed
+ *   - click the empty space of the tree                      -> treeEmptySpaceClicked
+ *   - type the name of a new item (after a "+" button)       -> newItemNameSubmitted, newItemNamingCancelled, ...
+ *   - drag a row to another folder                           -> itemDragStarted, itemDraggedOverFolder, ...
+ */
+import { htmlElement, joinClassNames, withEventListeners, type ElementChild } from '../dom/build-elements';
+import { getKeyPressedWithoutModifiers } from '../dom/keyboard-events';
+import { ITEM_KIND_LABELS } from '../domain/item-kinds';
 import {
-    childrenOf, describeItem, folderFor, isFolder, isUnsaved, moveProblem, visibleItems, type FolderId, type Item,
+    canItemMoveToFolder, getAccessibleItemName, getDestinationFolderId, getFolderContents, hasUnsavedChanges,
+    isFolder, TOP_OF_TREE, type Item, type ParentFolderId,
 } from '../domain/item-tree';
-import type { CursorMove, Dispatch } from '../state/update-application-state';
-import { icon, unsavedIndicator } from './icon-views';
-import { plainKey } from '../dom/keyboard-events';
-import { afterPress } from '../services/pointer-press-service';
+import { LAYER_DEFINITIONS, type Layer } from '../domain/layers';
+import { runAfterCurrentPointerPressEnds } from '../services/pointer-press-service';
+import type { DispatchAction, TreeNavigationDirection } from '../state/actions';
+import type { NewItemBeingNamed, TreeState } from '../state/application-state';
+import {
+    getFolderTreeId, getNewItemNameErrorId, getNewItemNameInputId, getNewItemNameInputRowId, getTreeItemElementId,
+} from '../state/page-element-ids';
+import { getDropTargetFolderId, getIdOfTreeItemReachableWithTabKey, type NO_DROP_TARGET } from '../state/state-selectors';
+import { iconView, unsavedChangesIndicatorView } from './icon-views';
 
-const CURSOR_KEYS: Record<string, CursorMove> = {
-    ArrowDown: 'next', ArrowUp: 'previous', Home: 'first', End: 'last', ArrowRight: 'in', ArrowLeft: 'out',
+/** The key that leads to each direction, when pressed on a tree item. */
+const TREE_NAVIGATION_DIRECTION_BY_KEY: Record<string, TreeNavigationDirection> = {
+    ArrowDown: 'next',
+    ArrowUp: 'previous',
+    Home: 'first',
+    End: 'last',
+    ArrowRight: 'into-folder',
+    ArrowLeft: 'out-of-folder',
 };
 
-/** What every part of one tree needs to draw itself */
-interface TreeContext {
-    tree: TreeState;
-    layer: Layer;
-    dispatch: Dispatch;
-    /** The folder a drop would go into right now (null: the top of the tree); undefined when there is none */
-    dropTarget: FolderId | undefined;
-    /** The one item reachable with the Tab key (roving tabindex): the cursor, or the first item */
-    tabStop: string | undefined;
+/**
+ * What every view of this file needs in order to draw its part of one tree.
+ * It is worked out once, by `folderTreeView`, and handed down, instead of being passed as five separate arguments.
+ */
+interface FolderTreeViewContext {
+    readonly treeState: TreeState;
+    readonly layer: Layer;
+    readonly dispatchAction: DispatchAction;
+    /** The folder that would take the dragged item if it were dropped now. See `getDropTargetFolderId`. */
+    readonly dropTargetFolderId: ParentFolderId | typeof NO_DROP_TARGET;
+    /** The one item that the Tab key stops on. See `getIdOfTreeItemReachableWithTabKey`. */
+    readonly idOfItemReachableWithTabKey: string | undefined;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The tree as a whole
+// ---------------------------------------------------------------------------------------------------------------------
+
+export function folderTreeView(treeState: TreeState, layer: Layer, dispatchAction: DispatchAction): HTMLElement {
+    const context: FolderTreeViewContext = {
+        treeState,
+        layer,
+        dispatchAction,
+        dropTargetFolderId: getDropTargetFolderId(treeState),
+        idOfItemReachableWithTabKey: getIdOfTreeItemReachableWithTabKey(treeState),
+    };
+
+    // The top level of the tree is a place to drop too. When it is the drop target, or when it refuses the drop,
+    // there is no folder row to mark, so the whole tree is outlined and the explanation goes above the items.
+    const isTopOfTreeTheDropTarget = context.dropTargetFolderId === TOP_OF_TREE;
+    const dropRefusedByTopOfTree = treeState.refusedDrop?.refusingFolderId === TOP_OF_TREE ? treeState.refusedDrop : null;
+
+    const hasNothingToShow = Object.keys(treeState.itemsById).length === 0 && !treeState.newItemBeingNamed;
+
+    const folderTreeElement = htmlElement('div', {
+        class: joinClassNames(
+            'folder-tree',
+            isTopOfTreeTheDropTarget && 'folder-tree--drop-target',
+            dropRefusedByTopOfTree && 'folder-tree--drop-refused'),
+        id: getFolderTreeId(layer),
+    },
+        hasNothingToShow
+            ? htmlElement('p', { class: 'folder-tree--empty' }, LAYER_DEFINITIONS[layer].emptyTreeMessage)
+            : [
+                dropRefusedByTopOfTree && refusedDropExplanationView(dropRefusedByTopOfTree.explanation),
+                // The tree's accessible name is its layer's name
+                htmlElement('ul', { role: 'tree', 'aria-label': layer }, folderContentsViews(TOP_OF_TREE, context)),
+            ]);
+
+    return withEventListeners(folderTreeElement, {
+        click: event => {
+            // Every click inside the tree arrives here, because events travel up from the element that was
+            // clicked through all the elements around it. Only a click on the tree's empty space is handled
+            // here: a click that started inside an <li> was on an item, on the name input, or on the "Empty"
+            // text of a folder, and those are handled where they happen, or mean nothing.
+            const wasClickInsideAListItem = (event.target as Element).closest('li') !== null;
+            if (!wasClickInsideAListItem) {
+                dispatchAction({ type: 'treeEmptySpaceClicked', layer });
+            }
+        },
+
+        // A dragged item that is over the tree but over none of its items is over the top of the tree
+        dragover: event => handleDragOverDestination(event, TOP_OF_TREE, context),
+        drop: event => handleDropOnDestination(event, TOP_OF_TREE, context),
+
+        dragleave: event => {
+            // The browser sends "dragleave" every time the pointer leaves ANY element, including when it goes
+            // from one row of the tree to the next. `relatedTarget` is the element the pointer went to:
+            // the pointer has only left the tree if that element is outside the tree (or is nothing at all).
+            const elementPointerWentTo = event.relatedTarget as Node | null;
+            const isPointerStillInsideTree = (event.currentTarget as Element).contains(elementPointerWentTo);
+            if (!isPointerStillInsideTree) {
+                dispatchAction({ type: 'itemDraggedOutOfTree', layer });
+            }
+        },
+
+        dragend: event => {
+            // The browser sends "dragend" to the row that was dragged, however the drag ended, and it travels
+            // up to here. What the update needs to know is whether the item was released over the tree.
+            const treeBox = (event.currentTarget as Element).getBoundingClientRect();
+            const endedInsideTree = event.clientX >= treeBox.left && event.clientX <= treeBox.right
+                && event.clientY >= treeBox.top && event.clientY <= treeBox.bottom;
+            dispatchAction({ type: 'itemDragEnded', layer, endedInsideTree });
+        },
+    });
 }
 
 /**
- * A layer's tree, following the ARIA tree view pattern. Both layers use it, so they look and behave the same.
- * Folders come first, then the other items. Items can be dragged to another folder.
+ * What is shown directly inside one folder, or at the top of the tree (`TOP_OF_TREE`), in order:
+ * the folders, then the entries. Each folder draws its own contents in turn, if it is open.
+ *
+ * If a new item is being named in this folder, its input row is among them, at the place where an item
+ * of that kind goes: a new folder's input comes before the folders, any other input right after them,
+ * before the entries.
  */
-export function folderTree(tree: TreeState, layer: Layer, dispatch: Dispatch): HTMLElement {
-    const { items, drag, refusedDrop } = tree;
-    const visible = visibleItems(items);
-    const context: TreeContext = {
-        tree,
-        layer,
-        dispatch,
-        dropTarget: drag && drag.over !== undefined && !moveProblem(items, drag.item, drag.over) ? drag.over : undefined,
-        tabStop: (visible.find(item => item.id === tree.cursor) ?? visible[0])?.id,
-    };
-    const isEmpty = visible.length === 0 && !tree.naming;
+function folderContentsViews(parentFolderId: ParentFolderId, context: FolderTreeViewContext): ElementChild[] {
+    const { folders, entries } = getFolderContents(context.treeState.itemsById, parentFolderId);
 
-    const container = h('div', {
-        // The whole tree is outlined when the drop goes to the top of it
-        class: classNames('folder-tree',
-            context.dropTarget === null && 'folder-tree--drop-target',
-            refusedDrop?.folder === null && 'folder-tree--drop-refused'),
-        id: treeId(layer),
-    }, isEmpty
-        ? h('p', { class: 'folder-tree--empty' }, LAYER_INFO[layer].emptyMessage)
-        : [
-            refusedDrop?.folder === null && moveError(refusedDrop.message),
-            h('ul', { role: 'tree', 'aria-label': layer }, children(null, context)),
-        ]);
+    const newItemBeingNamed = context.treeState.newItemBeingNamed;
+    const newItemBeingNamedHere = newItemBeingNamed?.parentFolderId === parentFolderId ? newItemBeingNamed : null;
+    const isNamingNewFolderHere = newItemBeingNamedHere?.itemKind === 'folder';
+    const isNamingNewEntryHere = newItemBeingNamedHere !== null && !isNamingNewFolderHere;
 
-    return on(container, {
-        click: event => {
-            // Only a click on empty space: one inside an <li> is for an item, the name input or "Empty"
-            if (!(event.target as Element).closest('li')) {
-                dispatch({ type: 'emptySpaceClicked', layer });
-            }
-        },
-        // What isn't over an item is over the top of the tree
-        dragover: event => dragOver(event, null, context),
-        drop: event => drop(event, null, context),
-        dragleave: event => {
-            // dragleave also fires when moving between elements inside the tree; only leaving the tree counts
-            if (!(event.currentTarget as Element).contains(event.relatedTarget as Node | null)) {
-                dispatch({ type: 'dragLeftTree', layer });
-            }
-        },
-        dragend: event => {
-            const box = (event.currentTarget as Element).getBoundingClientRect();
-            const insideTree = event.clientX >= box.left && event.clientX <= box.right
-                && event.clientY >= box.top && event.clientY <= box.bottom;
-            dispatch({ type: 'dragEnded', layer, insideTree });
-        },
-    });
-}
-
-/** What a folder shows (null: the top of the tree): its folders, then its entries, and the name input if a new item goes here. */
-function children(folder: FolderId, context: TreeContext): Child[] {
-    const { folders, entries } = childrenOf(context.tree.items, folder);
-    const naming = context.tree.naming?.folder === folder ? context.tree.naming : null;
-    const isEmptyFolder = folder !== null && folders.length + entries.length === 0 && !naming;
+    // An open folder with nothing in it says so, or it would look just like a closed one
+    const isEmptyFolder = parentFolderId !== TOP_OF_TREE
+        && folders.length === 0 && entries.length === 0 && newItemBeingNamedHere === null;
 
     return [
-        // A new folder's input goes before the folders; any other new item's input goes right after them
-        naming?.kind === 'folder' && nameInput(naming, context),
-        ...folders.map(item => treeItem(item, context)),
-        naming && naming.kind !== 'folder' && nameInput(naming, context),
-        ...entries.map(item => treeItem(item, context)),
-        isEmptyFolder && h('li', { role: 'none', class: 'folder-tree--folder-empty' }, 'Empty'),
+        isNamingNewFolderHere && newItemNameInputView(newItemBeingNamedHere, context),
+        ...folders.map(folder => treeItemView(folder, context)),
+        isNamingNewEntryHere && newItemNameInputView(newItemBeingNamedHere, context),
+        ...entries.map(entry => treeItemView(entry, context)),
+        // role="none": this line is not an item of the tree, only a remark
+        isEmptyFolder && htmlElement('li', { role: 'none', class: 'folder-tree--folder-empty' }, 'Empty'),
     ];
 }
 
-function treeItem(item: Item, context: TreeContext): HTMLElement {
-    const { tree, layer, dispatch } = context;
-    const refusedDrop = tree.refusedDrop?.folder === item.id ? tree.refusedDrop : null;
+// ---------------------------------------------------------------------------------------------------------------------
+// One item
+// ---------------------------------------------------------------------------------------------------------------------
 
-    // Only the row is draggable, so the picture that follows the pointer is the row, not a folder with all it contains
-    const row = on(h('div', { class: 'folder-tree--row', draggable: 'true' },
-        // Only folders have a chevron; every row keeps room for one (see folder-tree.css)
-        isFolder(item) && icon('chevron', 'folder-tree--chevron'),
-        icon(item.kind, 'folder-tree--icon'),
-        h('span', { class: 'folder-tree--name' }, item.name),
-        isUnsaved(item) && unsavedIndicator(),
-    ), {
-        click: () => dispatch({ type: 'itemActivated', layer, id: item.id }),
-        dragstart: event => {
-            // Not the row itself: the user is dragging text they selected
-            if (event.target !== event.currentTarget || !event.dataTransfer) {
+/**
+ * One item of the tree: its row, and for an open folder, everything the folder contains.
+ *
+ * The <li> is the "tree item" for assistive technology and for the keyboard: it is what takes the focus.
+ * The row inside it is what the mouse clicks and drags.
+ */
+function treeItemView(item: Item, context: FolderTreeViewContext): HTMLElement {
+    const { treeState, layer, dispatchAction } = context;
+    const isDropTarget = context.dropTargetFolderId === item.id;
+    const dropRefusedByThisItem = treeState.refusedDrop?.refusingFolderId === item.id ? treeState.refusedDrop : null;
+
+    const treeItemElement = htmlElement('li', {
+        role: 'treeitem',
+        id: getTreeItemElementId(item.id),
+        // The outline goes around the whole <li>: for a folder, that is its row AND what it contains
+        class: joinClassNames(
+            isDropTarget && 'folder-tree--drop-target',
+            dropRefusedByThisItem && 'folder-tree--drop-refused'),
+        // The name is given explicitly. Left to the browser, a folder's name would be made of all the text
+        // inside its <li>, which includes the names of everything the folder contains.
+        'aria-label': getAccessibleItemName(item),
+        // "Selected" is what ARIA calls the highlighted item
+        'aria-selected': String(item.id === treeState.highlightedItemId),
+        // Only a folder is said to be expanded or collapsed. An entry has no such attribute at all.
+        'aria-expanded': isFolder(item) && String(item.isExpanded),
+        // One item of the tree is a stop for the Tab key ("0"). The others can take the focus,
+        // which is how the arrow keys move, but the Tab key skips them ("-1").
+        tabindex: item.id === context.idOfItemReachableWithTabKey ? '0' : '-1',
+    },
+        treeItemRowView(item, context),
+        dropRefusedByThisItem && refusedDropExplanationView(dropRefusedByThisItem.explanation),
+        // What an open folder contains is a list inside the folder's own <li>.
+        // The stylesheet indents that inner list, which is what draws the levels of the tree.
+        isFolder(item) && item.isExpanded
+            && htmlElement('ul', { role: 'group' }, folderContentsViews(item.id, context)));
+
+    // A dragged item dropped on a folder goes into that folder. Dropped on an entry, it goes next to the entry:
+    // into the folder the entry is in.
+    const destinationFolderIdOfDropHere = getDestinationFolderId(treeState.itemsById, item.id);
+
+    return withEventListeners(treeItemElement, {
+        focus: () => dispatchAction({ type: 'treeItemFocused', layer, itemId: item.id }),
+
+        keydown: event => {
+            // Key presses travel up from the focused element through every element around it. A key pressed
+            // on an item inside this folder, or in a name input inside it, arrives here too. Only a key
+            // pressed on this very item is this item's to handle.
+            if (event.target !== event.currentTarget) {
                 return;
             }
-            event.dataTransfer.effectAllowed = 'move';
-            event.dataTransfer.setData('text/plain', item.name); // some browsers only start a drag that carries data
-            dispatch({ type: 'dragStarted', layer, id: item.id });
-        },
-    });
+            const key = getKeyPressedWithoutModifiers(event);
+            const direction = key === undefined ? undefined : TREE_NAVIGATION_DIRECTION_BY_KEY[key];
 
-    const element = h('li', {
-        role: 'treeitem',
-        id: item.id,
-        class: classNames(
-            context.dropTarget === item.id && 'folder-tree--drop-target',
-            refusedDrop && 'folder-tree--drop-refused'),
-        // An explicit name: otherwise it would include the names of everything inside a folder
-        'aria-label': describeItem(item),
-        'aria-selected': String(item.id === tree.selected),
-        'aria-expanded': isFolder(item) && String(item.expanded),
-        tabindex: item.id === context.tabStop ? '0' : '-1',
-    },
-        row,
-        refusedDrop && moveError(refusedDrop.message),
-        // A folder's items are a nested list, indented by the list's padding
-        isFolder(item) && item.expanded && h('ul', { role: 'group' }, children(item.id, context)));
-
-    // A drop on a folder goes into it; a drop on any other item goes next to it
-    const destination = folderFor(tree.items, item.id);
-    return on(element, {
-        focus: () => dispatch({ type: 'itemFocused', layer, id: item.id }),
-        keydown: event => {
-            if (event.target !== event.currentTarget) {
-                return; // pressed on an item inside this folder, or in the name input
-            }
-            const key = plainKey(event);
-            const move = key === undefined ? undefined : CURSOR_KEYS[key];
-            if (move) {
-                event.preventDefault();
-                dispatch({ type: 'cursorMoved', layer, from: item.id, move });
+            if (direction) {
+                event.preventDefault(); // the key did its job here: the browser must not also scroll the page with it
+                dispatchAction({ type: 'treeNavigationKeyPressed', layer, fromItemId: item.id, direction });
             } else if (key === 'Enter' || key === ' ') {
-                event.preventDefault();
-                // Not while the key is held: a folder would open and close over and over
+                event.preventDefault(); // Space would scroll the page
+                // Only on the press itself, not on the repeats that the keyboard sends while the key is held:
+                // each repeat would open and close the folder again
                 if (!event.repeat) {
-                    dispatch({ type: 'itemActivated', layer, id: item.id });
+                    dispatchAction({ type: 'treeItemActivated', layer, itemId: item.id });
                 }
             }
         },
-        dragover: event => dragOver(event, destination, context),
-        drop: event => drop(event, destination, context),
+
+        dragover: event => handleDragOverDestination(event, destinationFolderIdOfDropHere, context),
+        drop: event => handleDropOnDestination(event, destinationFolderIdOfDropHere, context),
     });
 }
 
-/** The row where the user types a new item's name: Enter adds the item, Escape or a click elsewhere gives up. */
-function nameInput(naming: Naming, { layer, dispatch }: TreeContext): HTMLElement {
-    const inputId = nameInputId(layer);
-    const errorId = `${inputId}-error`;
+/**
+ * The row of an item: for a folder, the chevron that shows whether it is open; then the icon of the item's
+ * kind, the item's name, and a dot if the item has unsaved changes.
+ *
+ * The row, not the whole <li>, is what can be dragged. The browser draws a picture of the dragged element
+ * under the pointer; with the <li>, the picture of a dragged folder would include everything it contains.
+ */
+function treeItemRowView(item: Item, { layer, dispatchAction }: FolderTreeViewContext): HTMLElement {
+    const rowElement = htmlElement('div', { class: 'folder-tree--row', draggable: 'true' },
+        // An entry has no chevron, but the stylesheet keeps the room for one on every row,
+        // so that the icons of folders and entries line up (styles/folder-tree.css)
+        isFolder(item) && iconView('chevron', 'folder-tree--chevron'),
+        iconView(item.kind, 'folder-tree--icon'),
+        htmlElement('span', { class: 'folder-tree--name' }, item.name),
+        hasUnsavedChanges(item) && unsavedChangesIndicatorView());
 
-    const input = on(h('input', {
+    return withEventListeners(rowElement, {
+        click: () => dispatchAction({ type: 'treeItemActivated', layer, itemId: item.id }),
+
+        dragstart: event => {
+            // "dragstart" also arrives here when the user drags a piece of text they selected inside the row.
+            // Then the event's target is that text, not the row: the browser drags the text, and no item moves.
+            const isRowItselfBeingDragged = event.target === event.currentTarget;
+            if (!isRowItselfBeingDragged || !event.dataTransfer) {
+                return;
+            }
+            event.dataTransfer.effectAllowed = 'move';
+            // A drag must carry some data, or some browsers do not start it. The data is not read anywhere:
+            // the state knows which item is being dragged.
+            event.dataTransfer.setData('text/plain', item.name);
+            dispatchAction({ type: 'itemDragStarted', layer, itemId: item.id });
+        },
+    });
+}
+
+/** The explanation shown under a folder (or above the tree) that refuses the dragged item. */
+function refusedDropExplanationView(explanation: string): HTMLElement {
+    // role="status": assistive technology announces the text without interrupting what it is saying
+    return htmlElement('div', { class: 'folder-tree--error folder-tree--move-error', role: 'status' }, explanation);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The input row, where a new item is named
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * The row where the user types the name of a new item. It looks like the row of an item of that kind,
+ * with an input in place of the name. Under it, the reason why the name was refused, if it was.
+ *
+ *   - Enter creates the item (or shows why the name is refused);
+ *   - Escape gives up;
+ *   - clicking or tabbing anywhere else gives up too.
+ *
+ * The text being typed is not in the state. It stays in the <input> of the page, which the page keeps
+ * from one drawing to the next, and it is read when Enter is pressed.
+ */
+function newItemNameInputView(newItemBeingNamed: NewItemBeingNamed, { layer, dispatchAction }: FolderTreeViewContext): HTMLElement {
+    const { itemKind, errorMessage } = newItemBeingNamed;
+    const errorElementId = getNewItemNameErrorId(layer);
+
+    const inputElement = htmlElement('input', {
         type: 'text',
-        id: inputId,
+        id: getNewItemNameInputId(layer),
         class: 'folder-tree--input',
-        autocomplete: 'off',
-        spellcheck: 'false',
-        'aria-label': `New ${KIND_LABELS[naming.kind].toLowerCase()} name`,
-        'aria-describedby': errorId,
-        'aria-invalid': naming.error !== null && 'true',
-    }), {
+        autocomplete: 'off', // names typed before are not suggestions for the next name
+        spellcheck: 'false', // names are often not dictionary words
+        'aria-label': `New ${ITEM_KIND_LABELS[itemKind].toLowerCase()} name`,
+        // Links the error message to the input: a screen reader reads the message as the input's description
+        'aria-describedby': errorElementId,
+        'aria-invalid': errorMessage !== null && 'true',
+    });
+
+    withEventListeners(inputElement, {
         keydown: event => {
+            // Some languages are typed through an input method editor (IME): several key presses compose one
+            // character, and Enter or Escape confirms or cancels the character being composed. While that
+            // is going on, those keys are the IME's, and are not about the name.
             if (event.isComposing) {
-                return; // Enter and Escape confirm or cancel the text an IME is composing, not the name
+                return;
             }
             if (event.key === 'Enter') {
                 event.preventDefault();
-                dispatch({ type: 'nameSubmitted', layer, name: (event.currentTarget as HTMLInputElement).value });
+                const typedName = (event.currentTarget as HTMLInputElement).value;
+                dispatchAction({ type: 'newItemNameSubmitted', layer, name: typedName });
             } else if (event.key === 'Escape') {
                 event.preventDefault();
-                dispatch({ type: 'namingCancelled', layer, restoreFocus: true });
+                dispatchAction({ type: 'newItemNamingCancelled', layer, returnFocusToAddItemButton: true });
             }
         },
-        input: () => dispatch({ type: 'nameEdited', layer }),
+
+        // The user changed the text
+        input: () => dispatchAction({ type: 'newItemNameEdited', layer }),
+
+        // The input lost the keyboard focus
         blur: event => {
-            // The input in the page; `input` above is the description that patch() made it from
-            const inPage = event.currentTarget as HTMLElement;
+            // `inputElement` above is only the description that this view built. The element that is really
+            // in the page, and that just lost the focus, is the one the event arrived on.
+            const inputElementInPage = event.currentTarget as HTMLElement;
+
+            // The input also "loses the focus" when the user goes to another window or another browser tab.
+            // That is not giving up: the name is still there when they come back.
             if (!document.hasFocus()) {
-                return; // switching to another window doesn't cancel
+                return;
             }
-            // Clicking elsewhere cancels, but only once the click is over: taking the input's row away at once
-            // would move the rows below it from under the pointer, and the click would miss what was pressed
-            afterPress(() => {
-                // Not if the input went away meanwhile, or got the focus back (its own "+" button was clicked)
-                if (inPage.isConnected && document.activeElement !== inPage) {
-                    dispatch({ type: 'namingCancelled', layer, restoreFocus: false });
+
+            // Clicking elsewhere gives up the naming, but not before the click is over.
+            // The focus leaves the input as soon as the mouse button goes DOWN. Giving up at that moment would
+            // remove the input row, and every row below it would move up, away from under the pointer.
+            // When the button then came UP, it would be over another row than the one that was pressed,
+            // and the browser would send the click to the wrong row, or to none.
+            runAfterCurrentPointerPressEnds(() => {
+                // Meanwhile the input may have gone away (another "+" button was clicked: the naming was
+                // replaced), or have the focus again (its own "+" button was clicked: the naming goes on)
+                const isInputStillInPage = inputElementInPage.isConnected;
+                const hasInputTheFocusAgain = document.activeElement === inputElementInPage;
+                if (isInputStillInPage && !hasInputTheFocusAgain) {
+                    dispatchAction({ type: 'newItemNamingCancelled', layer, returnFocusToAddItemButton: false });
                 }
             });
         },
     });
 
-    // The row's id has the kind in it: an input for another kind is another element, which starts empty
-    return h('li', { role: 'none', id: `${inputId}-${naming.kind}-row` },
-        h('div', { class: 'folder-tree--row' }, icon(naming.kind), input),
-        // In the page from the start, empty, so that screen readers announce the error when it is filled in
-        h('div', { id: errorId, class: 'folder-tree--error', 'aria-live': 'polite' }, naming.error));
+    // role="none": this row is not an item of the tree. See getNewItemNameInputRowId for why the id has the kind.
+    return htmlElement('li', { role: 'none', id: getNewItemNameInputRowId(layer, itemKind) },
+        htmlElement('div', { class: 'folder-tree--row' }, iconView(itemKind), inputElement),
+        // The element for the error message is in the page from the start, empty. Screen readers announce
+        // a change of text in an `aria-live` element only if the element was already there before the change.
+        htmlElement('div', { id: errorElementId, class: 'folder-tree--error', 'aria-live': 'polite' }, errorMessage));
 }
 
-/** Why the folder above it refuses the dragged item */
-function moveError(message: string): HTMLElement {
-    return h('div', { class: 'folder-tree--error folder-tree--move-error', role: 'status' }, message);
-}
+// ---------------------------------------------------------------------------------------------------------------------
+// Dragging: what the tree and its items do when a dragged item is over them
+// ---------------------------------------------------------------------------------------------------------------------
 
-function dragOver(event: DragEvent, folder: FolderId, { tree, layer, dispatch }: TreeContext): void {
-    if (!tree.drag) {
-        return; // something dragged from outside this tree
+/**
+ * Handles "dragover": the browser sends it many times a second to the element under the pointer
+ * while something is being dragged.
+ *
+ * It does two things: it reports where the pointer is (an action), and it tells the BROWSER whether a drop
+ * is allowed here. The browser allows a drop only where "dragover" was answered with `preventDefault()`;
+ * everywhere else it shows the "not allowed" cursor and never sends "drop".
+ *
+ * @param destinationFolderId the folder that a drop on this element would go into.
+ */
+function handleDragOverDestination(event: DragEvent, destinationFolderId: ParentFolderId, context: FolderTreeViewContext): void {
+    const { treeState, layer, dispatchAction } = context;
+    const itemDrag = treeState.itemDrag;
+    if (!itemDrag) {
+        return; // what is being dragged is not an item of this tree: a file, text, an item of the other tree
     }
-    event.stopPropagation(); // the folders around this one would each claim the pointer too
-    if (!moveProblem(tree.items, tree.drag.item, folder)) {
-        event.preventDefault(); // allows the drop
+    // The event travels up through every element around this one: the folders this item is in, then the tree.
+    // Each has this same listener and would report itself as the destination. The innermost one is the right
+    // one, and it is the first to get the event, so it stops the event from going further.
+    event.stopPropagation();
+
+    if (canItemMoveToFolder(treeState.itemsById, itemDrag.draggedItemId, destinationFolderId)) {
+        event.preventDefault(); // tells the browser that a drop is allowed here
         if (event.dataTransfer) {
-            event.dataTransfer.dropEffect = 'move';
+            event.dataTransfer.dropEffect = 'move'; // the cursor shows a move, not a copy
         }
     }
-    dispatch({ type: 'dragMovedOver', layer, folder });
+    dispatchAction({ type: 'itemDraggedOverFolder', layer, destinationFolderId });
 }
 
-function drop(event: DragEvent, folder: FolderId, { tree, layer, dispatch }: TreeContext): void {
-    if (!tree.drag || moveProblem(tree.items, tree.drag.item, folder)) {
+/**
+ * Handles "drop": the user released the dragged item on this element.
+ * The browser only sends it where "dragover" allowed a drop, but the move is checked again here anyway.
+ *
+ * @param destinationFolderId the folder that a drop on this element goes into.
+ */
+function handleDropOnDestination(event: DragEvent, destinationFolderId: ParentFolderId, context: FolderTreeViewContext): void {
+    const { treeState, layer, dispatchAction } = context;
+    const itemDrag = treeState.itemDrag;
+    if (!itemDrag || !canItemMoveToFolder(treeState.itemsById, itemDrag.draggedItemId, destinationFolderId)) {
         return;
     }
-    event.preventDefault();
-    event.stopPropagation();
-    dispatch({ type: 'dragDropped', layer, folder });
+    event.preventDefault(); // otherwise some browsers act on the dragged data themselves, such as opening it as a link
+    event.stopPropagation(); // as for "dragover": the innermost element is the destination, not the ones around it
+    dispatchAction({ type: 'itemDroppedOnFolder', layer, destinationFolderId });
 }

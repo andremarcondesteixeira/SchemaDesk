@@ -14,7 +14,7 @@ body {
     font-family: var(--font-family-default);
 }
 
-/* The element the page is drawn into (src/views/app.ts): the two panels, with the resize handle between them */
+/* The element the page is drawn into (src/views/application-view.ts): the two panels, with the resize handle between them */
 .app {
     display: flex;
     height: 100%;
@@ -41,7 +41,7 @@ button {
     gap: var(--space-xs);
 }
 
-/* Icons drawn from the <symbol>s in prototype.html (src/views/icons.ts) */
+/* Icons drawn from the <symbol>s in prototype.html (src/views/icon-views.ts) */
 .icon {
     fill: none;
     flex: none;

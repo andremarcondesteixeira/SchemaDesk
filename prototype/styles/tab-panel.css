@@ -1,4 +1,4 @@
-/* Panels with a row of tabs (src/views/tabs.ts, navigation-panel.ts and main-panel.ts) */
+/* Panels with a row of tabs (src/views/tab-views.ts, navigation-panel-view.ts and main-panel-view.ts) */
 .tab-panel {
     border: var(--border-default);
     border-radius: var(--border-radius-default);
@@ -13,10 +13,10 @@
     &.tab-panel_navigation {
         /*
          * A set width, so switching tabs doesn't resize the panel. It gives way when the window is too narrow
-         * to leave the main panel its minimum, but never below its own minimum (set in src/views/app.ts).
+         * to leave the main panel its minimum, but never below its own minimum (set in src/views/application-view.ts).
          */
-        flex: 0 1 var(--left-panel-width);
-        min-width: var(--panel-min-width);
+        flex: 0 1 var(--navigation-panel-width);
+        min-width: var(--panel-minimum-width);
 
         /* Tabs share the full width of the row */
         [role="tablist"] > li {
@@ -30,7 +30,7 @@
 
     &.tab-panel_main {
         /* Takes the rest of the width, and never less than the minimum */
-        flex: 1 0 var(--panel-min-width);
+        flex: 1 0 var(--panel-minimum-width);
 
         /* More tabs than fit in a row go on the next row */
         [role="tablist"] {

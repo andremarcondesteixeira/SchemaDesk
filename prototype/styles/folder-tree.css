@@ -1,4 +1,4 @@
-/* The Schema and Data folder trees (src/views/folder-tree.ts) */
+/* The Schema and Data folder trees (src/views/folder-tree-view.ts) */
 .folder-tree {
     --chevron-width: 8px;
     /* Each nesting level shifts by one icon + gap, so a child's icon starts where its folder's name starts */

@@ -1,198 +1,247 @@
+// The rules about the items of a tree: order, names, moves. Pure functions, tested without a page.
 import { describe, expect, it } from 'vitest';
 import {
-    childrenOf, describeItem, folderFor, getItem, isUnsaved, isWithin, moveProblem, nameError, visibleItems,
-    withExpanded, withItem, withItemRevealed, withoutItem,
-    type Entry, type Folder, type FolderId, type Item, type Items, type SaveState,
+    addOrReplaceItem, canItemMoveToFolder, expandFoldersAroundItem, getAccessibleItemName, getDestinationFolderId,
+    getFolderContents, getItemById, getNameErrorMessage, getReasonItemCannotMoveToFolder,
+    getVisibleItemsFromTopToBottom, hasUnsavedChanges, isItemInsideOrSameAs, moveItemToFolder,
+    removeItemAndItsContents, setFolderExpanded, TOP_OF_TREE,
+    type Entry, type Folder, type Item, type ItemsById, type ParentFolderId, type SaveState,
 } from './item-tree';
 
-// Items are named after their id, so the tests read like the tree they build
-const folder = (id: string, parent: FolderId = null, expanded = false): Folder =>
-    ({ id, name: id, parent, kind: 'folder', expanded });
-const entry = (id: string, parent: FolderId = null, saveState: SaveState = 'new'): Entry =>
-    ({ id, name: id, parent, kind: 'composite', saveState });
-const itemsOf = (...items: Item[]): Items => Object.fromEntries(items.map(item => [item.id, item]));
-const ids = (items: Item[]) => items.map(item => item.id);
+// ---------------------------------------------------------------------------------------------------------------------
+// Helpers that build items. An item's name is also its id, so that the tests read like the tree they build.
+// ---------------------------------------------------------------------------------------------------------------------
 
+function createFolder(name: string, parentFolderId: ParentFolderId = TOP_OF_TREE, isExpanded = false): Folder {
+    return { id: name, name, parentFolderId, kind: 'folder', isExpanded };
+}
+
+function createEntry(name: string, parentFolderId: ParentFolderId = TOP_OF_TREE, saveState: SaveState = 'new'): Entry {
+    return { id: name, name, parentFolderId, kind: 'composite', saveState };
+}
+
+function createItemsById(...items: Item[]): ItemsById {
+    return Object.fromEntries(items.map(item => [item.id, item]));
+}
+
+function getIds(items: Item[]): string[] {
+    return items.map(item => item.id);
+}
+
+// The tree that most tests use. Every folder is closed.
+//
 // Outer
 // ├─ Inner
 // │  └─ Deep
 // └─ Nested
 // Other
 // Top
-const NESTED = itemsOf(
-    folder('Outer'), folder('Inner', 'Outer'), entry('Deep', 'Inner'), entry('Nested', 'Outer'),
-    folder('Other'), entry('Top'),
+const NESTED_ITEMS = createItemsById(
+    createFolder('Outer'),
+    createFolder('Inner', 'Outer'),
+    createEntry('Deep', 'Inner'),
+    createEntry('Nested', 'Outer'),
+    createFolder('Other'),
+    createEntry('Top'),
 );
 
-describe('describeItem', () => {
+// ---------------------------------------------------------------------------------------------------------------------
+
+describe('getAccessibleItemName', () => {
     it('gives the name and kind, and says when the item is unsaved', () => {
-        expect(describeItem(entry('Order', null, 'new'))).toBe('Order, Composite, unsaved');
-        expect(describeItem(entry('Order', null, 'modified'))).toBe('Order, Composite, unsaved');
-        expect(describeItem(entry('Order', null, 'saved'))).toBe('Order, Composite');
+        expect(getAccessibleItemName(createEntry('Order', TOP_OF_TREE, 'new'))).toBe('Order, Composite, unsaved');
+        expect(getAccessibleItemName(createEntry('Order', TOP_OF_TREE, 'modified'))).toBe('Order, Composite, unsaved');
+        expect(getAccessibleItemName(createEntry('Order', TOP_OF_TREE, 'saved'))).toBe('Order, Composite');
     });
 
     it('never calls a folder unsaved: it has nothing to save', () => {
-        expect(describeItem(folder('Sales'))).toBe('Sales, Folder');
-        expect(isUnsaved(folder('Sales'))).toBe(false);
+        expect(getAccessibleItemName(createFolder('Sales'))).toBe('Sales, Folder');
+        expect(hasUnsavedChanges(createFolder('Sales'))).toBe(false);
     });
 });
 
-describe('getItem', () => {
+describe('getItemById', () => {
     it('finds an item at any depth', () => {
-        expect(getItem(NESTED, 'Deep').parent).toBe('Inner');
+        expect(getItemById(NESTED_ITEMS, 'Deep').parentFolderId).toBe('Inner');
     });
 
     it('fails for an id that is not in the tree', () => {
-        expect(() => getItem(NESTED, 'Missing')).toThrow('No item "Missing" in this tree.');
+        expect(() => getItemById(NESTED_ITEMS, 'Missing')).toThrow('No item "Missing" in this tree.');
     });
 });
 
-describe('childrenOf', () => {
-    it('separates folders from entries, and only looks at the given folder', () => {
-        const { folders, entries } = childrenOf(NESTED, 'Outer');
-        expect(ids(folders)).toEqual(['Inner']);
-        expect(ids(entries)).toEqual(['Nested']);
-        expect(ids(childrenOf(NESTED, null).folders)).toEqual(['Other', 'Outer']);
+describe('getFolderContents', () => {
+    it('separates folders from entries, and only looks directly inside the given folder', () => {
+        const { folders, entries } = getFolderContents(NESTED_ITEMS, 'Outer');
+        expect(getIds(folders)).toEqual(['Inner']);
+        expect(getIds(entries)).toEqual(['Nested']);
+        expect(getIds(getFolderContents(NESTED_ITEMS, TOP_OF_TREE).folders)).toEqual(['Other', 'Outer']);
     });
 
     it('sorts each group by name, ignoring case', () => {
-        const items = itemsOf(entry('beta'), entry('Alpha'), entry('gamma'), folder('zeta'), folder('Eta'));
-        expect(ids(childrenOf(items, null).entries)).toEqual(['Alpha', 'beta', 'gamma']);
-        expect(ids(childrenOf(items, null).folders)).toEqual(['Eta', 'zeta']);
+        const itemsById = createItemsById(
+            createEntry('beta'), createEntry('Alpha'), createEntry('gamma'), createFolder('zeta'), createFolder('Eta'));
+        expect(getIds(getFolderContents(itemsById, TOP_OF_TREE).entries)).toEqual(['Alpha', 'beta', 'gamma']);
+        expect(getIds(getFolderContents(itemsById, TOP_OF_TREE).folders)).toEqual(['Eta', 'zeta']);
     });
 
     it('sorts numbers in natural order', () => {
-        const items = itemsOf(entry('Item 10'), entry('item 2'), entry('Item 1'));
-        expect(ids(childrenOf(items, null).entries)).toEqual(['Item 1', 'item 2', 'Item 10']);
+        const itemsById = createItemsById(createEntry('Item 10'), createEntry('item 2'), createEntry('Item 1'));
+        expect(getIds(getFolderContents(itemsById, TOP_OF_TREE).entries)).toEqual(['Item 1', 'item 2', 'Item 10']);
     });
 });
 
-describe('visibleItems', () => {
+describe('getVisibleItemsFromTopToBottom', () => {
     it('leaves out what is inside a closed folder', () => {
-        expect(ids(visibleItems(NESTED))).toEqual(['Other', 'Outer', 'Top']);
+        expect(getIds(getVisibleItemsFromTopToBottom(NESTED_ITEMS))).toEqual(['Other', 'Outer', 'Top']);
     });
 
     it('lists what is inside an open folder right after it, at every level', () => {
-        const open = withExpanded(withExpanded(NESTED, 'Outer', true), 'Inner', true);
-        expect(ids(visibleItems(open))).toEqual(['Other', 'Outer', 'Inner', 'Deep', 'Nested', 'Top']);
+        const withOuterAndInnerOpen = setFolderExpanded(setFolderExpanded(NESTED_ITEMS, 'Outer', true), 'Inner', true);
+        expect(getIds(getVisibleItemsFromTopToBottom(withOuterAndInnerOpen)))
+            .toEqual(['Other', 'Outer', 'Inner', 'Deep', 'Nested', 'Top']);
     });
 
     it('keeps an open folder inside a closed one hidden', () => {
-        expect(ids(visibleItems(withExpanded(NESTED, 'Inner', true)))).toEqual(['Other', 'Outer', 'Top']);
+        const withOnlyInnerOpen = setFolderExpanded(NESTED_ITEMS, 'Inner', true);
+        expect(getIds(getVisibleItemsFromTopToBottom(withOnlyInnerOpen))).toEqual(['Other', 'Outer', 'Top']);
     });
 });
 
-describe('folderFor', () => {
-    it('is the top of the tree when there is no item, or the item is gone', () => {
-        expect(folderFor(NESTED, null)).toBeNull();
-        expect(folderFor(NESTED, 'Missing')).toBeNull();
+describe('getDestinationFolderId', () => {
+    it('is the top of the tree when aimed at no item, or at an item that is gone', () => {
+        expect(getDestinationFolderId(NESTED_ITEMS, null)).toBe(TOP_OF_TREE);
+        expect(getDestinationFolderId(NESTED_ITEMS, 'Missing')).toBe(TOP_OF_TREE);
     });
 
-    it('is the folder itself for a folder', () => {
-        expect(folderFor(NESTED, 'Inner')).toBe('Inner');
+    it('is the folder itself when aimed at a folder', () => {
+        expect(getDestinationFolderId(NESTED_ITEMS, 'Inner')).toBe('Inner');
     });
 
-    it('is the folder an entry is in, or the top for an entry at the top', () => {
-        expect(folderFor(NESTED, 'Deep')).toBe('Inner');
-        expect(folderFor(NESTED, 'Top')).toBeNull();
+    it('is the folder that the entry is in when aimed at an entry, or the top for an entry at the top', () => {
+        expect(getDestinationFolderId(NESTED_ITEMS, 'Deep')).toBe('Inner');
+        expect(getDestinationFolderId(NESTED_ITEMS, 'Top')).toBe(TOP_OF_TREE);
     });
 });
 
-describe('isWithin', () => {
-    it('is true for the item itself and for any folder inside it', () => {
-        expect(isWithin(NESTED, 'Outer', 'Outer')).toBe(true);
-        expect(isWithin(NESTED, 'Inner', 'Outer')).toBe(true);
+describe('isItemInsideOrSameAs', () => {
+    it('is true for the item itself and for anything inside it, however deep', () => {
+        expect(isItemInsideOrSameAs(NESTED_ITEMS, 'Outer', 'Outer')).toBe(true);
+        expect(isItemInsideOrSameAs(NESTED_ITEMS, 'Inner', 'Outer')).toBe(true);
+        expect(isItemInsideOrSameAs(NESTED_ITEMS, 'Deep', 'Outer')).toBe(true);
     });
 
     it('is false for a folder around the item, another branch, and the top', () => {
-        expect(isWithin(NESTED, 'Outer', 'Inner')).toBe(false);
-        expect(isWithin(NESTED, 'Other', 'Outer')).toBe(false);
-        expect(isWithin(NESTED, null, 'Outer')).toBe(false);
+        expect(isItemInsideOrSameAs(NESTED_ITEMS, 'Outer', 'Inner')).toBe(false);
+        expect(isItemInsideOrSameAs(NESTED_ITEMS, 'Other', 'Outer')).toBe(false);
+        expect(isItemInsideOrSameAs(NESTED_ITEMS, TOP_OF_TREE, 'Outer')).toBe(false);
     });
 });
 
-describe('nameError', () => {
+describe('getNameErrorMessage', () => {
     it('requires a name', () => {
-        expect(nameError(NESTED, null, '')).toBe('Enter a name.');
+        expect(getNameErrorMessage(NESTED_ITEMS, TOP_OF_TREE, '')).toBe('Enter a name.');
     });
 
     it('accepts a name not yet used in the folder', () => {
-        expect(nameError(NESTED, null, 'New')).toBeNull();
+        expect(getNameErrorMessage(NESTED_ITEMS, TOP_OF_TREE, 'New')).toBeNull();
     });
 
     it('refuses a name already used in the folder, ignoring case and kind', () => {
-        expect(nameError(NESTED, null, 'top')).toBe('"top" already exists in this folder.');
-        expect(nameError(NESTED, null, 'OTHER')).toBe('"OTHER" already exists in this folder.');
+        expect(getNameErrorMessage(NESTED_ITEMS, TOP_OF_TREE, 'top')).toBe('"top" already exists in this folder.');
+        expect(getNameErrorMessage(NESTED_ITEMS, TOP_OF_TREE, 'OTHER')).toBe('"OTHER" already exists in this folder.');
     });
 
     it('refuses a name that is the same letters typed another way, but not one with other accents', () => {
-        const items = itemsOf(entry('Café')); // é as one character
-        expect(nameError(items, null, 'CAFÉ')).not.toBeNull(); // E followed by a combining accent
-        expect(nameError(items, null, 'Cafe')).toBeNull();
+        const itemsById = createItemsById(createEntry('Café')); // é as one character
+        expect(getNameErrorMessage(itemsById, TOP_OF_TREE, 'CAFÉ')).not.toBeNull(); // E followed by a combining accent
+        expect(getNameErrorMessage(itemsById, TOP_OF_TREE, 'Cafe')).toBeNull();
     });
 
     it('accepts a name used in another folder', () => {
-        expect(nameError(NESTED, 'Outer', 'Top')).toBeNull();
-        expect(nameError(NESTED, null, 'Nested')).toBeNull();
+        expect(getNameErrorMessage(NESTED_ITEMS, 'Outer', 'Top')).toBeNull();
+        expect(getNameErrorMessage(NESTED_ITEMS, TOP_OF_TREE, 'Nested')).toBeNull();
     });
 });
 
-describe('moveProblem', () => {
+describe('getReasonItemCannotMoveToFolder', () => {
     it('allows a move down, up, to the top, and sideways into another branch', () => {
-        expect(moveProblem(NESTED, 'Top', 'Inner')).toBeNull();
-        expect(moveProblem(NESTED, 'Deep', 'Outer')).toBeNull();
-        expect(moveProblem(NESTED, 'Deep', null)).toBeNull();
-        expect(moveProblem(NESTED, 'Inner', 'Other')).toBeNull();
+        expect(getReasonItemCannotMoveToFolder(NESTED_ITEMS, 'Top', 'Inner')).toBeNull();
+        expect(getReasonItemCannotMoveToFolder(NESTED_ITEMS, 'Deep', 'Outer')).toBeNull();
+        expect(getReasonItemCannotMoveToFolder(NESTED_ITEMS, 'Deep', TOP_OF_TREE)).toBeNull();
+        expect(getReasonItemCannotMoveToFolder(NESTED_ITEMS, 'Inner', 'Other')).toBeNull();
     });
 
     it('refuses the folder the item is already in', () => {
-        expect(moveProblem(NESTED, 'Deep', 'Inner')).toBe('already-there');
-        expect(moveProblem(NESTED, 'Top', null)).toBe('already-there');
+        expect(getReasonItemCannotMoveToFolder(NESTED_ITEMS, 'Deep', 'Inner')).toBe('already-in-that-folder');
+        expect(getReasonItemCannotMoveToFolder(NESTED_ITEMS, 'Top', TOP_OF_TREE)).toBe('already-in-that-folder');
     });
 
-    it('refuses to put a folder into itself or anything inside it', () => {
-        expect(moveProblem(NESTED, 'Outer', 'Outer')).toBe('into-itself');
-        expect(moveProblem(NESTED, 'Outer', 'Inner')).toBe('into-itself');
+    it('refuses to put a folder into itself or into anything inside it', () => {
+        expect(getReasonItemCannotMoveToFolder(NESTED_ITEMS, 'Outer', 'Outer')).toBe('folder-into-itself');
+        expect(getReasonItemCannotMoveToFolder(NESTED_ITEMS, 'Outer', 'Inner')).toBe('folder-into-itself');
     });
 
     it('refuses a folder that already has an item with that name, ignoring case', () => {
-        const items = withItem(NESTED, { ...entry('clash', 'Other'), name: 'TOP' });
-        expect(moveProblem(items, 'Top', 'Other')).toBe('name-taken');
+        const itemsById = addOrReplaceItem(NESTED_ITEMS, { ...createEntry('clash', 'Other'), name: 'TOP' });
+        expect(getReasonItemCannotMoveToFolder(itemsById, 'Top', 'Other')).toBe('name-already-exists');
+    });
+
+    it('canItemMoveToFolder says the same thing as a yes or a no', () => {
+        expect(canItemMoveToFolder(NESTED_ITEMS, 'Top', 'Inner')).toBe(true);
+        expect(canItemMoveToFolder(NESTED_ITEMS, 'Outer', 'Inner')).toBe(false);
     });
 });
 
-describe('changes', () => {
+describe('the functions that change the items', () => {
     it('never touch the items they are given', () => {
-        const before = structuredClone(NESTED);
-        withItem(NESTED, entry('New'));
-        withoutItem(NESTED, 'Outer');
-        withExpanded(NESTED, 'Outer', true);
-        withItemRevealed(NESTED, 'Deep');
-        expect(NESTED).toEqual(before);
+        const itemsBefore = structuredClone(NESTED_ITEMS);
+        addOrReplaceItem(NESTED_ITEMS, createEntry('New'));
+        removeItemAndItsContents(NESTED_ITEMS, 'Outer');
+        moveItemToFolder(NESTED_ITEMS, 'Top', 'Other');
+        setFolderExpanded(NESTED_ITEMS, 'Outer', true);
+        expandFoldersAroundItem(NESTED_ITEMS, 'Deep');
+        expect(NESTED_ITEMS).toEqual(itemsBefore);
     });
 
-    it('withItem adds an item, or replaces the one with the same id', () => {
-        expect(getItem(withItem(NESTED, entry('New', 'Other')), 'New').parent).toBe('Other');
-        expect(getItem(withItem(NESTED, entry('Top', 'Other')), 'Top').parent).toBe('Other');
+    it('addOrReplaceItem adds an item, or replaces the one with the same id', () => {
+        const withNewItem = addOrReplaceItem(NESTED_ITEMS, createEntry('New', 'Other'));
+        expect(getItemById(withNewItem, 'New').parentFolderId).toBe('Other');
+
+        const withTopReplaced = addOrReplaceItem(NESTED_ITEMS, createEntry('Top', 'Other'));
+        expect(getItemById(withTopReplaced, 'Top').parentFolderId).toBe('Other');
     });
 
-    it('withoutItem removes an entry', () => {
-        expect(Object.keys(withoutItem(NESTED, 'Top'))).toEqual(['Outer', 'Inner', 'Deep', 'Nested', 'Other']);
+    it('removeItemAndItsContents removes an entry', () => {
+        expect(Object.keys(removeItemAndItsContents(NESTED_ITEMS, 'Top')))
+            .toEqual(['Outer', 'Inner', 'Deep', 'Nested', 'Other']);
     });
 
-    it('withoutItem removes a folder with everything in it', () => {
-        expect(Object.keys(withoutItem(NESTED, 'Outer'))).toEqual(['Other', 'Top']);
+    it('removeItemAndItsContents removes a folder with everything in it', () => {
+        expect(Object.keys(removeItemAndItsContents(NESTED_ITEMS, 'Outer'))).toEqual(['Other', 'Top']);
     });
 
-    it('withExpanded opens or closes a folder, and ignores entries and the top', () => {
-        expect(getItem(withExpanded(NESTED, 'Outer', true), 'Outer')).toMatchObject({ expanded: true });
-        expect(withExpanded(NESTED, 'Top', true)).toBe(NESTED);
-        expect(withExpanded(NESTED, null, true)).toBe(NESTED);
+    it('moveItemToFolder puts the item in the folder, and a folder takes what it contains along', () => {
+        const withOuterMoved = moveItemToFolder(NESTED_ITEMS, 'Outer', 'Other');
+        expect(getItemById(withOuterMoved, 'Outer').parentFolderId).toBe('Other');
+        expect(getItemById(withOuterMoved, 'Inner').parentFolderId).toBe('Outer');
+        expect(getItemById(moveItemToFolder(NESTED_ITEMS, 'Deep', TOP_OF_TREE), 'Deep').parentFolderId).toBe(TOP_OF_TREE);
     });
 
-    it('withItemRevealed opens every folder around the item, and no other', () => {
-        const revealed = withItemRevealed(NESTED, 'Deep');
-        expect(ids(visibleItems(revealed))).toEqual(['Other', 'Outer', 'Inner', 'Deep', 'Nested', 'Top']);
-        expect(getItem(revealed, 'Other')).toMatchObject({ expanded: false });
+    it('setFolderExpanded opens or closes a folder, and ignores entries and the top of the tree', () => {
+        expect(getItemById(setFolderExpanded(NESTED_ITEMS, 'Outer', true), 'Outer')).toMatchObject({ isExpanded: true });
+        expect(setFolderExpanded(NESTED_ITEMS, 'Top', true)).toBe(NESTED_ITEMS);
+        expect(setFolderExpanded(NESTED_ITEMS, TOP_OF_TREE, true)).toBe(NESTED_ITEMS);
+    });
+
+    it('setFolderExpanded returns the same items when the folder is already that way', () => {
+        expect(setFolderExpanded(NESTED_ITEMS, 'Outer', false)).toBe(NESTED_ITEMS);
+    });
+
+    it('expandFoldersAroundItem opens every folder around the item, and no other', () => {
+        const withDeepRevealed = expandFoldersAroundItem(NESTED_ITEMS, 'Deep');
+        expect(getIds(getVisibleItemsFromTopToBottom(withDeepRevealed)))
+            .toEqual(['Other', 'Outer', 'Inner', 'Deep', 'Nested', 'Top']);
+        expect(getItemById(withDeepRevealed, 'Other')).toMatchObject({ isExpanded: false });
     });
 });

@@ -1,9 +1,14 @@
-// The page's entry point. README.md explains how the code is organized.
-import { start } from './start-application';
-import { APP_ID } from './views/application-view';
+/**
+ * The entry point: the one script that prototype.html loads.
+ *
+ * It finds the element that the application is drawn into and starts the application in it.
+ * Everything else is explained in README.md, and at the top of start-application.ts.
+ */
+import { startApplication } from './start-application';
+import { APPLICATION_ELEMENT_ID } from './state/page-element-ids';
 
-const page = document.getElementById(APP_ID);
-if (!page) {
-    throw new Error(`prototype.html is missing the #${APP_ID} element`);
+const applicationElement = document.getElementById(APPLICATION_ELEMENT_ID);
+if (!applicationElement) {
+    throw new Error(`prototype.html is missing the element with id "${APPLICATION_ELEMENT_ID}".`);
 }
-start(page);
+startApplication(applicationElement);

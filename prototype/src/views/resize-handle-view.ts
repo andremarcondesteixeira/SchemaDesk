@@ -1,63 +1,113 @@
-import { h, on, svg } from '../dom/build-elements';
+/**
+ * The view of the resize handle: the thin bar with six dots between the two panels.
+ *
+ * Dragging it changes the width of the navigation panel; the main panel takes whatever room is left.
+ * With the keyboard focus on it, ArrowLeft and ArrowRight do the same in small steps, and Home and End
+ * go to the narrowest and the widest the panel can be.
+ *
+ * It follows the ARIA "window splitter" pattern: a `separator` that can take the focus and has a value.
+ *
+ * The view computes no width. It reports where the pointer is, or which key was pressed, and the update
+ * functions work out the width (src/state/updates/panel-resize-updates.ts).
+ */
+import { htmlElement, svgElement, withEventListeners } from '../dom/build-elements';
+import { getKeyPressedWithoutModifiers } from '../dom/keyboard-events';
+import type { DispatchAction, NavigationPanelWidthChange } from '../state/actions';
+import type { ApplicationState } from '../state/application-state';
 import { NAVIGATION_PANEL_ID } from '../state/page-element-ids';
-import type { AppState } from '../state/application-state';
-import { MIN_PANEL_WIDTH, type Dispatch, type ResizeStep } from '../state/update-application-state';
-import { plainKey } from '../dom/keyboard-events';
+import { MINIMUM_PANEL_WIDTH_IN_PIXELS } from '../state/updates/panel-resize-updates';
 
-const KEYS: Record<string, ResizeStep> = {
-    ArrowLeft: 'narrower', ArrowRight: 'wider', Home: 'narrowest', End: 'widest',
+/** What each key does to the navigation panel's width, when pressed on the handle. */
+const NAVIGATION_PANEL_WIDTH_CHANGE_BY_KEY: Record<string, NavigationPanelWidthChange> = {
+    ArrowLeft: 'narrower',
+    ArrowRight: 'wider',
+    Home: 'narrowest',
+    End: 'widest',
 };
 
-/** The handle between the two panels: dragging it, or the arrow keys, Home and End, resize the navigation panel. */
-export function resizeHandle(state: AppState, dispatch: Dispatch): HTMLElement {
-    // What assistive technology is told: the navigation panel's share of the width, in percent,
-    // and the least and the most the handle can set it to
-    const percent = (width: number) => state.panels && String(Math.round(width / state.panels.available * 100));
-    const narrowest = percent(MIN_PANEL_WIDTH);
-    const widest = state.panels && percent(state.panels.available - MIN_PANEL_WIDTH);
+export function resizeHandleView(state: ApplicationState, dispatchAction: DispatchAction): HTMLElement {
+    const isBeingDragged = state.resizeHandleDrag !== null;
 
-    const handle = h('div', {
+    const resizeHandleElement = htmlElement('div', {
         class: 'resize-handle',
         role: 'separator',
-        tabindex: '0',
+        tabindex: '0', // a separator that can take the focus is one that the user can move
         'aria-orientation': 'vertical',
         'aria-controls': NAVIGATION_PANEL_ID,
         'aria-label': 'Resize panels',
-        'aria-valuemin': narrowest,
-        'aria-valuemax': widest,
-        'aria-valuenow': state.panels && percent(state.panels.navigation),
-    }, grip());
+        ...getAccessibleValueAttributes(state),
+    }, gripDotsView());
 
-    return on(handle, {
-        // Mouse, pen and touch
+    return withEventListeners(resizeHandleElement, {
+        // Pointer events cover the mouse, a finger and a pen alike
         pointerdown: event => {
             if (event.button !== 0) {
-                return; // not the main button: a right click opens the browser's menu
+                return; // not the main button: a right click, for example, opens the browser's menu
             }
-            // Keep receiving the pointer's events even when it leaves the handle
+            // "Capturing" the pointer makes this element receive all the pointer's events until the button
+            // is released, even when the pointer moves off the handle, which it does as soon as the drag
+            // is faster than the page can follow
             (event.currentTarget as Element).setPointerCapture(event.pointerId);
-            dispatch({ type: 'resizeStarted', pointerX: event.clientX });
+            dispatchAction({ type: 'resizeHandleDragStarted', pointerX: event.clientX });
         },
         pointermove: event => {
-            if (state.resizing) {
-                dispatch({ type: 'resizeDragged', pointerX: event.clientX });
+            // The pointer also moves over the handle when it is only passing by: that is not a drag
+            if (isBeingDragged) {
+                dispatchAction({ type: 'resizeHandleDragged', pointerX: event.clientX });
             }
         },
-        // Fires after pointerup and pointercancel alike
-        lostpointercapture: () => dispatch({ type: 'resizeEnded' }),
+        // The browser sends this when the capture ends, whatever ended it: the button was released (pointerup),
+        // or the browser interrupted the gesture (pointercancel). One event to listen to instead of two.
+        lostpointercapture: () => dispatchAction({ type: 'resizeHandleDragEnded' }),
 
         keydown: event => {
-            const to = KEYS[plainKey(event) ?? ''];
-            if (to) {
-                event.preventDefault();
-                dispatch({ type: 'resizeKeyPressed', to });
+            const key = getKeyPressedWithoutModifiers(event);
+            const widthChange = key === undefined ? undefined : NAVIGATION_PANEL_WIDTH_CHANGE_BY_KEY[key];
+            if (widthChange) {
+                event.preventDefault(); // the key did its job here: the browser must not also scroll the page with it
+                dispatchAction({ type: 'resizeHandleKeyPressed', widthChange });
             }
         },
     });
 }
 
-/** The handle's dots: 2 columns of 3. */
-function grip(): SVGElement {
-    const dots = [3, 7, 11].flatMap(cy => [2, 6].map(cx => svg('circle', { cx: String(cx), cy: String(cy), r: '1.25' })));
-    return svg('svg', { width: '8', height: '14', viewBox: '0 0 8 14', fill: 'currentColor', 'aria-hidden': 'true' }, ...dots);
+/**
+ * The attributes that tell assistive technology where the handle is, and how far it can go.
+ *
+ * The value of a separator is a position between its minimum and its maximum. Here it is the navigation
+ * panel's share of the width that the two panels have together, in percent: 32 means that the navigation
+ * panel takes 32% of it. The minimum and the maximum are the shares at which one of the two panels
+ * is at its minimum width.
+ *
+ * Before the page has been measured, the widths are not known and the three attributes are left out.
+ */
+function getAccessibleValueAttributes(state: ApplicationState): Record<string, string | undefined> {
+    const measuredPanelWidths = state.measuredPanelWidths;
+    if (!measuredPanelWidths) {
+        return {};
+    }
+    const getPercentageOfBothPanels = (widthInPixels: number) =>
+        String(Math.round(widthInPixels / measuredPanelWidths.bothPanels * 100));
+
+    return {
+        'aria-valuemin': getPercentageOfBothPanels(MINIMUM_PANEL_WIDTH_IN_PIXELS),
+        'aria-valuemax': getPercentageOfBothPanels(measuredPanelWidths.bothPanels - MINIMUM_PANEL_WIDTH_IN_PIXELS),
+        'aria-valuenow': getPercentageOfBothPanels(measuredPanelWidths.navigationPanel),
+    };
+}
+
+/**
+ * The six dots drawn on the handle, in 2 columns of 3: the usual sign that something can be dragged.
+ * Drawn here rather than as a <symbol> in prototype.html because nothing else uses it.
+ */
+function gripDotsView(): SVGElement {
+    const DOT_CENTERS_X = [2, 6];
+    const DOT_CENTERS_Y = [3, 7, 11];
+    const DOT_RADIUS = '1.25';
+
+    const dotViews = DOT_CENTERS_Y.flatMap(centerY => DOT_CENTERS_X.map(centerX =>
+        svgElement('circle', { cx: String(centerX), cy: String(centerY), r: DOT_RADIUS })));
+
+    return svgElement('svg', { width: '8', height: '14', viewBox: '0 0 8 14', fill: 'currentColor', 'aria-hidden': 'true' },
+        ...dotViews);
 }

@@ -10,7 +10,7 @@ import { ITEM_KIND_LABELS } from '../domain/item-kinds';
 import { getAccessibleItemName, hasUnsavedChanges, type Entry } from '../domain/item-tree';
 import type { DispatchAction } from '../state/actions';
 import type { ApplicationState } from '../state/application-state';
-import { getEntryTabChipId, getEntryTabId, MAIN_PANEL_ID, NO_ENTRY_OPEN_MESSAGE_ID } from '../state/page-element-ids';
+import { getEntryTabId, getEntryTabWithCloseButtonId, MAIN_PANEL_ID, NO_ENTRY_OPEN_MESSAGE_ID } from '../state/page-element-ids';
 import { getOpenEntries } from '../state/state-selectors';
 import { iconView, unsavedChangesIndicatorView } from './icon-views';
 import { tabListView, tabPanelView, tabView } from './tab-views';
@@ -45,8 +45,8 @@ function noEntryOpenMessageView(): HTMLElement {
  * The tab of an open entry, with its close button.
  *
  * HTML does not allow a button inside a button, and a tab is a button. So the close button can't be inside
- * the tab: the two sit side by side in an <li> (the "chip"), which draws the border and the background
- * around both, so that together they look like one tab.
+ * the tab: the two sit side by side in an <li>, which draws the border and the background around both,
+ * so that together they look like one tab.
  *
  * The close button is for the mouse. It is not a stop for the Tab key (`tabindex="-1"`): from the keyboard,
  * Delete or Backspace on the tab closes it. Otherwise every tab would be two stops instead of one.
@@ -73,7 +73,7 @@ function entryTabWithCloseButtonView(entry: Entry, isSelected: boolean, dispatch
     const closeButtonView = withEventListeners(
         htmlElement('button', {
             type: 'button',
-            class: 'tab-panel--close',
+            class: 'tab-panel--close-button',
             tabindex: '-1',
             'aria-label': `Close ${accessibleEntryName}`,
             title: 'Close (Delete)', // the tooltip also teaches the keyboard shortcut
@@ -82,7 +82,7 @@ function entryTabWithCloseButtonView(entry: Entry, isSelected: boolean, dispatch
 
     // role="presentation": the <li> is only there for the markup and the looks.
     // The id lets the page keep this very element while other tabs open, close and change places.
-    return htmlElement('li', { role: 'presentation', class: 'tab-panel--chip', id: getEntryTabChipId(entry.id) },
+    return htmlElement('li', { role: 'presentation', class: 'tab-panel--tab-with-close-button', id: getEntryTabWithCloseButtonId(entry.id) },
         entryTabView,
         closeButtonView);
 }

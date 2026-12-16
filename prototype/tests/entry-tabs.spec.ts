@@ -1,16 +1,16 @@
 import {
-  addButton,
+  addItemButton,
   addItem,
-  EMPTY_MESSAGES,
+  EMPTY_TREE_MESSAGE_BY_LAYER,
   entryTab,
   entryTabs,
   expect,
-  LAYER_KINDS,
+  ITEM_KIND_LABELS_BY_LAYER,
   mainPanel,
-  row,
+  rowOfTreeItem,
   selectLayer,
   test,
-  treeContainer,
+  folderTreeElement,
   treeItem,
   type Layer,
 } from './helpers';
@@ -25,7 +25,7 @@ test('the main panel shows no tabs until an entry is opened', async ({ page }) =
 
 for (const layer of LAYERS) {
   test.describe(`${layer} layer`, () => {
-    const kind = LAYER_KINDS[layer].find((k) => k !== 'Folder')!;
+    const kind = ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
 
     test('a new entry is created unsaved and opens in a selected tab', async ({ page }) => {
       await addItem(page, layer, kind, 'First');
@@ -39,8 +39,8 @@ for (const layer of LAYERS) {
 
     test('the unsaved icon shows in the tree and in the tab', async ({ page }) => {
       await addItem(page, layer, kind, 'First');
-      await expect(treeItem(page, layer, 'First', kind).locator('.unsaved-indicator')).toBeVisible();
-      await expect(entryTab(page, 'First', kind).locator('.unsaved-indicator')).toBeVisible();
+      await expect(treeItem(page, layer, 'First', kind).locator('.unsaved-changes-indicator')).toBeVisible();
+      await expect(entryTab(page, 'First', kind).locator('.unsaved-changes-indicator')).toBeVisible();
     });
 
     test('each new entry gets its own tab, and the newest is selected', async ({ page }) => {
@@ -60,7 +60,7 @@ for (const layer of LAYERS) {
 
     test('focus returns to the + button, so the next entry can be added right away', async ({ page }) => {
       await addItem(page, layer, kind, 'First');
-      await expect(addButton(page, layer, kind)).toBeFocused();
+      await expect(addItemButton(page, layer, kind)).toBeFocused();
     });
   });
 }
@@ -72,14 +72,14 @@ test.describe('opening an existing entry from the tree', () => {
   });
 
   test('clicking it selects its tab', async ({ page }) => {
-    await row(treeItem(page, 'Schema', 'Order', 'Composite')).click();
+    await rowOfTreeItem(treeItem(page, 'Schema', 'Order', 'Composite')).click();
     await expect(entryTab(page, 'Order', 'Composite')).toHaveAttribute('aria-selected', 'true');
     await expect(mainPanel(page).getByText('Composite "Order"')).toBeVisible();
   });
 
   test('it never gets a second tab', async ({ page }) => {
-    await row(treeItem(page, 'Schema', 'Order', 'Composite')).click();
-    await row(treeItem(page, 'Schema', 'Order', 'Composite')).click();
+    await rowOfTreeItem(treeItem(page, 'Schema', 'Order', 'Composite')).click();
+    await rowOfTreeItem(treeItem(page, 'Schema', 'Order', 'Composite')).click();
     await expect(entryTabs(page)).toHaveCount(2);
   });
 
@@ -99,36 +99,36 @@ test.describe('opening an existing entry from the tree', () => {
 
   test('clicking a folder opens nothing', async ({ page }) => {
     await addItem(page, 'Schema', 'Folder', 'Box');
-    await row(treeItem(page, 'Schema', 'Box', 'Folder')).click();
+    await rowOfTreeItem(treeItem(page, 'Schema', 'Box', 'Folder')).click();
     await expect(entryTabs(page)).toHaveCount(2);
   });
 
   test('an entry from the other layer opens too', async ({ page }) => {
     await addItem(page, 'Data', 'Chart', 'Sales');
     await selectLayer(page, 'Schema');
-    await row(treeItem(page, 'Schema', 'Order', 'Composite')).click();
+    await rowOfTreeItem(treeItem(page, 'Schema', 'Order', 'Composite')).click();
     await expect(entryTab(page, 'Order', 'Composite')).toHaveAttribute('aria-selected', 'true');
   });
 });
 
 test.describe('the selected tab\'s entry is highlighted in the tree', () => {
-  const isSelected = (locator: Locator) => expect(locator).toHaveAttribute('aria-selected', 'true');
-  const isNotSelected = (locator: Locator) => expect(locator).toHaveAttribute('aria-selected', 'false');
+  const expectToBeSelected = (locator: Locator) => expect(locator).toHaveAttribute('aria-selected', 'true');
+  const expectNotToBeSelected = (locator: Locator) => expect(locator).toHaveAttribute('aria-selected', 'false');
 
   test('a new entry is highlighted', async ({ page }) => {
     await addItem(page, 'Schema', 'Composite', 'Order');
-    await isSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+    await expectToBeSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
     await addItem(page, 'Schema', 'Enumeration', 'Status');
-    await isSelected(treeItem(page, 'Schema', 'Status', 'Enumeration'));
-    await isNotSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+    await expectToBeSelected(treeItem(page, 'Schema', 'Status', 'Enumeration'));
+    await expectNotToBeSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
   });
 
   test('clicking a tab highlights its entry', async ({ page }) => {
     await addItem(page, 'Schema', 'Composite', 'Order');
     await addItem(page, 'Schema', 'Enumeration', 'Status');
     await entryTab(page, 'Order', 'Composite').click();
-    await isSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
-    await isNotSelected(treeItem(page, 'Schema', 'Status', 'Enumeration'));
+    await expectToBeSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+    await expectNotToBeSelected(treeItem(page, 'Schema', 'Status', 'Enumeration'));
   });
 
   test('moving between tabs with the arrow keys highlights each entry in turn', async ({ page }) => {
@@ -136,33 +136,33 @@ test.describe('the selected tab\'s entry is highlighted in the tree', () => {
     await addItem(page, 'Schema', 'Enumeration', 'Status');
     await entryTab(page, 'Status', 'Enumeration').focus();
     await page.keyboard.press('ArrowLeft');
-    await isSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+    await expectToBeSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
   });
 
   test('the folders around the entry are expanded to show it', async ({ page }) => {
     await addItem(page, 'Schema', 'Folder', 'Sales');
-    await row(treeItem(page, 'Schema', 'Sales', 'Folder')).click(); // expands Sales, so Order goes inside it
+    await rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')).click(); // expands Sales, so Order goes inside it
     await addItem(page, 'Schema', 'Composite', 'Order');
     await addItem(page, 'Schema', 'Enumeration', 'Status');
-    await row(treeItem(page, 'Schema', 'Sales', 'Folder')).click(); // collapses Sales: Order is hidden
+    await rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')).click(); // collapses Sales: Order is hidden
     await expect(treeItem(page, 'Schema', 'Order', 'Composite')).toHaveCount(0);
 
     await entryTab(page, 'Order', 'Composite').click();
     await expect(treeItem(page, 'Schema', 'Sales', 'Folder')).toHaveAttribute('aria-expanded', 'true');
-    await isSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+    await expectToBeSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
   });
 
   test('an entry of the other layer clears this layer\'s highlight', async ({ page }) => {
     await addItem(page, 'Schema', 'Composite', 'Order');
     await addItem(page, 'Data', 'Chart', 'Sales');
-    await isSelected(treeItem(page, 'Data', 'Sales', 'Chart'));
+    await expectToBeSelected(treeItem(page, 'Data', 'Sales', 'Chart'));
     await selectLayer(page, 'Schema');
-    await isNotSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+    await expectNotToBeSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
 
     await entryTab(page, 'Order', 'Composite').click();
-    await isSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+    await expectToBeSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
     await selectLayer(page, 'Data');
-    await isNotSelected(treeItem(page, 'Data', 'Sales', 'Chart'));
+    await expectNotToBeSelected(treeItem(page, 'Data', 'Sales', 'Chart'));
   });
 
   test('opening an entry from the tree with Enter keeps focus on it', async ({ page }) => {
@@ -170,13 +170,13 @@ test.describe('the selected tab\'s entry is highlighted in the tree', () => {
     await addItem(page, 'Schema', 'Enumeration', 'Status');
     await treeItem(page, 'Schema', 'Order', 'Composite').focus();
     await page.keyboard.press('Enter');
-    await isSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
+    await expectToBeSelected(treeItem(page, 'Schema', 'Order', 'Composite'));
     await expect(treeItem(page, 'Schema', 'Order', 'Composite')).toBeFocused();
   });
 });
 
 test.describe('closing a tab', () => {
-  const closeButton = (page: Page, name: string, kind: string) =>
+  const closeButtonOfEntryTab = (page: Page, name: string, kind: string) =>
     mainPanel(page).getByRole('button', { name: new RegExp(`^Close ${name}, ${kind}`) });
 
   test.beforeEach(async ({ page }) => {
@@ -187,15 +187,15 @@ test.describe('closing a tab', () => {
 
   test('the close button is the rightmost part of the tab, after the unsaved dot', async ({ page }) => {
     const chip = entryTab(page, 'Status', 'Enumeration').locator('..');
-    const dot = (await entryTab(page, 'Status', 'Enumeration').locator('.unsaved-indicator').boundingBox())!;
-    const close = (await closeButton(page, 'Status', 'Enumeration').boundingBox())!;
+    const dot = (await entryTab(page, 'Status', 'Enumeration').locator('.unsaved-changes-indicator').boundingBox())!;
+    const close = (await closeButtonOfEntryTab(page, 'Status', 'Enumeration').boundingBox())!;
     const chipBox = (await chip.boundingBox())!;
     expect(close.x).toBeGreaterThan(dot.x + dot.width);
     expect(chipBox.x + chipBox.width - (close.x + close.width)).toBeLessThanOrEqual(5); // only the chip's padding and border
   });
 
   test("closing a new entry's tab removes the tab and the entry", async ({ page }) => {
-    await closeButton(page, 'Status', 'Enumeration').click();
+    await closeButtonOfEntryTab(page, 'Status', 'Enumeration').click();
     await expect(entryTab(page, 'Status', 'Enumeration')).toHaveCount(0);
     await expect(mainPanel(page).getByText('Enumeration "Status"')).toHaveCount(0);
     await expect(treeItem(page, 'Schema', 'Status', 'Enumeration')).toHaveCount(0);
@@ -204,18 +204,18 @@ test.describe('closing a tab', () => {
 
   test('closing the selected tab selects the one to its right', async ({ page }) => {
     await entryTab(page, 'Status', 'Enumeration').click();
-    await closeButton(page, 'Status', 'Enumeration').click();
+    await closeButtonOfEntryTab(page, 'Status', 'Enumeration').click();
     await expect(entryTab(page, 'Total', 'Composite')).toHaveAttribute('aria-selected', 'true');
     await expect(treeItem(page, 'Schema', 'Total', 'Composite')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('closing the last tab selects the one to its left', async ({ page }) => {
-    await closeButton(page, 'Total', 'Composite').click();
+    await closeButtonOfEntryTab(page, 'Total', 'Composite').click();
     await expect(entryTab(page, 'Status', 'Enumeration')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('closing a tab that is not selected keeps the selection', async ({ page }) => {
-    await closeButton(page, 'Order', 'Composite').click();
+    await closeButtonOfEntryTab(page, 'Order', 'Composite').click();
     await expect(entryTab(page, 'Total', 'Composite')).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -229,20 +229,20 @@ test.describe('closing a tab', () => {
   test('the close button is not a Tab stop', async ({ page }) => {
     await entryTab(page, 'Total', 'Composite').focus();
     await page.keyboard.press('Tab');
-    await expect(closeButton(page, 'Total', 'Composite')).not.toBeFocused();
+    await expect(closeButtonOfEntryTab(page, 'Total', 'Composite')).not.toBeFocused();
   });
 
   test('closing every tab brings back the empty panel and clears the tree highlight', async ({ page }) => {
     for (const [name, kind] of [['Order', 'Composite'], ['Status', 'Enumeration'], ['Total', 'Composite']]) {
-      await closeButton(page, name!, kind!).click();
+      await closeButtonOfEntryTab(page, name!, kind!).click();
     }
     await expect(entryTabs(page)).toHaveCount(0);
     await expect(mainPanel(page)).toHaveText('No entry open.');
-    await expect(treeContainer(page, 'Schema')).toHaveText(EMPTY_MESSAGES.Schema);
+    await expect(folderTreeElement(page, 'Schema')).toHaveText(EMPTY_TREE_MESSAGE_BY_LAYER.Schema);
   });
 
   test('a closed entry can be created again with the same name', async ({ page }) => {
-    await closeButton(page, 'Order', 'Composite').click();
+    await closeButtonOfEntryTab(page, 'Order', 'Composite').click();
     await addItem(page, 'Schema', 'Composite', 'Order');
     await expect(entryTab(page, 'Order', 'Composite')).toHaveAttribute('aria-selected', 'true');
   });
@@ -258,7 +258,7 @@ test('closing the only tab with Delete moves the focus to the message shown inst
 test("closing a Data entry's tab removes it from the Data tree", async ({ page }) => {
   await addItem(page, 'Data', 'Chart', 'Sales');
   await mainPanel(page).getByRole('button', { name: /^Close Sales, Chart/ }).click();
-  await expect(treeContainer(page, 'Data')).toHaveText(EMPTY_MESSAGES.Data);
+  await expect(folderTreeElement(page, 'Data')).toHaveText(EMPTY_TREE_MESSAGE_BY_LAYER.Data);
 });
 
 test('entries from both layers open side by side', async ({ page }) => {

@@ -38,7 +38,7 @@ export function applicationView(state: ApplicationState, dispatchAction: Dispatc
         id: APPLICATION_ELEMENT_ID,
         // While the handle is dragged, the stylesheet keeps the resize cursor over the whole page
         // and keeps text from being selected (styles/resize-handle.css)
-        class: isResizeHandleBeingDragged ? 'app is-resizing' : 'app',
+        class: isResizeHandleBeingDragged ? 'application is-resizing' : 'application',
         // The minimum width of a panel is defined once, in TypeScript, because the update functions need it
         // to limit the width the user can ask for. The stylesheet needs the same number to lay the panels out,
         // and receives it here as a CSS variable (styles/tab-panel.css).

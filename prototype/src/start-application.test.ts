@@ -104,7 +104,7 @@ describe('the page', () => {
         getAddItemButton('enumeration').click();
         getNameInput()!.value = 'order';
         pressKey(getNameInput()!, 'Enter');
-        expect(document.querySelector('.folder-tree--error')?.textContent).toBe('"order" already exists in this folder.');
+        expect(document.querySelector('.folder-tree--error-message')?.textContent).toBe('"order" already exists in this folder.');
         expect(getNameInput()!.value).toBe('order');
         expect(document.activeElement).toBe(getNameInput());
     });

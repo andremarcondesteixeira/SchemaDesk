@@ -1,109 +1,188 @@
-import { test as base, expect, type Locator, type Page } from '@playwright/test';
+/**
+ * What the end-to-end tests share: the `test` function they all use, functions that find the parts
+ * of the page, and a few things a user does that many tests need (adding an item, dragging the handle).
+ *
+ * These tests drive the real page in a real browser (Chromium, through Playwright). They find elements
+ * the way a user or a screen reader does, by role and by accessible name, so that they do not depend on
+ * how the page is built. A CSS class is used only where the page offers nothing else.
+ *
+ * Nothing here imports from src/: the tests check the page from the outside. The few facts about the
+ * application that the tests need (which kinds each layer has, the messages) are written again below.
+ */
+import { test as baseTest, expect, type Locator, type Page } from '@playwright/test';
 
 export { expect };
 
-// Relative to baseURL: the page is served by the Vite dev server (see playwright.config.ts)
-export const APP_URL = '/prototype.html';
+/** The page under test. Relative to `baseURL`: the page is served by the Vite dev server (see playwright.config.ts). */
+export const APPLICATION_URL = '/prototype.html';
 
 /**
- * Every test starts with the prototype open, the web font loaded (so screenshots are stable),
- * and fails if the page threw an uncaught error or logged one (e.g. a module that failed to load).
+ * The `test` function that every spec file uses instead of Playwright's own.
+ *
+ * It adds something that happens around every test, without the test asking for it:
+ *   - before the test: the prototype is opened, and its web font has finished loading (the screenshots
+ *     would differ if they were taken while a fallback font is still shown);
+ *   - after the test: the test fails if the page threw an error that nothing caught, or logged an error
+ *     to the console (a script that failed to load, for example). A test could otherwise pass on a page
+ *     that is partly broken.
  */
-export const test = base.extend<{ pageErrors: string[] }>({
-  pageErrors: [
+export const test = baseTest.extend<{ errorsOnPage: string[] }>({
+  errorsOnPage: [
     async ({ page }, use) => {
-      const errors: string[] = [];
-      page.on('pageerror', (error) => errors.push(error.message));
-      page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-      await page.goto(APP_URL);
+      const errorsOnPage: string[] = [];
+      page.on('pageerror', (error) => errorsOnPage.push(error.message));
+      page.on('console', (message) => message.type() === 'error' && errorsOnPage.push(message.text()));
+
+      await page.goto(APPLICATION_URL);
       await page.evaluate(() => document.fonts.ready);
-      await use(errors);
-      expect(errors, 'uncaught page errors').toEqual([]);
+
+      await use(errorsOnPage); // the test itself runs here
+
+      expect(errorsOnPage, 'errors on the page that nothing caught').toEqual([]);
     },
-    { auto: true },
+    { auto: true }, // for every test, even though no test names it
   ],
 });
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Facts about the application
+// ---------------------------------------------------------------------------------------------------------------------
+
 export type Layer = 'Schema' | 'Data';
 
-/** The item kinds each layer's toolbar offers, in toolbar order. */
-export const LAYER_KINDS: Record<Layer, readonly [string, string, string]> = {
+/** The labels of the kinds of item that each layer's "+" buttons offer, in the order of the buttons. */
+export const ITEM_KIND_LABELS_BY_LAYER: Record<Layer, readonly [string, string, string]> = {
   Schema: ['Enumeration', 'Composite', 'Folder'],
   Data: ['Folder', 'Collection', 'Chart'],
 };
 
-export const EMPTY_MESSAGES: Record<Layer, string> = {
+/** The message that each layer shows in place of its tree while it has no item. */
+export const EMPTY_TREE_MESSAGE_BY_LAYER: Record<Layer, string> = {
   Schema: 'No schema items yet.',
   Data: 'No data items yet.',
 };
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The two panels and the handle between them
+// ---------------------------------------------------------------------------------------------------------------------
 
 export const navigationPanel = (page: Page) => page.locator('.tab-panel_navigation');
 export const mainPanel = (page: Page) => page.locator('.tab-panel_main');
 export const resizeHandle = (page: Page) => page.getByRole('separator', { name: 'Resize panels' });
 
-// exact: an entry's tab in the main panel may have "Schema" or "Data" in its name
+// ---------------------------------------------------------------------------------------------------------------------
+// The navigation panel: layer tabs, "+" buttons, trees
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** The tab of a layer. `exact`, because an entry's tab in the main panel may have "Schema" or "Data" in its name. */
 export const layerTab = (page: Page, layer: Layer) => page.getByRole('tab', { name: layer, exact: true });
-// includeHidden: the unselected panel must still be found, so tests can assert that it is hidden
-export const layerPanel = (page: Page, layer: Layer) =>
+
+/**
+ * The panel that a layer's tab shows. `includeHidden`, because the panel of the layer that is not selected
+ * must still be found: some tests check precisely that it is hidden.
+ */
+export const layerTabPanel = (page: Page, layer: Layer) =>
   page.getByRole('tabpanel', { name: layer, exact: true, includeHidden: true });
 
 export async function selectLayer(page: Page, layer: Layer) {
   await layerTab(page, layer).click();
 }
 
-export const addButton = (page: Page, layer: Layer, kind: string) =>
-  layerPanel(page, layer).getByRole('button', { name: `+ ${kind}` });
+/** One of a layer's "+" buttons, by the label of its kind: "+ Composite". */
+export const addItemButton = (page: Page, layer: Layer, kindLabel: string) =>
+  layerTabPanel(page, layer).getByRole('button', { name: `+ ${kindLabel}` });
 
-export const tree = (page: Page, layer: Layer) => page.getByRole('tree', { name: layer });
-export const treeContainer = (page: Page, layer: Layer) => page.locator(`#${layer}-Tree`);
-export const treeItems = (page: Page, layer: Layer) => tree(page, layer).getByRole('treeitem');
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** The tree of a layer: the element with the role "tree". It only exists while the layer has something to show. */
+export const layerTree = (page: Page, layer: Layer) => page.getByRole('tree', { name: layer });
 
-/** An item's accessible name: "Order, Composite", plus ", unsaved" for an entry that isn't saved yet. */
-export const itemName = (name: string, kind: string) => new RegExp(`^${escapeRegExp(`${name}, ${kind}`)}(, unsaved)?$`);
+/**
+ * The element around a layer's tree. Unlike `layerTree`, it is always there, and it also covers the empty
+ * space below the items, the "no items yet" message, and the messages about names.
+ */
+export const folderTreeElement = (page: Page, layer: Layer) => page.locator(`#${layer}-Tree`);
 
-export const treeItem = (page: Page, layer: Layer, name: string, kind: string) =>
-  tree(page, layer).getByRole('treeitem', { name: itemName(name, kind) });
+/** Every item of a layer's tree that is in the page, at any depth. */
+export const treeItems = (page: Page, layer: Layer) => layerTree(page, layer).getByRole('treeitem');
 
-/** An item's own row; clicking the <li> itself could hit a child of an expanded folder. */
-export const row = (item: Locator) => item.locator(':scope > .folder-tree--row');
+const escapeForRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// The main panel: one tab per open entry
-export const entryTabs = (page: Page) => mainPanel(page).getByRole('tab');
-export const entryTab = (page: Page, name: string, kind: string) =>
-  mainPanel(page).getByRole('tab', { name: itemName(name, kind) });
+/**
+ * A pattern that matches the accessible name of an item, whether it is unsaved or not:
+ * "Order, Composite" and "Order, Composite, unsaved".
+ */
+export const accessibleItemNamePattern = (name: string, kindLabel: string) =>
+  new RegExp(`^${escapeForRegExp(`${name}, ${kindLabel}`)}(, unsaved)?$`);
 
-export const nameInput = (page: Page, layer: Layer) => treeContainer(page, layer).getByRole('textbox');
-export const nameError = (page: Page, layer: Layer) => treeContainer(page, layer).locator('.folder-tree--error');
+/** The item of a layer's tree with this name and kind. */
+export const treeItem = (page: Page, layer: Layer, name: string, kindLabel: string) =>
+  layerTree(page, layer).getByRole('treeitem', { name: accessibleItemNamePattern(name, kindLabel) });
 
-/** Adds an item to the root folder of a layer, the way a user would. */
-export async function addItem(page: Page, layer: Layer, kind: string, name: string) {
+/**
+ * The row of a tree item: the line with its icon and its name.
+ * Tests click and drag the row, not the item: the item's element also contains everything inside an open
+ * folder, so a click "on the item" could land on one of the items it contains.
+ */
+export const rowOfTreeItem = (treeItemLocator: Locator) => treeItemLocator.locator(':scope > .folder-tree--row');
+
+/** The input where the name of a new item is typed. */
+export const newItemNameInput = (page: Page, layer: Layer) => folderTreeElement(page, layer).getByRole('textbox');
+
+/** The message under the name input that says what is wrong with the name. */
+export const newItemNameError = (page: Page, layer: Layer) =>
+  folderTreeElement(page, layer).locator('.folder-tree--error-message');
+
+/**
+ * Adds an item to a layer the way a user does: the layer's tab, the "+" button, the name, Enter.
+ * The item goes where the tree's current item says: at the top of the tree in a test that focused nothing.
+ */
+export async function addItem(page: Page, layer: Layer, kindLabel: string, name: string) {
   await selectLayer(page, layer);
-  await addButton(page, layer, kind).click();
-  await nameInput(page, layer).fill(name);
-  await nameInput(page, layer).press('Enter');
-  await expect(treeItem(page, layer, name, kind)).toBeVisible();
+  await addItemButton(page, layer, kindLabel).click();
+  await newItemNameInput(page, layer).fill(name);
+  await newItemNameInput(page, layer).press('Enter');
+  await expect(treeItem(page, layer, name, kindLabel)).toBeVisible();
 }
 
-/** Accessible names of the tree items, in display order. */
-export async function treeItemNames(page: Page, layer: Layer) {
+/** The accessible names of the items of a layer's tree, from top to bottom. */
+export async function getAccessibleNamesOfTreeItems(page: Page, layer: Layer) {
   return treeItems(page, layer).evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')));
 }
 
-export async function width(locator: Locator) {
-  const box = await locator.boundingBox();
-  if (!box) throw new Error('Element is not visible');
-  return box.width;
+// ---------------------------------------------------------------------------------------------------------------------
+// The main panel: one tab per open entry
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const entryTabs = (page: Page) => mainPanel(page).getByRole('tab');
+
+/** The tab of the open entry with this name and kind. */
+export const entryTab = (page: Page, name: string, kindLabel: string) =>
+  mainPanel(page).getByRole('tab', { name: accessibleItemNamePattern(name, kindLabel) });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sizes, and the resize handle
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** The width of an element on screen, in pixels. */
+export async function getWidthOf(locator: Locator) {
+  const boundingBox = await locator.boundingBox();
+  if (!boundingBox) throw new Error('Element is not visible');
+  return boundingBox.width;
 }
 
-/** Drags the resize handle horizontally by `deltaX` pixels, starting from its center. */
-export async function dragResizeHandle(page: Page, deltaX: number) {
-  const box = await resizeHandle(page).boundingBox();
-  if (!box) throw new Error('Resize handle is not visible');
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(x, y);
+/**
+ * Drags the resize handle with the mouse, from its center, and lets go.
+ *
+ * @param distanceInPixels how far to drag: to the right when positive, to the left when negative.
+ */
+export async function dragResizeHandleBy(page: Page, distanceInPixels: number) {
+  const boundingBox = await resizeHandle(page).boundingBox();
+  if (!boundingBox) throw new Error('Resize handle is not visible');
+  const centerX = boundingBox.x + boundingBox.width / 2;
+  const centerY = boundingBox.y + boundingBox.height / 2;
+
+  await page.mouse.move(centerX, centerY);
   await page.mouse.down();
-  await page.mouse.move(x + deltaX, y, { steps: 5 });
+  // In several steps: a real drag is made of many small moves, and the page follows each one
+  await page.mouse.move(centerX + distanceInPixels, centerY, { steps: 5 });
   await page.mouse.up();
 }

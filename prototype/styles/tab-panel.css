@@ -2,7 +2,7 @@
 .tab-panel {
     border: var(--border-default);
     border-radius: var(--border-radius-default);
-    /* Column, so the active content can fill the panel's height */
+    /* A column: the row of tabs on top, and under it the selected tab's content, which fills the rest of the height */
     display: flex;
     flex-direction: column;
     /* Let panels shrink below their content width. What doesn't fit scrolls in the content, under the tabs. */
@@ -38,16 +38,17 @@
         }
 
         /*
-         * Each chip holds a tab and its close button, and is only as wide as they are, up to a limit.
-         * The chip, not the tab, draws the border and the selected background, so they cover the button too.
+         * An entry's tab and its close button sit side by side in this element (a button can't go inside a tab).
+         * It is only as wide as the two of them, up to a limit. It, not the tab, draws the border and the
+         * selected background, so that they go around the close button too and the two look like one tab.
          */
-        .tab-panel--chip {
+        .tab-panel--tab-with-close-button {
             align-items: center;
             border: var(--border-default);
             border-radius: var(--border-radius-inner);
             display: flex;
             max-width: 16rem;
-            padding-right: var(--space-xs);
+            padding-right: var(--space-extra-small);
 
             &:has([aria-selected="true"]) {
                 background-color: var(--background-color-active);
@@ -58,9 +59,9 @@
                 align-items: center;
                 border: none;
                 display: flex;
-                gap: var(--space-xs);
+                gap: var(--space-extra-small);
                 min-width: 0;
-                padding-right: var(--space-xs);
+                padding-right: var(--space-extra-small);
 
                 &[aria-selected="true"] {
                     background-color: transparent;
@@ -68,8 +69,8 @@
             }
         }
 
-        /* After the unsaved dot, at the right end of the chip */
-        .tab-panel--close {
+        /* After the unsaved dot, at the right end of the tab */
+        .tab-panel--close-button {
             border: none;
             color: var(--font-color-muted);
             display: flex;
@@ -83,13 +84,13 @@
         }
     }
 
-    .tab-panel--header {
-        padding: var(--space-xs);
+    .tab-panel--tab-row {
+        padding: var(--space-extra-small);
     }
 
     [role="tablist"] {
         display: flex;
-        gap: var(--space-xs);
+        gap: var(--space-extra-small);
         list-style: none;
         margin: 0;
         padding: 0;
@@ -118,14 +119,14 @@
     .tab-panel--placeholder {
         color: var(--font-color-muted);
         margin: 0;
-        padding: var(--space-xs) var(--space-sm);
+        padding: var(--space-extra-small) var(--space-small);
     }
 
-    .tab-panel--content {
+    .tab-panel--tab-content {
         display: none;
-        padding: var(--space-xs);
+        padding: var(--space-extra-small);
 
-        &.tab-panel--content_active {
+        &.tab-panel--tab-content_selected {
             display: flex;
             flex: 1;
             flex-direction: column;

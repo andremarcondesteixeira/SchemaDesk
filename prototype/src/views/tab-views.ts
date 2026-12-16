@@ -97,7 +97,7 @@ export function tabView(options: TabViewOptions, ...children: ElementChild[]): H
  *                         the <li> elements, because the two rows put different things in them.
  */
 export function tabListView(accessibleName: string, tabListItemViews: HTMLElement[]): HTMLElement {
-    return htmlElement('div', { class: 'tab-panel--header' },
+    return htmlElement('div', { class: 'tab-panel--tab-row' },
         htmlElement('ul', { role: 'tablist', 'aria-label': accessibleName }, tabListItemViews));
 }
 
@@ -127,7 +127,7 @@ export function tabPanelView(options: TabPanelViewOptions, ...children: ElementC
     const { tabId, isSelected, isReachableWithTabKey = false } = options;
 
     return htmlElement('div', {
-        class: isSelected ? 'tab-panel--content tab-panel--content_active' : 'tab-panel--content',
+        class: isSelected ? 'tab-panel--tab-content tab-panel--tab-content_selected' : 'tab-panel--tab-content',
         id: getTabPanelId(tabId),
         role: 'tabpanel',
         'aria-labelledby': tabId, // the panel is announced with the name of its tab

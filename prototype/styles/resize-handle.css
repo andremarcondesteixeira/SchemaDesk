@@ -14,7 +14,7 @@
     /* Invisible grab area extending into the gaps, so the slim handle stays easy to grab */
     &::before {
         content: '';
-        inset: 0 calc(-1 * var(--space-xs));
+        inset: 0 calc(-1 * var(--space-extra-small));
         position: absolute;
     }
 
@@ -26,7 +26,7 @@
 }
 
 /* While dragging the resize handle: keep the resize cursor everywhere and don't select text */
-.app.is-resizing {
+.application.is-resizing {
     cursor: col-resize;
     user-select: none;
 }

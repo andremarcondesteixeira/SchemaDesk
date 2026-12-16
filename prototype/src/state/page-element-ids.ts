@@ -76,9 +76,9 @@ export function getEntryTabId(entryId: string): string {
     return `${entryId}-Tab`;
 }
 
-/** The element that holds an entry's tab together with the tab's close button: "item-3-Tab-Chip". */
-export function getEntryTabChipId(entryId: string): string {
-    return `${getEntryTabId(entryId)}-Chip`;
+/** The element that holds an entry's tab together with the tab's close button: "item-3-Tab-With-Close-Button". */
+export function getEntryTabWithCloseButtonId(entryId: string): string {
+    return `${getEntryTabId(entryId)}-With-Close-Button`;
 }
 
 /** The panel that a tab shows when it is selected. Works for layer tabs and entry tabs alike: "Schema-Tab-Content". */

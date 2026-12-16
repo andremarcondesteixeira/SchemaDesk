@@ -15,10 +15,10 @@ body {
 }
 
 /* The element the page is drawn into (src/views/application-view.ts): the two panels, with the resize handle between them */
-.app {
+.application {
     display: flex;
     height: 100%;
-    padding: var(--space-sm);
+    padding: var(--space-small);
 }
 
 button {
@@ -28,17 +28,17 @@ button {
     color: var(--font-color-default);
     cursor: pointer;
     font: inherit;
-    padding: var(--space-xs) var(--space-sm);
+    padding: var(--space-extra-small) var(--space-small);
 
     &:hover {
         background-color: var(--background-color-active);
     }
 }
 
-.toolbar {
+.add-item-buttons {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-xs);
+    gap: var(--space-extra-small);
 }
 
 /* Icons drawn from the <symbol>s in prototype.html (src/views/icon-views.ts) */
@@ -54,6 +54,6 @@ button {
 }
 
 /* Marks an entry with changes that aren't saved yet */
-.unsaved-indicator {
+.unsaved-changes-indicator {
     color: var(--font-color-default);
 }

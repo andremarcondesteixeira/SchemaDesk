@@ -50,7 +50,7 @@ function layerTabPanelView(state: ApplicationState, layer: Layer, dispatchAction
 
 /** The row of "+" buttons of a layer: one for each kind of item that the layer's tree can contain. */
 function addItemButtonsView(layer: Layer, dispatchAction: DispatchAction): HTMLElement {
-    return htmlElement('div', { class: 'toolbar' },
+    return htmlElement('div', { class: 'add-item-buttons' },
         LAYER_DEFINITIONS[layer].itemKindsThatCanBeAdded.map(itemKind => addItemButtonView(layer, itemKind, dispatchAction)));
 }
 

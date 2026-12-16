@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Building elements, and making an element of the page match a newly built one. Run on jsdom's simulated page.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { htmlElement, withEventListeners } from './build-elements';
+import { htmlElement, withEventListeners, type ElementChild } from './build-elements';
 import { updateElementInPage } from './update-element-in-page';
 
 let elementInPage: HTMLElement;
@@ -13,6 +13,17 @@ beforeEach(() => {
 
 const getChildIds = () => Array.from(elementInPage.children).map(child => child.id);
 
+/** Makes the element in the page have exactly these children: the usual thing a test here asks for. */
+function showChildrenInPage(...wantedChildren: ElementChild[]): void {
+    updateElementInPage(elementInPage, htmlElement('div', {}, ...wantedChildren));
+}
+
+/** An <li> with an id: the smallest element that can be told apart from its siblings. */
+const listItem = (id: string) => htmlElement('li', { id });
+
+/** The same, but able to take the keyboard focus, for the tests that check that the focus is not lost. */
+const focusableListItem = (id: string) => htmlElement('li', { id, tabindex: '0' });
+
 describe('attributes and text', () => {
     it('sets new and changed attributes, and removes those no longer wanted', () => {
         updateElementInPage(elementInPage, htmlElement('div', { class: 'a', title: 'old', hidden: '' }));
@@ -21,9 +32,9 @@ describe('attributes and text', () => {
     });
 
     it('changes text in place', () => {
-        updateElementInPage(elementInPage, htmlElement('div', {}, 'before'));
+        showChildrenInPage('before');
         const textNode = elementInPage.firstChild;
-        updateElementInPage(elementInPage, htmlElement('div', {}, 'after'));
+        showChildrenInPage('after');
         expect(elementInPage.textContent).toBe('after');
         expect(elementInPage.firstChild).toBe(textNode);
     });
@@ -36,13 +47,13 @@ describe('attributes and text', () => {
 
 describe('children', () => {
     it('keeps the elements that stay, so that focus and typed text survive', () => {
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('input', { id: 'name' }), htmlElement('p', {}, 'one')));
+        showChildrenInPage(htmlElement('input', { id: 'name' }), htmlElement('p', {}, 'one'));
         const input = elementInPage.querySelector('input')!;
         const paragraph = elementInPage.querySelector('p')!;
         input.value = 'typed';
         input.focus();
 
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('input', { id: 'name', class: 'invalid' }), htmlElement('p', {}, 'two')));
+        showChildrenInPage(htmlElement('input', { id: 'name', class: 'invalid' }), htmlElement('p', {}, 'two'));
         expect(elementInPage.querySelector('input')).toBe(input);
         expect(elementInPage.querySelector('p')).toBe(paragraph);
         expect(input.value).toBe('typed');
@@ -52,12 +63,12 @@ describe('children', () => {
     });
 
     it('adds a child before the ones that stay, without moving them', () => {
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', { id: 'b' }), htmlElement('li', { id: 'c' })));
+        showChildrenInPage(listItem('b'), listItem('c'));
         const [childB, childC] = Array.from(elementInPage.children);
         (childB as HTMLElement).tabIndex = 0;
         (childB as HTMLElement).focus();
 
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', { id: 'a' }), htmlElement('li', { id: 'b', tabindex: '0' }), htmlElement('li', { id: 'c' })));
+        showChildrenInPage(listItem('a'), focusableListItem('b'), listItem('c'));
         expect(getChildIds()).toEqual(['a', 'b', 'c']);
         expect(elementInPage.children[1]).toBe(childB);
         expect(elementInPage.children[2]).toBe(childC);
@@ -65,40 +76,40 @@ describe('children', () => {
     });
 
     it('removes a child from the middle without moving the others', () => {
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', { id: 'a' }), htmlElement('li', { id: 'b', tabindex: '0' }), htmlElement('li', { id: 'c', tabindex: '0' })));
+        showChildrenInPage(listItem('a'), focusableListItem('b'), focusableListItem('c'));
         const childC = elementInPage.children[2] as HTMLElement;
         childC.focus();
 
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', { id: 'a' }), htmlElement('li', { id: 'c', tabindex: '0' })));
+        showChildrenInPage(listItem('a'), focusableListItem('c'));
         expect(getChildIds()).toEqual(['a', 'c']);
         expect(document.activeElement).toBe(childC);
     });
 
     it('puts children that changed places in the wanted order, reusing them', () => {
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', { id: 'a' }), htmlElement('li', { id: 'b' }), htmlElement('li', { id: 'c' })));
+        showChildrenInPage(listItem('a'), listItem('b'), listItem('c'));
         const [childA, childB, childC] = Array.from(elementInPage.children);
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', { id: 'c' }), htmlElement('li', { id: 'a' }), htmlElement('li', { id: 'b' })));
+        showChildrenInPage(listItem('c'), listItem('a'), listItem('b'));
         expect(Array.from(elementInPage.children)).toEqual([childC, childA, childB]);
     });
 
     it('replaces a child without id by one of another tag', () => {
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('p', {}, 'Nothing yet.')));
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('ul', {}, htmlElement('li', { id: 'a' }))));
+        showChildrenInPage(htmlElement('p', {}, 'Nothing yet.'));
+        showChildrenInPage(htmlElement('ul', {}, listItem('a')));
         expect(elementInPage.innerHTML).toBe('<ul><li id="a"></li></ul>');
     });
 
     it('does not take a child with an id for one without', () => {
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', { id: 'a' }, 'item')));
+        showChildrenInPage(htmlElement('li', { id: 'a' }, 'item'));
         const childA = elementInPage.firstElementChild;
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('li', {}, 'Empty')));
+        showChildrenInPage(htmlElement('li', {}, 'Empty'));
         expect(elementInPage.innerHTML).toBe('<li>Empty</li>');
         expect(elementInPage.firstElementChild).not.toBe(childA);
     });
 
     it('updates every level', () => {
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('ul', {}, htmlElement('li', { id: 'a' }, htmlElement('span', {}, 'one')))));
+        showChildrenInPage(htmlElement('ul', {}, htmlElement('li', { id: 'a' }, htmlElement('span', {}, 'one'))));
         const spanElement = elementInPage.querySelector('span');
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('ul', {}, htmlElement('li', { id: 'a' }, htmlElement('span', { class: 'name' }, 'two')), htmlElement('li', { id: 'b' }))));
+        showChildrenInPage(htmlElement('ul', {}, htmlElement('li', { id: 'a' }, htmlElement('span', { class: 'name' }, 'two')), listItem('b')));
         expect(elementInPage.innerHTML).toBe('<ul><li id="a"><span class="name">two</span></li><li id="b"></li></ul>');
         expect(elementInPage.querySelector('span')).toBe(spanElement);
     });
@@ -109,7 +120,7 @@ describe('listeners', () => {
 
     it('work on elements that were put into the page as they were built', () => {
         const listener = vi.fn();
-        updateElementInPage(elementInPage, htmlElement('div', {}, withEventListeners(htmlElement('button'), { click: listener })));
+        showChildrenInPage(withEventListeners(htmlElement('button'), { click: listener }));
         clickButton();
         expect(listener).toHaveBeenCalledOnce();
     });
@@ -117,8 +128,8 @@ describe('listeners', () => {
     it('are replaced by those of the latest description, on elements that stay', () => {
         const first = vi.fn();
         const second = vi.fn();
-        updateElementInPage(elementInPage, htmlElement('div', {}, withEventListeners(htmlElement('button'), { click: first })));
-        updateElementInPage(elementInPage, htmlElement('div', {}, withEventListeners(htmlElement('button'), { click: second })));
+        showChildrenInPage(withEventListeners(htmlElement('button'), { click: first }));
+        showChildrenInPage(withEventListeners(htmlElement('button'), { click: second }));
         clickButton();
         expect(first).not.toHaveBeenCalled();
         expect(second).toHaveBeenCalledOnce();
@@ -126,15 +137,15 @@ describe('listeners', () => {
 
     it('stop when the latest description has none', () => {
         const listener = vi.fn();
-        updateElementInPage(elementInPage, htmlElement('div', {}, withEventListeners(htmlElement('button'), { click: listener })));
-        updateElementInPage(elementInPage, htmlElement('div', {}, htmlElement('button')));
+        showChildrenInPage(withEventListeners(htmlElement('button'), { click: listener }));
+        showChildrenInPage(htmlElement('button'));
         clickButton();
         expect(listener).not.toHaveBeenCalled();
     });
 
     it('receive the event, with the element as its currentTarget', () => {
         let currentTargetSeen: EventTarget | null = null;
-        updateElementInPage(elementInPage, htmlElement('div', {}, withEventListeners(htmlElement('button'), { click: event => currentTargetSeen = event.currentTarget })));
+        showChildrenInPage(withEventListeners(htmlElement('button'), { click: event => currentTargetSeen = event.currentTarget }));
         clickButton();
         expect(currentTargetSeen).toBe(elementInPage.querySelector('button'));
     });

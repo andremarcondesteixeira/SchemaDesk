@@ -1,7 +1,7 @@
-import { dragResizeHandle, expect, mainPanel, navigationPanel, resizeHandle, selectLayer, test, width } from './helpers';
+import { dragResizeHandleBy, expect, mainPanel, navigationPanel, resizeHandle, selectLayer, test, getWidthOf } from './helpers';
 
-const MIN_PANEL_WIDTH = 160;
-const KEYBOARD_STEP = 16;
+const MINIMUM_PANEL_WIDTH_IN_PIXELS = 160;
+const KEY_STEP_IN_PIXELS = 16;
 
 test('hovering the handle shows a resize cursor', async ({ page }) => {
   await resizeHandle(page).hover();
@@ -20,72 +20,72 @@ test('the handle shows 2 columns of 3 rows of dots', async ({ page }) => {
 });
 
 test('dragging the handle right widens the navigation panel', async ({ page }) => {
-  const initialWidth = await width(navigationPanel(page));
-  await dragResizeHandle(page, 100);
-  expect(await width(navigationPanel(page))).toBeCloseTo(initialWidth + 100, 0);
+  const initialWidth = await getWidthOf(navigationPanel(page));
+  await dragResizeHandleBy(page, 100);
+  expect(await getWidthOf(navigationPanel(page))).toBeCloseTo(initialWidth + 100, 0);
 });
 
 test('dragging the handle left narrows the navigation panel', async ({ page }) => {
-  const initialWidth = await width(navigationPanel(page));
-  await dragResizeHandle(page, -100);
-  expect(await width(navigationPanel(page))).toBeCloseTo(initialWidth - 100, 0);
+  const initialWidth = await getWidthOf(navigationPanel(page));
+  await dragResizeHandleBy(page, -100);
+  expect(await getWidthOf(navigationPanel(page))).toBeCloseTo(initialWidth - 100, 0);
 });
 
 test('the handle can be grabbed slightly outside its visible dots', async ({ page }) => {
-  const initialWidth = await width(navigationPanel(page));
-  const box = (await resizeHandle(page).boundingBox())!;
-  const y = box.y + box.height / 2;
+  const initialWidth = await getWidthOf(navigationPanel(page));
+  const boundingBox = (await resizeHandle(page).boundingBox())!;
+  const centerY = boundingBox.y + boundingBox.height / 2;
 
-  await page.mouse.move(box.x - 3, y);
+  await page.mouse.move(boundingBox.x - 3, centerY);
   await page.mouse.down();
-  await page.mouse.move(box.x - 3 + 50, y, { steps: 5 });
+  await page.mouse.move(boundingBox.x - 3 + 50, centerY, { steps: 5 });
   await page.mouse.up();
 
-  expect(await width(navigationPanel(page))).toBeCloseTo(initialWidth + 50, 0);
+  expect(await getWidthOf(navigationPanel(page))).toBeCloseTo(initialWidth + 50, 0);
 });
 
 test('the main panel shrinks by as much as the navigation panel grows', async ({ page }) => {
-  const initialMainWidth = await width(mainPanel(page));
-  await dragResizeHandle(page, 100);
-  expect(await width(mainPanel(page))).toBeCloseTo(initialMainWidth - 100, 0);
+  const initialMainWidth = await getWidthOf(mainPanel(page));
+  await dragResizeHandleBy(page, 100);
+  expect(await getWidthOf(mainPanel(page))).toBeCloseTo(initialMainWidth - 100, 0);
 });
 
 test('dragging cannot make either panel narrower than the minimum', async ({ page }) => {
-  await dragResizeHandle(page, -2000);
-  expect(await width(navigationPanel(page))).toBe(MIN_PANEL_WIDTH);
+  await dragResizeHandleBy(page, -2000);
+  expect(await getWidthOf(navigationPanel(page))).toBe(MINIMUM_PANEL_WIDTH_IN_PIXELS);
 
-  await dragResizeHandle(page, 4000);
-  expect(await width(mainPanel(page))).toBe(MIN_PANEL_WIDTH);
+  await dragResizeHandleBy(page, 4000);
+  expect(await getWidthOf(mainPanel(page))).toBe(MINIMUM_PANEL_WIDTH_IN_PIXELS);
 });
 
 test('the resized width is kept when switching layers', async ({ page }) => {
-  await dragResizeHandle(page, 100);
-  const resizedWidth = await width(navigationPanel(page));
+  await dragResizeHandleBy(page, 100);
+  const resizedWidth = await getWidthOf(navigationPanel(page));
 
   await selectLayer(page, 'Data');
-  expect(await width(navigationPanel(page))).toBe(resizedWidth);
+  expect(await getWidthOf(navigationPanel(page))).toBe(resizedWidth);
 });
 
 test('ArrowRight and ArrowLeft resize by one step', async ({ page }) => {
-  const initialWidth = await width(navigationPanel(page));
+  const initialWidth = await getWidthOf(navigationPanel(page));
   await resizeHandle(page).focus();
 
   await page.keyboard.press('ArrowRight');
-  expect(await width(navigationPanel(page))).toBeCloseTo(initialWidth + KEYBOARD_STEP, 0);
+  expect(await getWidthOf(navigationPanel(page))).toBeCloseTo(initialWidth + KEY_STEP_IN_PIXELS, 0);
 
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
-  expect(await width(navigationPanel(page))).toBeCloseTo(initialWidth - KEYBOARD_STEP, 0);
+  expect(await getWidthOf(navigationPanel(page))).toBeCloseTo(initialWidth - KEY_STEP_IN_PIXELS, 0);
 });
 
 test('Home and End resize to the minimum and maximum', async ({ page }) => {
   await resizeHandle(page).focus();
 
   await page.keyboard.press('Home');
-  expect(await width(navigationPanel(page))).toBe(MIN_PANEL_WIDTH);
+  expect(await getWidthOf(navigationPanel(page))).toBe(MINIMUM_PANEL_WIDTH_IN_PIXELS);
 
   await page.keyboard.press('End');
-  expect(await width(mainPanel(page))).toBe(MIN_PANEL_WIDTH);
+  expect(await getWidthOf(mainPanel(page))).toBe(MINIMUM_PANEL_WIDTH_IN_PIXELS);
 });
 
 test('the handle reports the navigation panel share to assistive technology', async ({ page }) => {
@@ -94,16 +94,16 @@ test('the handle reports the navigation panel share to assistive technology', as
   await expect(handle).toHaveAttribute('aria-controls', 'Navigation-Panel');
 
   const before = Number(await handle.getAttribute('aria-valuenow'));
-  await dragResizeHandle(page, 100);
+  await dragResizeHandleBy(page, 100);
   const after = Number(await handle.getAttribute('aria-valuenow'));
   expect(after).toBeGreaterThan(before);
 });
 
 test('the handle says the least and the most it can be set to, in percent of the width', async ({ page }) => {
   const handle = resizeHandle(page);
-  const available = (await width(navigationPanel(page))) + (await width(mainPanel(page)));
-  const least = String(Math.round((MIN_PANEL_WIDTH / available) * 100));
-  const most = String(Math.round(((available - MIN_PANEL_WIDTH) / available) * 100));
+  const available = (await getWidthOf(navigationPanel(page))) + (await getWidthOf(mainPanel(page)));
+  const least = String(Math.round((MINIMUM_PANEL_WIDTH_IN_PIXELS / available) * 100));
+  const most = String(Math.round(((available - MINIMUM_PANEL_WIDTH_IN_PIXELS) / available) * 100));
   await expect(handle).toHaveAttribute('aria-valuemin', least);
   await expect(handle).toHaveAttribute('aria-valuemax', most);
 
@@ -115,48 +115,48 @@ test('the handle says the least and the most it can be set to, in percent of the
 });
 
 test('only the main mouse button drags the handle', async ({ page }) => {
-  const initialWidth = await width(navigationPanel(page));
-  const box = (await resizeHandle(page).boundingBox())!;
-  const y = box.y + box.height / 2;
+  const initialWidth = await getWidthOf(navigationPanel(page));
+  const boundingBox = (await resizeHandle(page).boundingBox())!;
+  const centerY = boundingBox.y + boundingBox.height / 2;
 
-  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.move(boundingBox.x + boundingBox.width / 2, centerY);
   await page.mouse.down({ button: 'right' });
-  await page.mouse.move(box.x + 100, y, { steps: 5 });
+  await page.mouse.move(boundingBox.x + 100, centerY, { steps: 5 });
   await page.mouse.up({ button: 'right' });
 
-  expect(await width(navigationPanel(page))).toBe(initialWidth);
+  expect(await getWidthOf(navigationPanel(page))).toBe(initialWidth);
 });
 
 test('the default width follows the font size, until the user sets a width', async ({ page }) => {
   await page.evaluate(() => { document.documentElement.style.fontSize = '20px'; });
-  expect(await width(navigationPanel(page))).toBeCloseTo(24 * 20, 0); // still 24rem
+  expect(await getWidthOf(navigationPanel(page))).toBeCloseTo(24 * 20, 0); // still 24rem
 });
 
 test('a narrower window takes room from the navigation panel, and leaves both panels their minimum', async ({ page }) => {
   await resizeHandle(page).focus();
   await page.keyboard.press('End'); // the main panel is at its minimum
-  const wideNavigation = await width(navigationPanel(page));
+  const wideNavigation = await getWidthOf(navigationPanel(page));
 
   await page.setViewportSize({ width: 700, height: 700 });
-  expect(await width(mainPanel(page))).toBe(MIN_PANEL_WIDTH);
-  expect(await width(navigationPanel(page))).toBeCloseTo(wideNavigation - 500, 0);
+  expect(await getWidthOf(mainPanel(page))).toBe(MINIMUM_PANEL_WIDTH_IN_PIXELS);
+  expect(await getWidthOf(navigationPanel(page))).toBeCloseTo(wideNavigation - 500, 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await page.setViewportSize({ width: 1200, height: 700 });
-  expect(await width(navigationPanel(page))).toBe(wideNavigation); // the width the user asked for is back
+  expect(await getWidthOf(navigationPanel(page))).toBe(wideNavigation); // the width the user asked for is back
 });
 
 test('the share reported to assistive technology follows the window', async ({ page }) => {
-  const share = async () => Number(await resizeHandle(page).getAttribute('aria-valuenow'));
-  const before = await share();
+  const getNavigationPanelShare = async () => Number(await resizeHandle(page).getAttribute('aria-valuenow'));
+  const shareBefore = await getNavigationPanelShare();
   await page.setViewportSize({ width: 800, height: 700 }); // the navigation panel keeps its width: a bigger share
-  await expect.poll(share).toBeGreaterThan(before);
+  await expect.poll(getNavigationPanelShare).toBeGreaterThan(shareBefore);
 });
 
 test('visual: resize handle on hover', async ({ page }) => {
   await resizeHandle(page).hover();
-  const box = (await resizeHandle(page).boundingBox())!;
+  const boundingBox = (await resizeHandle(page).boundingBox())!;
   await expect(page).toHaveScreenshot('resize-handle-hover.png', {
-    clip: { x: box.x - 20, y: box.y + box.height / 2 - 30, width: box.width + 40, height: 60 },
+    clip: { x: boundingBox.x - 20, y: boundingBox.y + boundingBox.height / 2 - 30, width: boundingBox.width + 40, height: 60 },
   });
 });

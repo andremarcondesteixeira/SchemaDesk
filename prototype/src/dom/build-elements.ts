@@ -6,9 +6,9 @@
  * They are a description of what the page should look like, and `updateElementInPage`
  * (update-element-in-page.ts) changes the real page until it matches.
  *
- *     htmlElement('button', { type: 'button', class: 'toolbar--button' }, 'Save')
+ *     htmlElement('button', { type: 'button', class: 'primary' }, 'Save')
  *
- * builds   <button type="button" class="toolbar--button">Save</button>
+ * builds   <button type="button" class="primary">Save</button>
  *
  * EVENT LISTENERS
  *

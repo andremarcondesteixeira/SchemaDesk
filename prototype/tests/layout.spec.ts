@@ -1,15 +1,15 @@
 import {
-  addButton, addItem, entryTabs, expect, layerTab, mainPanel, navigationPanel, resizeHandle, selectLayer, test, treeItem, width,
+  addItemButton, addItem, entryTabs, expect, layerTab, mainPanel, navigationPanel, resizeHandle, selectLayer, test, treeItem, getWidthOf,
 } from './helpers';
 
 test('the navigation panel starts at the default width of 24rem', async ({ page }) => {
-  expect(await width(navigationPanel(page))).toBeCloseTo(24 * 16, 0);
+  expect(await getWidthOf(navigationPanel(page))).toBeCloseTo(24 * 16, 0);
 });
 
 test('the main panel fills the rest of the available width', async ({ page }) => {
   const viewportWidth = page.viewportSize()!.width;
   const main = (await mainPanel(page).boundingBox())!;
-  const bodyPadding = 8; // --space-sm
+  const bodyPadding = 8; // --space-small
   expect(main.x + main.width).toBeCloseTo(viewportWidth - bodyPadding, 0);
 });
 
@@ -22,15 +22,15 @@ test('the resize handle sits between the two panels', async ({ page }) => {
 });
 
 test('the navigation panel keeps its width when switching layers', async ({ page }) => {
-  const initialWidth = await width(navigationPanel(page));
+  const initialWidth = await getWidthOf(navigationPanel(page));
   await selectLayer(page, 'Data');
-  expect(await width(navigationPanel(page))).toBe(initialWidth);
+  expect(await getWidthOf(navigationPanel(page))).toBe(initialWidth);
   await selectLayer(page, 'Schema');
-  expect(await width(navigationPanel(page))).toBe(initialWidth);
+  expect(await getWidthOf(navigationPanel(page))).toBe(initialWidth);
 });
 
 test('the navigation panel tabs share the full header width', async ({ page }) => {
-  const header = (await navigationPanel(page).locator('.tab-panel--header ul').boundingBox())!;
+  const header = (await navigationPanel(page).locator('.tab-panel--tab-row ul').boundingBox())!;
   const tabs = navigationPanel(page).getByRole('tab');
   const first = (await tabs.first().boundingBox())!;
   const last = (await tabs.last().boundingBox())!;
@@ -56,18 +56,18 @@ test('a long tree scrolls on its own: the layer tabs and the "+" buttons stay in
   await expect(treeItem(page, 'Schema', 'Folder 20', 'Folder')).toBeInViewport();
   await expect(treeItem(page, 'Schema', 'Folder 1', 'Folder')).not.toBeInViewport();
   await expect(layerTab(page, 'Schema')).toBeInViewport();
-  await expect(addButton(page, 'Schema', 'Folder')).toBeInViewport();
+  await expect(addItemButton(page, 'Schema', 'Folder')).toBeInViewport();
 });
 
-test('more tabs than fit in a row go on a second row, and none is pushed out of the panel', async ({ page }) => {
+test('more tabs than fit in a row go on a second rowOfTreeItem, and none is pushed out of the panel', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 700 });
   for (const name of ['First entry', 'Second entry', 'Third entry', 'Fourth entry', 'Fifth entry', 'Sixth entry']) {
     await addItem(page, 'Schema', 'Composite', name);
   }
   const panel = (await mainPanel(page).boundingBox())!;
   for (const tab of await entryTabs(page).all()) {
-    const box = (await tab.boundingBox())!;
-    expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
+    const boundingBox = (await tab.boundingBox())!;
+    expect(boundingBox.x + boundingBox.width).toBeLessThanOrEqual(panel.x + panel.width);
   }
   expect(await mainPanel(page).evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 });

@@ -36,5 +36,5 @@ export function iconView(iconName: IconName, additionalClassName?: string): SVGE
 
 /** The dot shown next to the name of an entry that has unsaved changes, in its tree row and on its tab. */
 export function unsavedChangesIndicatorView(): SVGElement {
-    return iconView('unsaved', 'unsaved-indicator');
+    return iconView('unsaved', 'unsaved-changes-indicator');
 }

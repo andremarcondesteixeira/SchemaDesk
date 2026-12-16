@@ -93,7 +93,7 @@ export function folderTreeView(treeState: TreeState, layer: Layer, dispatchActio
         id: getFolderTreeId(layer),
     },
         hasNothingToShow
-            ? htmlElement('p', { class: 'folder-tree--empty' }, LAYER_DEFINITIONS[layer].emptyTreeMessage)
+            ? htmlElement('p', { class: 'folder-tree--empty-tree-message' }, LAYER_DEFINITIONS[layer].emptyTreeMessage)
             : [
                 dropRefusedByTopOfTree && refusedDropExplanationView(dropRefusedByTopOfTree.explanation),
                 // The tree's accessible name is its layer's name
@@ -164,7 +164,7 @@ function folderContentsViews(parentFolderId: ParentFolderId, context: FolderTree
         isNamingNewEntryHere && newItemNameInputView(newItemBeingNamedHere, context),
         ...entries.map(entry => treeItemView(entry, context)),
         // role="none": this line is not an item of the tree, only a remark
-        isEmptyFolder && htmlElement('li', { role: 'none', class: 'folder-tree--folder-empty' }, 'Empty'),
+        isEmptyFolder && htmlElement('li', { role: 'none', class: 'folder-tree--empty-folder-message' }, 'Empty'),
     ];
 }
 
@@ -281,7 +281,7 @@ function treeItemRowView(item: Item, { layer, dispatchAction }: FolderTreeViewCo
 /** The explanation shown under a folder (or above the tree) that refuses the dragged item. */
 function refusedDropExplanationView(explanation: string): HTMLElement {
     // role="status": assistive technology announces the text without interrupting what it is saying
-    return htmlElement('div', { class: 'folder-tree--error folder-tree--move-error', role: 'status' }, explanation);
+    return htmlElement('div', { class: 'folder-tree--error-message folder-tree--refused-drop-explanation', role: 'status' }, explanation);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -306,7 +306,7 @@ function newItemNameInputView(newItemBeingNamed: NewItemBeingNamed, { layer, dis
     const inputElement = htmlElement('input', {
         type: 'text',
         id: getNewItemNameInputId(layer),
-        class: 'folder-tree--input',
+        class: 'folder-tree--name-input',
         autocomplete: 'off', // names typed before are not suggestions for the next name
         spellcheck: 'false', // names are often not dictionary words
         'aria-label': `New ${ITEM_KIND_LABELS[itemKind].toLowerCase()} name`,
@@ -370,7 +370,7 @@ function newItemNameInputView(newItemBeingNamed: NewItemBeingNamed, { layer, dis
         htmlElement('div', { class: 'folder-tree--row' }, iconView(itemKind), inputElement),
         // The element for the error message is in the page from the start, empty. Screen readers announce
         // a change of text in an `aria-live` element only if the element was already there before the change.
-        htmlElement('div', { id: errorElementId, class: 'folder-tree--error', 'aria-live': 'polite' }, errorMessage));
+        htmlElement('div', { id: errorElementId, class: 'folder-tree--error-message', 'aria-live': 'polite' }, errorMessage));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

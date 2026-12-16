@@ -2,17 +2,17 @@
 .folder-tree {
     --chevron-width: 8px;
     /* Each nesting level shifts by one icon + gap, so a child's icon starts where its folder's name starts */
-    --nesting-indent: calc(var(--icon-size) + var(--space-xs));
+    --nesting-indent-width: calc(var(--icon-size) + var(--space-extra-small));
     /*
      * Every row reserves this space on its left; only a folder fills it with its chevron, so all icons line up.
      * Its width puts the chevron's center (the open chevron's tip) one nesting indent minus half an icon
      * before its own icon, which is right below the center of its parent folder's icon.
      */
-    --chevron-slot: calc(var(--nesting-indent) - var(--icon-size) / 2 + var(--chevron-width) / 2);
+    --chevron-slot-width: calc(var(--nesting-indent-width) - var(--icon-size) / 2 + var(--chevron-width) / 2);
 
     /* Fill the panel, so clicking the empty space below the items is a click in the tree */
     flex: 1;
-    margin-top: var(--space-sm);
+    margin-top: var(--space-small);
     /* A long tree scrolls on its own, so the "+" buttons above it stay in view */
     min-height: 0;
     overflow: auto;
@@ -24,7 +24,7 @@
 
         /* A folder's children: the padding builds the tree's indentation, level by level */
         ul {
-            padding-left: var(--nesting-indent);
+            padding-left: var(--nesting-indent-width);
         }
     }
 
@@ -74,16 +74,16 @@
         align-items: center;
         border-radius: var(--border-radius-inner);
         display: flex;
-        gap: var(--space-xs);
-        padding-left: var(--chevron-slot);
+        gap: var(--space-extra-small);
+        padding-left: var(--chevron-slot-width);
     }
 
     /* Pulled back to the start of the row's reserved slot; the right margin plus the row's gap fill the rest */
     .folder-tree--chevron {
         color: var(--font-color-muted);
         flex: none;
-        margin-left: calc(-1 * var(--chevron-slot));
-        margin-right: calc(var(--chevron-slot) - var(--chevron-width) - var(--space-xs));
+        margin-left: calc(-1 * var(--chevron-slot-width));
+        margin-right: calc(var(--chevron-slot-width) - var(--chevron-width) - var(--space-extra-small));
         width: var(--chevron-width);
     }
 
@@ -93,38 +93,38 @@
         white-space: nowrap;
     }
 
-    .folder-tree--input {
+    .folder-tree--name-input {
         border: var(--border-width) solid var(--border-color-active);
         border-radius: var(--border-radius-inner);
         color: inherit;
         flex: 1;
         font: inherit;
         min-width: 0;
-        padding: 0 var(--space-xs);
+        padding: 0 var(--space-extra-small);
 
         &[aria-invalid="true"] {
             border-color: var(--font-color-error);
         }
     }
 
-    .folder-tree--error {
+    .folder-tree--error-message {
         color: var(--font-color-error);
         font-size: 0.875em;
         /* Align with the input: chevron slot + icon + gap */
-        padding-left: calc(var(--chevron-slot) + var(--icon-size) + var(--space-xs));
+        padding-left: calc(var(--chevron-slot-width) + var(--icon-size) + var(--space-extra-small));
     }
 
-    .folder-tree--empty {
+    .folder-tree--empty-tree-message {
         color: var(--font-color-muted);
         margin: 0;
-        padding: var(--space-xs) var(--space-sm);
+        padding: var(--space-extra-small) var(--space-small);
     }
 
     /* Shown inside an expanded folder that has no children; the group's padding indents it */
-    .folder-tree--folder-empty {
+    .folder-tree--empty-folder-message {
         color: var(--font-color-muted);
         /* Starts where its siblings' icons would */
-        padding-left: var(--chevron-slot);
+        padding-left: var(--chevron-slot-width);
         font-style: italic;
     }
 }

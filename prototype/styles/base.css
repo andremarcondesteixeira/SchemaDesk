@@ -24,7 +24,7 @@ body {
 button {
     background-color: transparent;
     border: var(--border-default);
-    border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
+    border-radius: var(--border-radius-inner);
     color: var(--font-color-default);
     cursor: pointer;
     font: inherit;

@@ -10,6 +10,8 @@
     --border-width: 1px;
     --border-default: var(--border-width) solid #ccc;
     --border-radius-default: 0.5rem;
+    /* For what sits inside a panel, concentric with it: the panel's radius minus its border and padding */
+    --border-radius-inner: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
     --border-color-active: #888;
 
     /* Backgrounds */
@@ -22,7 +24,6 @@
     /* Spacing */
     --space-xs: 0.25rem;
     --space-sm: 0.5rem;
-    --space-md: 1rem;
 
     /* Layout */
     --left-panel-width: 24rem;

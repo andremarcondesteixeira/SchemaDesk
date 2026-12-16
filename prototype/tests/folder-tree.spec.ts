@@ -100,8 +100,12 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
 
     test('the error is announced and linked to the input', async ({ page }) => {
       await addButton(page, layer, LAYER_KINDS[layer][0]).click();
-      await nameInput(page, layer).press('Enter');
+      // Screen readers only announce what changes in a region that was there, and rendered, before the change
       await expect(nameError(page, layer)).toHaveAttribute('aria-live', 'polite');
+      expect(await nameError(page, layer).evaluate((region) => getComputedStyle(region).display)).not.toBe('none');
+
+      await nameInput(page, layer).press('Enter');
+      await expect(nameError(page, layer)).toHaveText('Enter a name.');
       await expect(nameInput(page, layer)).toHaveAccessibleDescription('Enter a name.');
     });
 

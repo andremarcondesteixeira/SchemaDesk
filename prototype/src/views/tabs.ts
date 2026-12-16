@@ -22,8 +22,8 @@ export interface TabOptions {
  * Only the selected tab of a row is reachable with the Tab key; the arrow keys reach the others.
  */
 export function tab({ id, selected, label, onSelect, onMove, onClose }: TabOptions, ...children: Child[]): HTMLElement {
-    const element = h('a', {
-        href: 'javascript:void(0)',
+    const element = h('button', {
+        type: 'button',
         role: 'tab',
         id,
         'aria-label': label,
@@ -52,12 +52,24 @@ export function tab({ id, selected, label, onSelect, onMove, onClose }: TabOptio
     });
 }
 
-/** The panel a tab shows. Every tab's panel is in the page; only the selected tab's is displayed. */
-export function tabContent(tabId: string, selected: boolean, ...children: Child[]): HTMLElement {
+/** A row of tabs; each tab is wrapped in a list item. The label says what the tabs are, for assistive technology. */
+export function tabList(label: string, items: HTMLElement[]): HTMLElement {
+    return h('div', { class: 'tab-panel--header' }, h('ul', { role: 'tablist', 'aria-label': label }, items));
+}
+
+/**
+ * The panel a tab shows. Every tab's panel is in the page; only the selected tab's is displayed.
+ * A panel with nothing in it to focus is made a Tab stop itself, so that the Tab key doesn't skip it.
+ */
+export function tabContent(
+    { tabId, selected, focusable = false }: { tabId: string; selected: boolean; focusable?: boolean },
+    ...children: Child[]
+): HTMLElement {
     return h('div', {
         class: selected ? 'tab-panel--content tab-panel--content_active' : 'tab-panel--content',
         id: contentId(tabId),
         role: 'tabpanel',
         'aria-labelledby': tabId,
+        tabindex: focusable && '0',
     }, ...children);
 }

@@ -288,6 +288,13 @@ test('the arrow keys move between tabs', async ({ page }) => {
   await expect(entryTab(page, 'Order', 'Composite')).toHaveAttribute('aria-selected', 'true');
 });
 
+test('the Tab key moves from an entry tab into its panel', async ({ page }) => {
+  await addItem(page, 'Schema', 'Composite', 'Order');
+  await entryTab(page, 'Order', 'Composite').focus();
+  await page.keyboard.press('Tab');
+  await expect(mainPanel(page).getByRole('tabpanel', { name: 'Order, Composite, unsaved' })).toBeFocused();
+});
+
 test('tabs are only as wide as their content, not the whole header', async ({ page }) => {
   await addItem(page, 'Schema', 'Composite', 'Order');
   const header = (await mainPanel(page).getByRole('tablist').boundingBox())!;

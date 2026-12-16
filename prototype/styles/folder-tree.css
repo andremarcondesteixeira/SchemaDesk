@@ -53,7 +53,7 @@
     /* Where a dragged entry would go: a folder with its contents, or the whole tree for the root */
     &.folder-tree--drop-target,
     .folder-tree--drop-target {
-        border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
+        border-radius: var(--border-radius-inner);
         background-color: var(--background-color-hover);
         outline: var(--border-width) dashed var(--border-color-active);
         outline-offset: calc(-1 * var(--border-width));
@@ -62,14 +62,14 @@
     /* A folder that can't take the dragged entry, with the reason under its row */
     &.folder-tree--drop-refused,
     .folder-tree--drop-refused {
-        border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
+        border-radius: var(--border-radius-inner);
         outline: var(--border-width) dashed var(--font-color-error);
         outline-offset: calc(-1 * var(--border-width));
     }
 
     .folder-tree--row {
         align-items: center;
-        border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
+        border-radius: var(--border-radius-inner);
         display: flex;
         gap: var(--space-xs);
         padding-left: var(--chevron-slot);
@@ -92,7 +92,7 @@
 
     .folder-tree--input {
         border: var(--border-width) solid var(--border-color-active);
-        border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
+        border-radius: var(--border-radius-inner);
         color: inherit;
         flex: 1;
         font: inherit;
@@ -109,10 +109,6 @@
         font-size: 0.875em;
         /* Align with the input: chevron slot + icon + gap */
         padding-left: calc(var(--chevron-slot) + var(--icon-size) + var(--space-xs));
-
-        &:empty {
-            display: none;
-        }
     }
 
     .folder-tree--empty {

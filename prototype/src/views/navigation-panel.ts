@@ -4,23 +4,23 @@ import { KIND_LABELS, LAYER_INFO, LAYERS, type Layer } from '../kinds';
 import type { AppState } from '../state';
 import type { Dispatch } from '../update';
 import { folderTree } from './folder-tree';
-import { tab, tabContent } from './tabs';
+import { tab, tabContent, tabList } from './tabs';
 
 /** The left panel: one tab per layer, each showing the buttons that add items and the layer's tree. */
 export function navigationPanel(state: AppState, dispatch: Dispatch): HTMLElement {
     return h('section', {
         class: 'tab-panel tab-panel_navigation',
         id: NAVIGATION_PANEL_ID,
+        'aria-label': 'Navigation',
         style: state.navigationWidth !== null && `--left-panel-width: ${state.navigationWidth}px`,
     },
-        h('nav', { class: 'tab-panel--header' },
-            h('ul', { role: 'tablist' }, LAYERS.map(layer => h('li', { role: 'presentation' }, tab({
-                id: layerTabId(layer),
-                selected: layer === state.layer,
-                onSelect: () => dispatch({ type: 'layerSelected', layer }),
-                onMove: move => dispatch({ type: 'layerTabMoved', move }),
-            }, layer))))),
-        LAYERS.map(layer => tabContent(layerTabId(layer), layer === state.layer,
+        tabList('Layers', LAYERS.map(layer => h('li', { role: 'presentation' }, tab({
+            id: layerTabId(layer),
+            selected: layer === state.layer,
+            onSelect: () => dispatch({ type: 'layerSelected', layer }),
+            onMove: move => dispatch({ type: 'layerTabMoved', move }),
+        }, layer)))),
+        LAYERS.map(layer => tabContent({ tabId: layerTabId(layer), selected: layer === state.layer },
             toolbar(layer, dispatch),
             folderTree(state.trees[layer], layer, dispatch))));
 }

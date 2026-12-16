@@ -5,22 +5,21 @@ import { openEntries, type AppState } from '../state';
 import { describeItem, isUnsaved, type Entry } from '../tree';
 import type { Dispatch } from '../update';
 import { icon, unsavedIndicator } from './icons';
-import { tab, tabContent } from './tabs';
+import { tab, tabContent, tabList } from './tabs';
 
 /** The right panel: one tab per open entry. */
 export function mainPanel(state: AppState, dispatch: Dispatch): HTMLElement {
     const entries = openEntries(state);
     const isSelected = (entry: Entry) => entry.id === state.selectedEntry;
 
-    return h('section', { class: 'tab-panel tab-panel_main', id: MAIN_PANEL_ID }, entries.length === 0
+    return h('main', { class: 'tab-panel tab-panel_main', id: MAIN_PANEL_ID }, entries.length === 0
         // Takes the focus when the last tab closes, so tabindex -1: focusable, but not a Tab stop
         ? h('p', { class: 'tab-panel--placeholder', id: NO_ENTRY_MESSAGE_ID, tabindex: '-1' }, 'No entry open.')
         : [
-            h('nav', { class: 'tab-panel--header' },
-                h('ul', { role: 'tablist', 'aria-label': 'Open entries' },
-                    entries.map(entry => chip(entry, isSelected(entry), dispatch)))),
+            tabList('Open entries', entries.map(entry => chip(entry, isSelected(entry), dispatch))),
             // Placeholders until the editors exist
-            ...entries.map(entry => tabContent(entryTabId(entry.id), isSelected(entry),
+            ...entries.map(entry => tabContent(
+                { tabId: entryTabId(entry.id), selected: isSelected(entry), focusable: true },
                 h('p', { class: 'tab-panel--placeholder' }, `${KIND_LABELS[entry.kind]} "${entry.name}"`))),
         ]);
 }

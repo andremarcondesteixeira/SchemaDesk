@@ -18,15 +18,13 @@
         flex: 0 1 var(--left-panel-width);
         min-width: var(--panel-min-width);
 
-        /* Tabs share the full header width */
-        .tab-panel--header {
-            li {
-                flex: 1;
-            }
+        /* Tabs share the full width of the row */
+        [role="tablist"] > li {
+            flex: 1;
+        }
 
-            a {
-                text-align: center;
-            }
+        [role="tab"] {
+            width: 100%;
         }
     }
 
@@ -41,7 +39,7 @@
         .tab-panel--chip {
             align-items: center;
             border: var(--border-default);
-            border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
+            border-radius: var(--border-radius-inner);
             display: flex;
             max-width: 16rem;
             padding-right: var(--space-xs);
@@ -51,7 +49,7 @@
                 border-color: var(--border-color-active);
             }
 
-            a {
+            [role="tab"] {
                 align-items: center;
                 border: none;
                 display: flex;
@@ -82,28 +80,27 @@
 
     .tab-panel--header {
         padding: var(--space-xs);
+    }
 
-        ul {
-            display: flex;
-            gap: var(--space-xs);
-            list-style: none;
-            margin: 0;
-            padding: 0;
+    [role="tablist"] {
+        display: flex;
+        gap: var(--space-xs);
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
 
-            a {
-                border: var(--border-default);
-                color: var(--font-color-default);
-                /* Concentric with the panel: outer radius minus the panel border and header padding */
-                border-radius: calc(var(--border-radius-default) - var(--border-width) - var(--space-xs));
-                display: block;
-                padding: var(--space-xs) var(--space-sm);
-                text-decoration: none;
+    /* A tab is a button (base.css), but only the selected tab is filled, not the one under the pointer */
+    [role="tab"] {
+        display: block;
 
-                &[aria-selected="true"] {
-                    background-color: var(--background-color-active);
-                    border-color: var(--border-color-active);
-                }
-            }
+        &:hover {
+            background-color: transparent;
+        }
+
+        &[aria-selected="true"] {
+            background-color: var(--background-color-active);
+            border-color: var(--border-color-active);
         }
     }
 

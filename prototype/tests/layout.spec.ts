@@ -38,6 +38,12 @@ test('the navigation panel tabs share the full header width', async ({ page }) =
   expect(first.width).toBeCloseTo(last.width, 0);
 });
 
+test('the panels are landmarks, and each row of tabs says what its tabs are', async ({ page }) => {
+  await expect(page.getByRole('region', { name: 'Navigation' })).toHaveClass(/tab-panel_navigation/);
+  await expect(page.getByRole('main')).toHaveClass(/tab-panel_main/);
+  await expect(page.getByRole('tablist', { name: 'Layers' }).getByRole('tab')).toHaveText(['Schema', 'Data']);
+});
+
 test('the default font is Atkinson Hyperlegible', async ({ page }) => {
   const fontFamily = await page.locator('body').evaluate((body) => getComputedStyle(body).fontFamily);
   expect(fontFamily).toMatch(/^"?Atkinson Hyperlegible"?,/);

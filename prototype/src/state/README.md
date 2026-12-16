@@ -1,0 +1,207 @@
+# `src/state/` — the state, the actions, and how the state changes
+
+This folder holds the one object that says everything the page shows, the list of everything that can
+happen, and the function that says what each of those things does to the state.
+
+**Rules of this folder**
+
+- It imports from `src/domain/` only. Nothing in it touches the page: no `document`, no `window`, no timer.
+- The state is never changed in place. Every property is `readonly`; a change builds a new object.
+- A function that changes nothing returns the very same object it was given. The store compares the old
+  and the new state with `===` to know whether the page must be drawn again.
+
+| File | In one sentence |
+| --- | --- |
+| [`application-state.ts`](#application-statets) | The shape of the state, and the state the application starts with. |
+| [`actions.ts`](#actionsts) | Everything that can happen: one type of action for each. |
+| [`update-application-state.ts`](#update-application-statets) | What each action does to the state. **Start reading the code here.** |
+| [`updates/`](updates/README.md) | The functions that compute the next state, one file per part of the page. |
+| [`state-selectors.ts`](#state-selectorsts) | Values worked out from the state. |
+| [`store.ts`](#storets) | A store: holds a state, takes actions, tells its listeners. Knows nothing about SchemaDesk. |
+| [`application-store.ts`](#application-storets) | The store of this application. |
+| [`page-element-ids.ts`](#page-element-idsts) | The ids of the page's elements that some other part of the code refers to. |
+| `*.test.ts` | The tests of the update function and the selectors, and of the store. |
+
+---
+
+## `application-state.ts`
+
+Types only, and the starting value. No logic.
+
+### `ApplicationState`
+
+| Property | What it says |
+| --- | --- |
+| `selectedLayer` | The layer whose tab is selected in the navigation panel. |
+| `treeByLayer` | The state of each layer's tree (a `TreeState`, below). Both are kept, though one is on screen. |
+| `openEntryIds` | The ids of the entries that have a tab in the main panel, in the order of the tabs. |
+| `selectedEntryId` | The id of the entry whose tab is selected; `null` when no tab is open. |
+| `requestedNavigationPanelWidth` | The width the user gave the navigation panel, in pixels; `null` until they resize it. |
+| `measuredPanelWidths` | The widths the panels really have on screen (`navigationPanel`, `bothPanels`); `null` until measured. |
+| `resizeHandleDrag` | The drag of the resize handle in progress (`pointerXAtStart`, `navigationPanelWidthAtStart`), or `null`. |
+| `focusRequest` | Where the last action wants the keyboard focus (`{ elementId }`), or `null`. A new object for every request, even for the same element: that is how the keyboard focus service tells a new request from an old one. |
+| `nextItemNumber` | The number the next new item gets in its id (`item-1`, `item-2`, ...). Never reused. |
+
+### `TreeState` — the state of one layer's tree
+
+| Property | What it says |
+| --- | --- |
+| `itemsById` | Every item of the tree (see [src/domain/README.md](../domain/README.md#item-treets)). |
+| `highlightedItemId` | The item drawn with a highlighted background: the entry of the selected tab, or the item clicked last. |
+| `currentItemId` | The item the keyboard focus was on last. The Tab key stops on it, and new items go into its folder. |
+| `newItemBeingNamed` | The item the user is typing a name for (`itemKind`, `parentFolderId`, `errorMessage`), or `null`. The text being typed is not here: it stays in the page's input. |
+| `itemDrag` | The drag in progress (`draggedItemId`, `destinationFolderIdUnderPointer`), or `null`. |
+| `refusedDrop` | The refused drop to explain (`refusingFolderId`, `explanation`), or `null`. It outlives the drag, so that the user has time to read it. |
+
+### Other exports
+
+| Export | What it is |
+| --- | --- |
+| `NewItemBeingNamed`, `ItemDrag`, `RefusedDrop`, `MeasuredPanelWidths`, `ResizeHandleDrag`, `FocusRequest` | The types of the properties above. |
+| `POINTER_OUTSIDE_TREE` | The value of `ItemDrag.destinationFolderIdUnderPointer` while the dragged item is not over the tree. It is `undefined`, because `null` already means the top of the tree. |
+| `INITIAL_APPLICATION_STATE` | The state the application starts with: the Schema layer selected, both trees empty, no tab open. |
+
+---
+
+## `actions.ts`
+
+An **action** is a small object that says what happened. It has a `type`, and whatever else is needed
+to know what happened: `{ type: 'entryTabClosed', entryId: 'item-3' }`.
+
+An action says **what happened, not what to do about it**: `addItemButtonPressed`, not `showNameInput`.
+The views report; the update functions decide.
+
+| Export | What it is |
+| --- | --- |
+| `Action` | The union of every type of action. The whole list is below. |
+| `DispatchAction` | The type of the function that views are given to send an action: `(action: Action) => void`. |
+| `TabNavigationDirection` | Where a key moves in a row of tabs: `'next' \| 'previous' \| 'first' \| 'last'`. |
+| `TreeNavigationDirection` | Where a key moves in a tree: the same four, plus `'into-folder'` and `'out-of-folder'`. |
+| `NavigationPanelWidthChange` | What a key on the resize handle asks for: `'narrower' \| 'wider' \| 'narrowest' \| 'widest'`. |
+
+### Every action
+
+| Action | It is dispatched when... | Handled by (in `updates/`) |
+| --- | --- | --- |
+| `layerTabSelected` | a layer's tab is clicked | `selectLayer` |
+| `layerTabNavigationKeyPressed` | an arrow key, Home or End is pressed on a layer tab | `selectLayerReachedByNavigationKey` |
+| `addItemButtonPressed` | a "+" button is pressed | `startNamingNewItem` |
+| `newItemNameEdited` | the text in the name input changes | `clearNewItemNameError` |
+| `newItemNameSubmitted` | Enter is pressed in the name input | `addItemWithSubmittedName` |
+| `newItemNamingCancelled` | Escape is pressed in the name input, or the input loses the focus | `cancelNamingNewItem` |
+| `treeItemFocused` | a tree item gets the keyboard focus | `makeTreeItemCurrent` |
+| `treeItemActivated` | a tree item's row is clicked, or Enter or Space is pressed on the item | `activateTreeItem` |
+| `treeNavigationKeyPressed` | an arrow key, Home or End is pressed on a tree item | `navigateTreeWithKey` |
+| `treeEmptySpaceClicked` | the tree is clicked where there is no item | `clearCurrentAndHighlightedItems` |
+| `itemDragStarted` | the user starts dragging a tree item's row | `startItemDrag` |
+| `itemDraggedOverFolder` | the dragged item is over a place of the tree | `moveItemDragOverFolder` |
+| `itemDraggedOutOfTree` | the dragged item leaves the tree | `moveItemDragOutOfTree` |
+| `itemDragRestedOnClosedFolder` | the dragged item has stayed on a closed folder for a moment (from a service's timer) | `expandFolderUnderDraggedItem` |
+| `itemDroppedOnFolder` | the dragged item is released where a drop is allowed | `dropDraggedItemIntoFolder` |
+| `itemDragEnded` | the drag is over, however it ended | `endItemDrag` |
+| `entryTabSelected` | an entry's tab is clicked | `selectEntryTab` |
+| `entryTabNavigationKeyPressed` | an arrow key, Home or End is pressed on an entry tab | `selectEntryTabReachedByNavigationKey` |
+| `entryTabClosed` | a tab's close button is clicked, or Delete or Backspace is pressed on the tab | `closeEntryTab` |
+| `panelWidthsMeasured` | the panel width measuring service has read the widths from the page | `recordMeasuredPanelWidths` |
+| `resizeHandleDragStarted` | the resize handle is pressed (with the mouse, a finger or a pen) | `startResizeHandleDrag` |
+| `resizeHandleDragged` | the pointer moves while the handle is dragged | `resizeNavigationPanelToFollowPointer` |
+| `resizeHandleDragEnded` | the press on the handle ends | `endResizeHandleDrag` |
+| `resizeHandleKeyPressed` | an arrow key, Home or End is pressed on the resize handle | `resizeNavigationPanelWithKey` |
+
+---
+
+## `update-application-state.ts`
+
+`updateApplicationState(state, action)` returns the state that follows `state` when `action` happens.
+It is the only function that decides what the state becomes.
+
+It is a `switch` with one line per action, each naming the function of `updates/` that handles it:
+the table of contents of everything the application does. TypeScript checks that no action is missing.
+
+It applies one rule itself, before handing the action over: **the explanation of a refused drop goes
+away as soon as the user does something else.** Every action removes it, except the steps of the drag
+itself and two things that happen without the user doing anything new (the panels being measured, and
+the name input giving up a name once the drag that took its focus is over). Those are listed by name in
+`ACTION_TYPES_THAT_KEEP_REFUSED_DROP_EXPLANATION`.
+
+Used by: `application-store.ts`, which gives it to the store; and the tests, which call it directly.
+
+---
+
+## `state-selectors.ts`
+
+The state stores each fact once, in its simplest form. A **selector** answers a question that needs
+several facts put together. Keeping the answers out of the state means they can never disagree with it.
+
+| Selector | What it answers |
+| --- | --- |
+| `getOpenEntries(state)` | The entries that have a tab, in the order of the tabs. (The state only has their ids; the entries are in the trees.) |
+| `getIdOfClosedFolderUnderDraggedItem(treeState)` | The closed folder that a dragged item is resting on, which the folder auto-opening service will open; `null` for none. |
+| `getDropTargetFolderId(treeState)` | The folder that would take the dragged item if it were dropped now: the one the tree outlines. `NO_DROP_TARGET` when a drop would do nothing. |
+| `getRefusedDropToShow(treeState)` | The refused drop that the tree must show now. It is `treeState.refusedDrop`, except while the dragged item is outside the tree, where it is `null`. |
+| `getIdOfTreeItemReachableWithTabKey(treeState)` | The one tree item that the Tab key stops on: the current item if it can be seen, otherwise the first item. |
+
+`NO_DROP_TARGET` is `undefined`: it can't be `null`, which is `TOP_OF_TREE`, a real place to drop.
+
+Used by: the views (what to draw) and the folder auto-opening service (when to start its timer).
+
+---
+
+## `store.ts`
+
+A small, general store. It knows nothing about SchemaDesk: it works with any type of state and of action.
+
+`createStore(initialState, computeNextState)` returns a `Store`:
+
+| Method | What it does |
+| --- | --- |
+| `getCurrentState()` | The state as it is now. |
+| `dispatch(action)` | Computes the next state with `computeNextState(state, action)`. If the state changed, tells every listener. |
+| `subscribeToStateChanges(listener)` | Asks to be told of every change. The listener is called with the new state and the previous one. |
+
+Two things it guarantees:
+
+- **Listeners are called in the order they subscribed.** `start-application.ts` relies on it: the page
+  rendering service subscribes first, so the page is already drawn when the other services are told.
+- **An action dispatched while another is being handled waits its turn.** A listener may dispatch
+  (drawing the page can fire an event, and the measuring service dispatches from its listener). The
+  new action is handled once every listener has been told about the current one, so listeners always
+  see the states in order.
+
+---
+
+## `application-store.ts`
+
+| Export | What it is |
+| --- | --- |
+| `ApplicationStore` | The type of this application's store: `Store<ApplicationState, Action>`. Services take one as their argument. |
+| `createApplicationStore()` | A store that starts with `INITIAL_APPLICATION_STATE` and computes the next state with `updateApplicationState`. |
+
+---
+
+## `page-element-ids.ts`
+
+The ids of the elements that something else refers to. An id is a promise between two parts of the code
+that never talk to each other: an update function asks for the focus on an id, and a view gives that id
+to the element it builds. Both build the id with the same function from this file, so they can't disagree.
+
+| Export | The element | Example |
+| --- | --- | --- |
+| `APPLICATION_ELEMENT_ID` | The element the application is drawn into. | `app` |
+| `NAVIGATION_PANEL_ID` | The navigation panel. | `Navigation-Panel` |
+| `MAIN_PANEL_ID` | The main panel. | `Main-Panel` |
+| `NO_ENTRY_OPEN_MESSAGE_ID` | The message shown in the main panel when no entry is open. | `No-Entry-Open` |
+| `getLayerTabId(layer)` | A layer's tab. | `Schema-Tab` |
+| `getFolderTreeId(layer)` | The element around a layer's tree. | `Schema-Tree` |
+| `getAddItemButtonId(layer, itemKind)` | A "+" button. | `Schema-Add-composite` |
+| `getNewItemNameInputId(layer)` | The input where a new item is named. | `Schema-Tree-new-item` |
+| `getNewItemNameErrorId(layer)` | The message under that input. | `Schema-Tree-new-item-error` |
+| `getNewItemNameInputRowId(layer, itemKind)` | The row that holds the input. The kind is in the id so that pressing another "+" button gives a new row, with an empty input. | `Schema-Tree-new-item-composite-row` |
+| `getRefusedDropExplanationId(layer)` | The explanation of a refused drop. | `Schema-Refused-Drop-Explanation` |
+| `getTreeItemElementId(itemId)` | A tree item. It is the item's own id. | `item-3` |
+| `getEntryTabId(entryId)` | An entry's tab. | `item-3-Tab` |
+| `getEntryTabWithCloseButtonId(entryId)` | The element that holds an entry's tab and its close button. | `item-3-Tab-With-Close-Button` |
+| `getTabPanelId(tabId)` | The panel that a tab shows. | `Schema-Tab-Content` |
+
+The ids are also how the page updater recognizes an element from one drawing to the next
+(see [src/dom/README.md](../dom/README.md)).

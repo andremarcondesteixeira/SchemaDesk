@@ -7,8 +7,9 @@
  * Ctrl, Alt or the Meta key (the Windows key, or Command on a Mac).
  *
  * Those combinations belong to the browser and to the operating system: Alt+ArrowLeft goes back a page,
- * Ctrl+Home scrolls to the top. The application's own keys must not take them over, so every keyboard
- * handler of the views reads the key through this function, and does nothing when it gets `undefined`.
+ * Ctrl+Home scrolls to the top. The application's own keys must not take them over, so the listeners for
+ * the keys that move around (in a tree, in a row of tabs, on the resize handle) read the key through this
+ * function, and do nothing when they get `undefined`.
  *
  * Shift is not checked: no key of the application has a different meaning with Shift.
  */

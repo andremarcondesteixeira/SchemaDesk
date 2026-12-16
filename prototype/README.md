@@ -10,74 +10,211 @@ npm run test:unit  # the unit tests alone: a second or two
 npm run check      # type check and lint alone
 ```
 
+## Where the documentation is
+
+Every folder has a `README.md` that describes each of its files: what the file is for, what it offers
+to the rest of the code, and the rules it follows.
+
+| Folder | What is in it | Its documentation |
+| --- | --- | --- |
+| `src/` | The application's entry point, and the five folders below. | this file |
+| `src/domain/` | What SchemaDesk is about: layers, kinds of item, trees of items, and their rules. | [src/domain/README.md](src/domain/README.md) |
+| `src/state/` | The state of the application, the actions, and how each action changes the state. | [src/state/README.md](src/state/README.md) |
+| `src/state/updates/` | The functions that compute the next state, one file per part of the page. | [src/state/updates/README.md](src/state/updates/README.md) |
+| `src/views/` | Functions that describe the page for a given state. | [src/views/README.md](src/views/README.md) |
+| `src/services/` | What acts on the browser besides drawing: rendering, focus, timers, measuring. | [src/services/README.md](src/services/README.md) |
+| `src/dom/` | Building elements, and updating the page from them. Knows nothing about SchemaDesk. | [src/dom/README.md](src/dom/README.md) |
+| `styles/` | The stylesheets. | [styles/README.md](styles/README.md) |
+| `tests/` | The end-to-end tests, which use the page in a real browser. | [tests/README.md](tests/README.md) |
+
+The code itself is commented throughout: every file starts by saying what it is for, and every exported
+function, type and property says what it means. The READMEs give the map; the comments give the detail.
+
+What is known to be missing or wrong is in [TODO.md](TODO.md).
+
 ## How the code works
 
-Everything the page shows is in **one object, the state**. Data goes one way, in a loop:
+Everything the page shows is in **one object, the state**. Data goes one way only, around a loop:
 
 ```
-        ┌──────────────────────────────────────────────────────────────┐
-        ▼                                                              │
-     state ──► views draw it ──► the user does something ──► action ──► update(state, action)
+        ┌──────────────────────────────────────────────────────────────────────────────┐
+        ▼                                                                              │
+      state ──► the views describe the page ──► the user does something ──► an action ─┘
+                                                                            (the state is updated)
 ```
 
-1. **The state** (`src/state.ts`) is plain data: the items of each tree, which folders are open,
-   which tabs are open, what is being dragged. Nothing in it is ever changed in place.
-2. **The views** (`src/views/`) are functions that take the state and build the whole page from it.
-   They decide nothing. When the user clicks, types or drags, a view sends an **action**:
-   a small object that says what happened, like `{ type: 'tabClosed', id: 'item-3' }`.
-3. **`update`** (`src/update.ts`) takes the state and an action, and returns the next state.
-   Every rule of the application is here or in `src/tree.ts`. It is a pure function:
-   it never touches the page, so it is tested without a browser.
-4. **The store** (`src/store.ts`) holds the current state. `dispatch(action)` is the only way to change it:
-   the store calls `update`, keeps the result, and the page is drawn again.
+1. **The state** (`src/state/application-state.ts`) is plain data: the items of each tree, which folders
+   are open, which tabs are open, what is being dragged. Nothing in it is ever changed in place.
+2. **The views** (`src/views/`) are functions that take the state and build a description of the whole
+   page. They decide nothing. When the user clicks, types or drags, a view dispatches an **action**:
+   a small object that says what happened, like `{ type: 'entryTabClosed', entryId: 'item-3' }`.
+3. **`updateApplicationState`** (`src/state/update-application-state.ts`) takes the state and an action,
+   and returns the next state. Every rule of the application is there, in the files of
+   `src/state/updates/` that it calls, or in `src/domain/`. These are pure functions: they never touch
+   the page, so they are tested without a browser.
+4. **The store** (`src/state/store.ts`) holds the current state. `dispatch(action)` is the only way to
+   change it. After each change the store tells the **services** (`src/services/`), which bring the
+   browser up to date: the page is drawn again, the keyboard focus is moved, a timer is started.
 
-Drawing "the whole page again" would lose the keyboard focus and the text being typed. So the views build
-a description, and **`patch`** (`src/dom/patch.ts`) changes only what differs between the page and
-that description. Elements that stay are never rebuilt.
+Drawing "the whole page again" would lose the keyboard focus and the text being typed. So the views only
+build a description, and **`updateElementInPage`** (`src/dom/update-element-in-page.ts`) changes only what
+differs between the page and that description. Elements that stay are never rebuilt.
 
-This is the idea behind Redux and Elm, without the library: one state, one `update` function, actions as
-the only way in.
+This is the idea behind Redux and Elm, without the library: one state, one function that updates it,
+and actions as the only way in.
 
-## Where things are
+**To start reading the code, open `src/state/update-application-state.ts`.** Its `switch` has one line
+per thing that can happen in the application, and each line names the function that handles it.
 
-| File | What is in it |
+## Views and services: what the difference is
+
+Both meet the browser, in two different ways.
+
+| | A view | A service |
+| --- | --- | --- |
+| What it is | A function: state in, description of a part of the page out. | Something started once, which keeps doing a job while the page is open. |
+| Does it remember anything? | No. Called twice with the same state, it returns the same thing. | It may: a running timer, whether a mouse button is down. |
+| Does it act on the browser? | No. It builds elements that are not in the page; a service puts them there. | Yes: that is what it is for. |
+| How it hears about the state | It is given the state as an argument. | It subscribes to the store. |
+| How it changes the state | By dispatching an action from an event listener. | By dispatching an action. |
+| Named | `somethingView` | `startSomethingService` |
+
+So the test for "is this a view?" is: **does it return elements that describe a part of the page?**
+A piece of code that produces no elements is not a view, whichever folder it used to be in. Tracking
+whether a mouse button is down produces no elements and remembers something: it is a service
+(`src/services/pointer-press-service.ts`). Reading which key an event is about produces no elements and
+remembers nothing: it is a plain helper about the DOM (`src/dom/keyboard-events.ts`).
+
+## Which folder may use which
+
+```
+   domain        dom              Neither imports anything from the other folders.
+     ▲            ▲
+     │            │
+   state          │               Imports domain only. Pure: no page, no timers.
+     ▲            │
+     │            │
+   views ─────────┤               Import state, domain and dom.
+     ▲            │
+     │            │
+  services ───────┘               Import views, state, domain and dom.
+     ▲
+     │
+  start-application.ts            Starts the store and the services.
+```
+
+- `domain` and `state` never touch the page. Nothing in them uses `document`, `window`, or a timer.
+- `dom` knows nothing about SchemaDesk: it could be used for any other page.
+- Views do not import services, with one exception that its file explains: the tree's name input asks
+  the pointer press service to wait for the end of a click (`runAfterCurrentPointerPressEnds`).
+
+## The words the code uses
+
+The names in the code are long on purpose: each one is meant to be understood without reading how it is
+used. These are the words they are built from.
+
+| Word | What it means |
 | --- | --- |
-| `src/main.ts` | The page's entry point: calls `start`. |
-| `src/start.ts` | Starts the loop. Also what isn't drawing: moving the keyboard focus, the timer that opens a folder under a dragged item, and measuring the panels. |
-| `src/state.ts` | The shape of the state, and its starting value. |
-| `src/update.ts` | The list of every action, and what each does to the state. **Start reading here.** |
-| `src/tree.ts` | The items of a tree and their rules: sorting, names, what can be moved where. |
-| `src/kinds.ts` | The kinds of item (folder, composite, ...) and which layer has which. |
-| `src/store.ts` | Holds the state; `dispatch` and `subscribe`. |
-| `src/element-ids.ts` | The ids of the elements that `update` sends the focus to. |
-| `src/views/` | One file per part of the page: `app`, `navigation-panel`, `folder-tree`, `main-panel`, `resize-handle`, plus `tabs`, `icons`, `keys` and `press` that they share. |
-| `src/dom/build.ts` | `h()` builds an element, `on()` gives it listeners. |
-| `src/dom/patch.ts` | Makes the page look like what the views built. |
-| `styles/` | One stylesheet per part of the page; `tokens.css` has the shared sizes and colors. |
-| `tests/` | End-to-end tests: they use the page as a user would, in a real browser. |
-| `src/**/*.test.ts` | Unit tests, next to the code they test. |
+| **layer** | One of the two halves of SchemaDesk: `Schema` (how the data is shaped) and `Data` (the data itself). Each has a tab in the navigation panel, and its own tree. |
+| **item** | Anything in a tree: a folder or an entry. |
+| **folder** | An item that contains other items. It is open (`isExpanded`) or closed. |
+| **entry** | An item that is not a folder: a composite, an enumeration, a collection, a chart. An entry can be opened in a tab; a folder can't. |
+| **kind** | What sort of thing an item is: `folder`, `composite`, `enumeration`, `collection`, `chart`. |
+| **top of the tree** (`TOP_OF_TREE`) | Where the items that are in no folder are. |
+| **parent folder** | The folder an item is directly in (`parentFolderId`); `TOP_OF_TREE` for an item in no folder. |
+| **save state** | Whether an entry is `new`, `modified` or `saved`. The first two show the "unsaved" dot. |
+| **highlighted item** | The item drawn with a darker background: the entry of the selected tab, or the item clicked last. ARIA calls it "selected". |
+| **current item** | The item of a tree that the keyboard focus was on last. The Tab key stops on it, and new items go into its folder. Not always the highlighted one. |
+| **new item being named** | The item the user is typing a name for, after pressing a "+" button. It does not exist yet. |
+| **open entry** | An entry that has a tab in the main panel. |
+| **selected entry** | The open entry whose tab is selected: the one the main panel shows. |
+| **item drag** | A tree item being dragged to another folder. |
+| **drop target** | The folder that would take the dragged item if it were dropped now. |
+| **refused drop** | A drop that a folder does not accept because it already has an item with that name, and the sentence that explains it. |
+| **requested width** / **measured width** | The width the user asked for the navigation panel, and the width it really has on screen. They differ when the window is too narrow. |
+| **focus request** | The state's way of asking for the keyboard focus to go to an element. |
+| **action** | A small object that says what happened: `{ type: 'layerTabSelected', layer: 'Data' }`. |
+| **update function** | A pure function that returns the next state: `selectLayer(state, layer)`. |
+| **selector** | A pure function that works a value out from the state: `getOpenEntries(state)`. |
+| **element in page** / **wanted element** | In `src/dom/`: an element that is really in the page, and a freshly built one that describes what it should become. |
+
+### How names are formed
+
+- A function is named after what it does or returns: `getFolderContents`, `isFolder`, `hasUnsavedChanges`,
+  `canItemMoveToFolder`, `moveItemToFolder`.
+- An **action** is named after what happened, in the past: `entryTabClosed`, `addItemButtonPressed`.
+- An **update function** is named after what it does to the state, as an order: `closeEntryTab`,
+  `startNamingNewItem`. It always returns a new state.
+- A **view** ends in `View`; a **service** is started by `start…Service`.
+- A number says its unit: `MINIMUM_PANEL_WIDTH_IN_PIXELS`,
+  `DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_ITEM_IN_MILLISECONDS`.
+- A value that stands for "nothing" in a particular sense has a name: `TOP_OF_TREE`, `POINTER_OUTSIDE_TREE`,
+  `NO_DROP_TARGET`.
+
+## The files of `src/` itself
+
+| File | What it is |
+| --- | --- |
+| `src/main.ts` | The script that `prototype.html` loads. It finds the element the application is drawn into and calls `startApplication`. Nothing else. |
+| `src/start-application.ts` | `startApplication(applicationElement)`: creates the store and starts the five services, in the order that matters (the page rendering service first). Returns the store, which the tests use to look at the state. Its header has the diagram of the loop. |
+| `src/start-application.test.ts` | Tests of the whole loop on a simulated page (jsdom). See "Tests" below. |
+
+`prototype.html` is the page. It holds one empty element, which the application is drawn into, and the
+drawings of the icons (as SVG `<symbol>`s, which the icon views refer to by name).
 
 ## To change something
 
-- **A new thing the user can do:** add an action to the `Action` type in `update.ts`, handle it in `update`,
-  and dispatch it from a view. TypeScript points at every place that is missing.
-- **A new thing to show:** add it to the state, set it in `update`, draw it in a view.
-- **A rule about items** (names, order, moves): `tree.ts`.
+- **A new thing the user can do.**
+  1. Add an action to the `Action` type, in `src/state/actions.ts`.
+  2. TypeScript now reports that `updateApplicationState` does not handle it. Add its `case`, and write
+     the update function it calls in the file of `src/state/updates/` for that part of the page.
+  3. Dispatch the action from a view, in an event listener.
+  4. Test the update function in `src/state/update-application-state.test.ts`.
+- **A new thing to show.** Add it to the state (`application-state.ts`), set it in an update function,
+  draw it in a view.
+- **A value that can be worked out from the state.** Don't store it: write a selector in
+  `src/state/state-selectors.ts`.
+- **A rule about items** (names, order, what can be moved where): `src/domain/item-tree.ts`.
+- **Something that needs a timer, a measurement, or the browser outside of drawing.** A service, in
+  `src/services/`, started in `start-application.ts`.
+- **A new kind of item, or a kind offered by another layer.** `src/domain/item-kinds.ts` and
+  `src/domain/layers.ts`; its icon is a `<symbol>` in `prototype.html`.
 
 ## The rules that keep it simple
 
-- Only `update` decides what the state becomes. Views never keep data between two draws.
-- `update` and `tree.ts` never touch the page, and never change the object they are given.
-- Views don't touch the page either: they build elements, and `patch` puts them in.
+- Only the update functions decide what the state becomes. Views keep no data between two drawings.
+- The update functions and the domain never touch the page, and never change the object they are given.
+  When nothing changes they return the very same object: that is how the store knows not to redraw.
+- Views do not touch the page either: they build elements, and the page rendering service puts them in.
 - What the page already knows stays in the page: the text in the name input is read when Enter is pressed.
-- When `update` wants the keyboard focus somewhere, it says so in the state (`focus`), and `start.ts` moves it.
-- Sizes are the stylesheet's to decide. `start.ts` measures them into the state; nothing else reads the page.
+- When an update function wants the keyboard focus somewhere, it says so in the state (`focusRequest`),
+  and the keyboard focus service moves it.
+- Sizes are the stylesheet's to decide. The panel width measuring service reads them into the state;
+  nothing else measures the page.
+- An element that comes and goes among elements that stay has an `id`: that is how the page updater
+  tells them apart (see [src/dom/README.md](src/dom/README.md)).
 
 ## Tests
 
-- `src/tree.test.ts` and `src/update.test.ts` test the rules, with no page at all. Most behavior is tested here.
-- `src/start.test.ts` runs the whole loop on a simulated page (jsdom): which actions the views send, and focus.
-- `tests/*.spec.ts` use the real page in Chromium: layout, real dragging, screenshots.
-  `npm run test:update-snapshots` redoes the screenshots after a change of looks that is meant.
+| Where | What they test | How |
+| --- | --- | --- |
+| `src/domain/item-tree.test.ts` | The rules about items: order, names, moves. | Pure functions, no page. |
+| `src/state/update-application-state.test.ts` | What every action does to the state, and the selectors. **Most behavior is tested here.** | Pure functions, no page. |
+| `src/state/store.test.ts` | The store. | With a number as the state. |
+| `src/dom/update-element-in-page.test.ts` | Building elements and updating the page. | On jsdom's simulated page. |
+| `src/start-application.test.ts` | The whole loop: which actions the views dispatch, and that the page and the focus follow the state. | On jsdom's simulated page. |
+| `tests/*.spec.ts` | What only a real browser can show: layout, real dragging, screenshots. | Chromium, through Playwright. See [tests/README.md](tests/README.md). |
 
-What is left to do is in [TODO.md](TODO.md).
+A rule is tested at the lowest level that can show it: in the update tests if it is about the state,
+on the simulated page if it is about which events lead to which actions, in the browser only if it is
+about what the browser does.
+
+## Tools
+
+| File | What it configures |
+| --- | --- |
+| `package.json` | The commands above. There are development dependencies only. |
+| `tsconfig.json` | TypeScript, with the strict options on. |
+| `.oxlintrc.json` | The linter (oxlint). |
+| `vite.config.ts` | The dev server and the build (Vite), and where the unit tests are (Vitest). |
+| `playwright.config.ts` | The end-to-end tests: one browser, the dev server they run against, how screenshots are compared. |

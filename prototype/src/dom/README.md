@@ -1,0 +1,101 @@
+# `src/dom/` — building elements, and updating the page from them
+
+The tools the views and the page rendering service use to work with the page's elements (the DOM).
+
+**Rules of this folder**
+
+- It imports nothing from the other folders. It knows nothing about SchemaDesk: no layer, no tree,
+  no state. It could be used as it is for any other page.
+- It has no state of its own, apart from the table that says which listeners each element has.
+
+| File | In one sentence |
+| --- | --- |
+| [`build-elements.ts`](#build-elementsts) | Builds an element in one expression, and gives elements their event listeners. |
+| [`update-element-in-page.ts`](#update-element-in-pagets) | Makes an element of the page match a freshly built one, changing only what differs. |
+| [`keyboard-events.ts`](#keyboard-eventsts) | Reads which key a keyboard event is about. |
+| `update-element-in-page.test.ts` | The tests of the first two files, on jsdom's simulated page. |
+
+---
+
+## `build-elements.ts`
+
+### Building
+
+```ts
+htmlElement('button', { type: 'button', class: 'primary' }, 'Save')
+// builds   <button type="button" class="primary">Save</button>
+```
+
+| Export | What it is |
+| --- | --- |
+| `htmlElement(tagName, attributes?, ...children)` | Builds an HTML element with its attributes and its children. |
+| `svgElement(tagName, attributes?, ...children)` | The same for an SVG element. (SVG elements must be created in another way, or the browser does not draw them.) |
+| `ElementAttributes` | The attributes: names and values. A value of `false`, `null` or `undefined` leaves the attribute out. |
+| `ElementChild` | A child: an element, a string (which becomes text), or `false`, `null` or `undefined`, which are left out. An array given as a child is flattened, so the result of `someList.map(...)` can be passed as one child. |
+| `joinClassNames(...classNames)` | Joins the class names that apply into one `class` value, leaving out the ones that are `false`. |
+
+Leaving out what is `false` is what lets a view write a condition right where the thing is built:
+
+```ts
+htmlElement('li', { 'aria-expanded': isFolder(item) && String(item.isExpanded) },
+    isFolder(item) && iconView('chevron'))
+```
+
+### Event listeners
+
+| Export | What it does |
+| --- | --- |
+| `withEventListeners(element, listeners)` | Gives an element its listeners (`{ click: …, keydown: … }`) and returns the same element. |
+| `EventListenersByEventType` | The type of that object: for each type of event, the function to call. |
+| `getEventListeners(element)` | The listeners that were given to an element. |
+| `replaceEventListeners(element, newEventListeners)` | Replaces all the listeners of an element by others. |
+
+**Why listeners are not attached with `addEventListener` directly.** Elements stay in the page from one
+drawing to the next, but their listeners must not: each was written by a view for one particular state.
+The browser gives no way to list or remove the listeners already on an element. So the listeners of
+every element are kept in a table, and each element gets one real listener per type of event, which
+looks up in the table what to do right now. `updateElementInPage` can then hand the listeners of a
+freshly built element to the element in the page that it stands for.
+
+---
+
+## `update-element-in-page.ts`
+
+`updateElementInPage(elementInPage, wantedElement)` changes an element that is in the page until it is
+the same as a freshly built one: same attributes, same listeners, same children, at every depth.
+
+**Why it exists.** The views build the whole page again every time the state changes. Replacing the old
+elements by the new ones would lose everything that lives in the elements and not in the state: the
+keyboard focus, the text being typed, the scroll position, a drag in progress. So the old elements stay,
+and only what differs is changed. (The technique is often called "patching" or "DOM diffing".)
+
+**How an element in the page is matched with a wanted one:**
+
+- If the wanted element has an `id`: with the child in the page that has the same id and the same tag,
+  wherever it is among its siblings.
+- If it has no `id`: with the child at the same position, if that child has the same tag and no id.
+
+An element that is matched is kept and brought up to date. One that is not is built anew, and whatever
+the old one held is lost.
+
+**The rule this gives the views: an element that comes and goes among elements that stay needs an `id`,
+and so do the children of a list that reorders.** The items of a tree and the tabs have one. So does
+a message that appears above a list for a moment: without an id, when it goes away, the list that
+followed would be compared with the message (same position, another tag), not matched, and built again
+from nothing.
+
+The wanted element is used up: its new children are moved into the page, so it must not be used again.
+
+---
+
+## `keyboard-events.ts`
+
+`getKeyPressedWithoutModifiers(event)` returns the key that was pressed (`'ArrowDown'`, `'Enter'`, ...),
+or `undefined` if it was pressed together with Ctrl, Alt or the Meta key.
+
+Those combinations belong to the browser and to the operating system (Alt+ArrowLeft goes back a page).
+The application's own keys must not take them over. So the listeners for the keys that move around
+(in a tree, in a row of tabs, on the resize handle) read the key through this function, and do nothing
+when they get `undefined`.
+
+The name input does not use it: there, Enter and Escape mean the same whatever else is held.

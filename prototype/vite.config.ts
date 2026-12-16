@@ -16,7 +16,7 @@ export default defineConfig({
     },
     build: {
         // The page is prototype.html, not Vite's default index.html
-        rollupOptions: {
+        rolldownOptions: {
             input: 'prototype.html',
         },
     },

@@ -66,7 +66,7 @@ const nameComparer = new Intl.Collator(undefined, { sensitivity: 'accent' });
 export function childrenOf(items: Items, folder: FolderId): { folders: Folder[]; entries: Entry[] } {
     const children = Object.values(items)
         .filter(item => item.parent === folder)
-        .sort((a, b) => collator.compare(a.name, b.name));
+        .toSorted((a, b) => collator.compare(a.name, b.name));
     return {
         folders: children.filter(isFolder),
         entries: children.filter((item): item is Entry => !isFolder(item)),

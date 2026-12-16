@@ -191,7 +191,8 @@ function nameInput(naming: Naming, { layer, dispatch }: TreeContext): HTMLElemen
         },
         input: () => dispatch({ type: 'nameEdited', layer }),
         blur: event => {
-            const input = event.currentTarget as HTMLElement;
+            // The input in the page; `input` above is the description that patch() made it from
+            const inPage = event.currentTarget as HTMLElement;
             if (!document.hasFocus()) {
                 return; // switching to another window doesn't cancel
             }
@@ -199,7 +200,7 @@ function nameInput(naming: Naming, { layer, dispatch }: TreeContext): HTMLElemen
             // would move the rows below it from under the pointer, and the click would miss what was pressed
             afterPress(() => {
                 // Not if the input went away meanwhile, or got the focus back (its own "+" button was clicked)
-                if (input.isConnected && document.activeElement !== input) {
+                if (inPage.isConnected && document.activeElement !== inPage) {
                     dispatch({ type: 'namingCancelled', layer, restoreFocus: false });
                 }
             });

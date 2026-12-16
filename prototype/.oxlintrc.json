@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Type errors are the compiler's business (npm run typecheck); this catches what types don't:
+  // code that is wrong or suspicious though it compiles.
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    // A helper used by one group of tests reads best inside that group
+    "unicorn/consistent-function-scoping": "off",
+    // The tests only ask whether a mock was called
+    "vitest/require-mock-type-parameters": "off"
+  },
+  "ignorePatterns": ["dist", "test-results", "playwright-report"]
+}

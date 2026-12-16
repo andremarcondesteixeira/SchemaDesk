@@ -8,6 +8,8 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
+  // A test.only left in by mistake must not let the rest of the suite go unrun where nobody is watching
+  forbidOnly: !!process.env.CI,
   reporter: 'list',
   webServer: {
     command: 'npx vite',

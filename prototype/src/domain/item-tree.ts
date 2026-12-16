@@ -201,14 +201,25 @@ export function isItemInsideOrSameAs(itemsById: ItemsById, itemId: ParentFolderI
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * Decides whether two names are "the same name". They are when they differ at most by upper and lower case:
- * "order" and "Order" are the same, "Cafe" and "Café" are not.
+ * Whether two names are "the same name": whether they differ at most by upper and lower case.
+ * "order" and "Order" are the same name; "Cafe" and "Café" are two names.
  *
- * Names are compared as text, not character by character. The same letter can be stored in two ways
- * (é as one character, or as e followed by a separate accent character); to the user both are the same name,
- * so both must be treated as the same name here.
+ * Two things are done to each name before the two are compared:
+ *
+ *   - `toLowerCase()` removes the difference between upper and lower case.
+ *   - `normalize('NFC')` gives every letter a single way of being stored. The same letter can be stored
+ *     in two ways (é as one character, or as e followed by a separate accent character); what the user
+ *     typed and sees is the same name either way, so it must count as the same name here.
+ *
+ * Everything else makes two names different, on purpose. The browser's own comparison of text
+ * (`Intl.Collator`) is not used here: it also treats as equal some characters that only resemble each other
+ * (the two Japanese syllabaries, "2" and "²"), and what it treats as equal changes with the language
+ * of the browser, so a name could be accepted on one computer and refused on another.
  */
-const nameClashCollator = new Intl.Collator(undefined, { sensitivity: 'accent' });
+function areNamesTheSame(firstName: string, secondName: string): boolean {
+    const getFormToCompare = (name: string) => name.toLowerCase().normalize('NFC');
+    return getFormToCompare(firstName) === getFormToCompare(secondName);
+}
 
 /**
  * Why a name can't be given to an item in a folder, as a sentence to show the user.
@@ -224,7 +235,7 @@ export function getNameErrorMessage(itemsById: ItemsById, parentFolderId: Parent
         return 'Enter a name.';
     }
     const isNameAlreadyUsedInFolder = Object.values(itemsById).some(item =>
-        item.parentFolderId === parentFolderId && nameClashCollator.compare(item.name, name) === 0);
+        item.parentFolderId === parentFolderId && areNamesTheSame(item.name, name));
     return isNameAlreadyUsedInFolder ? getNameAlreadyExistsMessage(name) : null;
 }
 

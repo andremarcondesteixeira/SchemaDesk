@@ -158,6 +158,15 @@ describe('getNameErrorMessage', () => {
         expect(getNameErrorMessage(itemsById, TOP_OF_TREE, 'Cafe')).toBeNull();
     });
 
+    it('accepts names that only resemble one already used', () => {
+        // Each pair is "equal" for the browser's own comparison of text in some language, or in all of them
+        const itemsById = createItemsById(createEntry('かな'), createEntry('Item 2'), createEntry('ab'));
+        expect(getNameErrorMessage(itemsById, TOP_OF_TREE, 'カナ')).toBeNull(); // the same syllables in the other syllabary
+        expect(getNameErrorMessage(itemsById, TOP_OF_TREE, 'Item ²')).toBeNull();
+        expect(getNameErrorMessage(itemsById, TOP_OF_TREE, 'a​b')).toBeNull(); // an invisible character between the two
+        expect(getNameErrorMessage(itemsById, TOP_OF_TREE, 'ａｂ')).toBeNull(); // full-width letters
+    });
+
     it('accepts a name used in another folder', () => {
         expect(getNameErrorMessage(NESTED_ITEMS, 'Outer', 'Top')).toBeNull();
         expect(getNameErrorMessage(NESTED_ITEMS, TOP_OF_TREE, 'Nested')).toBeNull();

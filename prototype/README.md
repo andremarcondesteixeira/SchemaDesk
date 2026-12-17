@@ -251,7 +251,7 @@ drawings of the icons (as SVG `<symbol>`s, which the icon views refer to by name
 - **A value that can be worked out from the state.** Don't store it: write a selector in
   `src/state/state-selectors.ts`.
 - **A business rule** (names, order, what a new item is like, what can be moved where, what happens to
-  what was not saved): `src/domain/item-tree.ts`, never an update function.
+  what was not saved): `src/domain/*`, never an update function.
 - **Something that needs a timer, a measurement, or the browser outside of drawing.** A service. If a
   change of the state makes it do its job, it goes in `src/services/state-following/`; if the browser
   does, in `src/services/browser-listening/`; if both do, it is two services. Add its start function to

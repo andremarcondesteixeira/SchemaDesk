@@ -37,8 +37,8 @@ htmlElement('button', { type: 'button', class: 'primary' }, 'Save')
 Leaving out what is `false` is what lets a view write a condition right where the thing is built:
 
 ```ts
-htmlElement('li', { 'aria-expanded': isFolder(item) && String(item.isExpanded) },
-    isFolder(item) && iconView('chevron'))
+htmlElement('li', { 'aria-expanded': isFolder(treeItem) && String(treeItem.isExpanded) },
+    isFolder(treeItem) && iconView('chevron'))
 ```
 
 ### Event listeners
@@ -79,7 +79,7 @@ An element that is matched is kept and brought up to date. One that is not is bu
 the old one held is lost.
 
 **The rule this gives the views: an element that comes and goes among elements that stay needs an `id`,
-and so do the children of a list that reorders.** The items of a tree and the tabs have one. So does
+and so do the children of a list that reorders.** The tree items and the tabs have one. So does
 a message that appears above a list for a moment: without an id, when it goes away, the list that
 followed would be compared with the message (same position, another tag), not matched, and built again
 from nothing.

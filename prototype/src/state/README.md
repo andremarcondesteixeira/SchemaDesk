@@ -40,25 +40,25 @@ Types only, and the starting value. No logic.
 | `measuredPanelWidths` | The widths the panels really have on screen (`navigationPanel`, `bothPanels`); `null` until measured. |
 | `resizeHandleDrag` | The drag of the resize handle in progress (`pointerXAtStart`, `navigationPanelWidthAtStart`), or `null`. |
 | `focusRequest` | Where the last action wants the keyboard focus (`{ elementId }`), or `null`. A new object for every request, even for the same element: that is how the keyboard focus service tells a new request from an old one. |
-| `nextItemNumber` | The number the next new item gets in its id (`item-1`, `item-2`, ...). Never reused. |
+| `nextTreeItemNumber` | The number the next new tree item gets in its id (`tree-item-1`, `tree-item-2`, ...). Never reused. |
 
 ### `TreeState` — the state of one layer's tree
 
 | Property | What it says |
 | --- | --- |
-| `itemsById` | Every item of the tree (see [src/domain/README.md](../domain/README.md#item-treets)). |
-| `highlightedItemId` | The item drawn with a highlighted background: the entry of the selected tab, or the item clicked last. |
-| `currentItemId` | The item the keyboard focus was on last. The Tab key stops on it, and new items go into its folder. |
-| `newItemBeingNamed` | The item the user is typing a name for (`itemKind`, `parentFolderId`, `errorMessage`), or `null`. The text being typed is not here: it stays in the page's input. |
-| `itemDrag` | The drag in progress (`draggedItemId`, `destinationFolderIdUnderPointer`), or `null`. |
+| `treeItemsById` | Every tree item of the tree (see [src/domain/README.md](../domain/README.md#tree-itemsts)). |
+| `highlightedTreeItemId` | The tree item drawn with a highlighted background: the entry of the selected tab, or the item clicked last. |
+| `currentTreeItemId` | The tree item the keyboard focus was on last. The Tab key stops on it, and new items go into its folder. |
+| `newTreeItemBeingNamed` | The tree item the user is typing a name for (`treeItemKind`, `parentFolderId`, `errorMessage`), or `null`. The text being typed is not here: it stays in the page's input. |
+| `treeItemDrag` | The drag in progress (`draggedTreeItemId`, `destinationFolderIdUnderPointer`), or `null`. |
 | `refusedDrop` | The refused drop to explain (`refusingFolderId`, `explanation`), or `null`. It outlives the drag, so that the user has time to read it. |
 
 ### Other exports
 
 | Export | What it is |
 | --- | --- |
-| `NewItemBeingNamed`, `ItemDrag`, `RefusedDrop`, `MeasuredPanelWidths`, `ResizeHandleDrag`, `FocusRequest` | The types of the properties above. |
-| `POINTER_OUTSIDE_TREE` | The value of `ItemDrag.destinationFolderIdUnderPointer` while the dragged item is not over the tree. It is `undefined`, because `null` already means the root folder. |
+| `NewTreeItemBeingNamed`, `TreeItemDrag`, `RefusedDrop`, `MeasuredPanelWidths`, `ResizeHandleDrag`, `FocusRequest` | The types of the properties above. |
+| `POINTER_OUTSIDE_TREE` | The value of `TreeItemDrag.destinationFolderIdUnderPointer` while the dragged tree item is not over the tree. It is `undefined`, because `null` already means the root folder. |
 | `INITIAL_APPLICATION_STATE` | The state the application starts with: the Schema layer selected, both trees empty, no tab open. |
 
 ---
@@ -66,9 +66,9 @@ Types only, and the starting value. No logic.
 ## `actions.ts`
 
 An **action** is a small object that says what happened. It has a `type`, and whatever else is needed
-to know what happened: `{ type: 'entryTabClosed', entryId: 'item-3' }`.
+to know what happened: `{ type: 'entryTabClosed', entryId: 'tree-item-3' }`.
 
-An action says **what happened, not what to do about it**: `addItemButtonPressed`, not `showNameInput`.
+An action says **what happened, not what to do about it**: `addTreeItemButtonPressed`, not `showNameInput`.
 The views report; the update functions decide.
 
 | Export | What it is |
@@ -85,20 +85,20 @@ The views report; the update functions decide.
 | --- | --- | --- |
 | `layerTabSelected` | a layer's tab is clicked | `selectLayer` |
 | `layerTabNavigationKeyPressed` | an arrow key, Home or End is pressed on a layer tab | `selectLayerReachedByNavigationKey` |
-| `addItemButtonPressed` | a "+" button is pressed | `startNamingNewItem` |
-| `newItemNameEdited` | the text in the name input changes | `clearNewItemNameError` |
-| `newItemNameSubmitted` | Enter is pressed in the name input | `addItemWithSubmittedName` |
-| `newItemNamingCancelled` | Escape is pressed in the name input, or the user leaves the input (reported by the name input leaving service) | `cancelNamingNewItem` |
+| `addTreeItemButtonPressed` | a "+" button is pressed | `startNamingNewTreeItem` |
+| `newTreeItemNameEdited` | the text in the name input changes | `clearNewTreeItemNameError` |
+| `newTreeItemNameSubmitted` | Enter is pressed in the name input | `addTreeItemWithSubmittedName` |
+| `newTreeItemNamingCancelled` | Escape is pressed in the name input, or the user leaves the input (reported by the name input leaving service) | `cancelNamingNewTreeItem` |
 | `treeItemFocused` | a tree item gets the keyboard focus | `makeTreeItemCurrent` |
 | `treeItemActivated` | a tree item's row is clicked, or Enter or Space is pressed on the item | `activateTreeItem` |
 | `treeNavigationKeyPressed` | an arrow key, Home or End is pressed on a tree item | `navigateTreeWithKey` |
-| `treeEmptySpaceClicked` | the tree is clicked where there is no item | `clearCurrentAndHighlightedItems` |
-| `itemDragStarted` | the user starts dragging a tree item's row | `startItemDrag` |
-| `itemDraggedOverFolder` | the dragged item is over a place of the tree | `moveItemDragOverFolder` |
-| `itemDraggedOutOfTree` | the dragged item leaves the tree | `moveItemDragOutOfTree` |
-| `itemDragRestedOnClosedFolder` | the dragged item has stayed on a closed folder for a moment (from a service's timer) | `expandFolderUnderDraggedItem` |
-| `itemDroppedOnFolder` | the dragged item is released where a drop is allowed | `dropDraggedItemIntoFolder` |
-| `itemDragEnded` | the drag is over, however it ended | `endItemDrag` |
+| `treeEmptySpaceClicked` | the tree is clicked where there is no tree item | `clearCurrentAndHighlightedTreeItems` |
+| `treeItemDragStarted` | the user starts dragging a tree item's row | `startTreeItemDrag` |
+| `treeItemDraggedOverFolder` | the dragged tree item is over a place of the tree | `moveTreeItemDragOverFolder` |
+| `treeItemDraggedOutOfTree` | the dragged tree item leaves the tree | `moveTreeItemDragOutOfTree` |
+| `treeItemDragRestedOnClosedFolder` | the dragged tree item has stayed on a closed folder for a moment (from a service's timer) | `expandFolderUnderDraggedTreeItem` |
+| `treeItemDroppedOnFolder` | the dragged tree item is released where a drop is allowed | `dropDraggedTreeItemIntoFolder` |
+| `treeItemDragEnded` | the drag is over, however it ended | `endTreeItemDrag` |
 | `entryTabSelected` | an entry's tab is clicked | `selectEntryTab` |
 | `entryTabNavigationKeyPressed` | an arrow key, Home or End is pressed on an entry tab | `selectEntryTabReachedByNavigationKey` |
 | `entryTabClosed` | a tab's close button is clicked, or Delete or Backspace is pressed on the tab | `closeEntryTab` |
@@ -136,9 +136,9 @@ several facts put together. Keeping the answers out of the state means they can 
 | Selector | What it answers |
 | --- | --- |
 | `getOpenEntries(state)` | The entries that have a tab, in the order of the tabs. (The state only has their ids; the entries are in the trees.) |
-| `getIdOfClosedFolderUnderDraggedItem(treeState)` | The closed folder that a dragged item is resting on, which the folder auto-opening service will open; `null` for none. |
-| `getDropTargetFolderId(treeState)` | The folder that would take the dragged item if it were dropped now: the one the tree outlines. `NO_DROP_TARGET` when a drop would do nothing. |
-| `getRefusedDropToShow(treeState)` | The refused drop that the tree must show now. It is `treeState.refusedDrop`, except while the dragged item is outside the tree, where it is `null`. |
+| `getIdOfClosedFolderUnderDraggedTreeItem(treeState)` | The closed folder that a dragged tree item is resting on, which the folder auto-opening service will open; `null` for none. |
+| `getDropTargetFolderId(treeState)` | The folder that would take the dragged tree item if it were dropped now: the one the tree outlines. `NO_DROP_TARGET` when a drop would do nothing. |
+| `getRefusedDropToShow(treeState)` | The refused drop that the tree must show now. It is `treeState.refusedDrop`, except while the dragged tree item is outside the tree, where it is `null`. |
 | `getIdOfTreeItemReachableWithTabKey(treeState)` | The one tree item that the Tab key stops on: the current item if it can be seen, otherwise the first item. |
 
 `NO_DROP_TARGET` is `undefined`: it can't be `null`, which is `ROOT_FOLDER`, a real place to drop.
@@ -195,14 +195,14 @@ to the element it builds. Both build the id with the same function from this fil
 | `NO_ENTRY_OPEN_MESSAGE_ID` | The message shown in the main panel when no entry is open. | `No-Entry-Open` |
 | `getLayerTabId(layer)` | A layer's tab. | `Schema-Tab` |
 | `getFolderTreeId(layer)` | The element around a layer's tree. | `Schema-Tree` |
-| `getAddItemButtonId(layer, itemKind)` | A "+" button. | `Schema-Add-composite` |
-| `getNewItemNameInputId(layer)` | The input where a new item is named. | `Schema-Tree-new-item` |
-| `getNewItemNameErrorId(layer)` | The message under that input. | `Schema-Tree-new-item-error` |
-| `getNewItemNameInputRowId(layer, itemKind)` | The row that holds the input. The kind is in the id so that pressing another "+" button gives a new row, with an empty input. | `Schema-Tree-new-item-composite-row` |
+| `getAddTreeItemButtonId(layer, treeItemKind)` | A "+" button. | `Schema-Add-composite` |
+| `getNewTreeItemNameInputId(layer)` | The input where a new tree item is named. | `Schema-Tree-new-tree-item` |
+| `getNewTreeItemNameErrorId(layer)` | The message under that input. | `Schema-Tree-new-tree-item-error` |
+| `getNewTreeItemNameInputRowId(layer, treeItemKind)` | The row that holds the input. The kind is in the id so that pressing another "+" button gives a new row, with an empty input. | `Schema-Tree-new-tree-item-composite-row` |
 | `getRefusedDropExplanationId(layer)` | The explanation of a refused drop. | `Schema-Refused-Drop-Explanation` |
-| `getTreeItemElementId(itemId)` | A tree item. It is the item's own id. | `item-3` |
-| `getEntryTabId(entryId)` | An entry's tab. | `item-3-Tab` |
-| `getEntryTabWithCloseButtonId(entryId)` | The element that holds an entry's tab and its close button. | `item-3-Tab-With-Close-Button` |
+| `getTreeItemElementId(treeItemId)` | A tree item. It is the item's own id. | `tree-item-3` |
+| `getEntryTabId(entryId)` | An entry's tab. | `tree-item-3-Tab` |
+| `getEntryTabWithCloseButtonId(entryId)` | The element that holds an entry's tab and its close button. | `tree-item-3-Tab-With-Close-Button` |
 | `getTabPanelId(tabId)` | The panel that a tab shows. | `Schema-Tab-Content` |
 
 The ids are also how the page updater recognizes an element from one drawing to the next

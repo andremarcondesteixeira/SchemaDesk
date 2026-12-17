@@ -18,19 +18,19 @@ import type { Action } from './actions';
 import type { ApplicationState } from './application-state';
 import { closeEntryTab, selectEntryTab, selectEntryTabReachedByNavigationKey } from './updates/entry-tab-updates';
 import {
-    clearRefusedDropExplanations, dropDraggedItemIntoFolder, endItemDrag, expandFolderUnderDraggedItem,
-    moveItemDragOutOfTree, moveItemDragOverFolder, startItemDrag,
-} from './updates/item-drag-updates';
+    clearRefusedDropExplanations, dropDraggedTreeItemIntoFolder, endTreeItemDrag, expandFolderUnderDraggedTreeItem,
+    moveTreeItemDragOutOfTree, moveTreeItemDragOverFolder, startTreeItemDrag,
+} from './updates/tree-item-drag-updates';
 import { selectLayer, selectLayerReachedByNavigationKey } from './updates/layer-tab-updates';
 import {
-    addItemWithSubmittedName, cancelNamingNewItem, clearNewItemNameError, startNamingNewItem,
-} from './updates/new-item-naming-updates';
+    addTreeItemWithSubmittedName, cancelNamingNewTreeItem, clearNewTreeItemNameError, startNamingNewTreeItem,
+} from './updates/new-tree-item-naming-updates';
 import {
     endResizeHandleDrag, recordMeasuredPanelWidths, resizeNavigationPanelToFollowPointer,
     resizeNavigationPanelWithKey, startResizeHandleDrag,
 } from './updates/panel-resize-updates';
 import {
-    activateTreeItem, clearCurrentAndHighlightedItems, makeTreeItemCurrent, navigateTreeWithKey,
+    activateTreeItem, clearCurrentAndHighlightedTreeItems, makeTreeItemCurrent, navigateTreeWithKey,
 } from './updates/tree-item-updates';
 
 /**
@@ -40,21 +40,21 @@ import {
  * Every action removes it, except the ones listed here, which are of two sorts:
  *
  *   - the steps of dragging a tree item. Each decides for itself what happens to the explanation
- *     (see updates/item-drag-updates.ts).
+ *     (see updates/tree-item-drag-updates.ts).
  *   - what happens without the user doing something new, and may well happen right after a drop was refused:
  *     the browser laid the panels out again, or the name input gave up a name because the drag that
  *     has just ended took the keyboard focus away from it.
  */
 const ACTION_TYPES_THAT_KEEP_REFUSED_DROP_EXPLANATION: ReadonlySet<Action['type']> = new Set([
-    'itemDragStarted',
-    'itemDraggedOverFolder',
-    'itemDraggedOutOfTree',
-    'itemDragRestedOnClosedFolder',
-    'itemDroppedOnFolder',
-    'itemDragEnded',
+    'treeItemDragStarted',
+    'treeItemDraggedOverFolder',
+    'treeItemDraggedOutOfTree',
+    'treeItemDragRestedOnClosedFolder',
+    'treeItemDroppedOnFolder',
+    'treeItemDragEnded',
 
     'panelWidthsMeasured',
-    'newItemNamingCancelled',
+    'newTreeItemNamingCancelled',
 ]);
 
 /** Returns the state that follows `state` when `action` happens. See the top of this file. */
@@ -76,39 +76,39 @@ function handleAction(state: ApplicationState, action: Action): ApplicationState
         case 'layerTabNavigationKeyPressed':
             return selectLayerReachedByNavigationKey(state, action.direction);
 
-        // ----- Naming a new item (updates/new-item-naming-updates.ts) -----
-        case 'addItemButtonPressed':
-            return startNamingNewItem(state, action.layer, action.itemKind);
-        case 'newItemNameEdited':
-            return clearNewItemNameError(state, action.layer);
-        case 'newItemNameSubmitted':
-            return addItemWithSubmittedName(state, action.layer, action.name);
-        case 'newItemNamingCancelled':
-            return cancelNamingNewItem(state, action.layer, action.returnFocusToAddItemButton);
+        // ----- Naming a new tree item (updates/new-tree-item-naming-updates.ts) -----
+        case 'addTreeItemButtonPressed':
+            return startNamingNewTreeItem(state, action.layer, action.treeItemKind);
+        case 'newTreeItemNameEdited':
+            return clearNewTreeItemNameError(state, action.layer);
+        case 'newTreeItemNameSubmitted':
+            return addTreeItemWithSubmittedName(state, action.layer, action.name);
+        case 'newTreeItemNamingCancelled':
+            return cancelNamingNewTreeItem(state, action.layer, action.returnFocusToAddTreeItemButton);
 
-        // ----- The items of a tree (updates/tree-item-updates.ts) -----
+        // ----- The tree items of a tree (updates/tree-item-updates.ts) -----
         case 'treeItemFocused':
-            return makeTreeItemCurrent(state, action.layer, action.itemId);
+            return makeTreeItemCurrent(state, action.layer, action.treeItemId);
         case 'treeItemActivated':
-            return activateTreeItem(state, action.layer, action.itemId);
+            return activateTreeItem(state, action.layer, action.treeItemId);
         case 'treeNavigationKeyPressed':
-            return navigateTreeWithKey(state, action.layer, action.fromItemId, action.direction);
+            return navigateTreeWithKey(state, action.layer, action.fromTreeItemId, action.direction);
         case 'treeEmptySpaceClicked':
-            return clearCurrentAndHighlightedItems(state, action.layer);
+            return clearCurrentAndHighlightedTreeItems(state, action.layer);
 
-        // ----- Dragging a tree item (updates/item-drag-updates.ts) -----
-        case 'itemDragStarted':
-            return startItemDrag(state, action.layer, action.itemId);
-        case 'itemDraggedOverFolder':
-            return moveItemDragOverFolder(state, action.layer, action.destinationFolderId);
-        case 'itemDraggedOutOfTree':
-            return moveItemDragOutOfTree(state, action.layer);
-        case 'itemDragRestedOnClosedFolder':
-            return expandFolderUnderDraggedItem(state, action.layer, action.folderId);
-        case 'itemDroppedOnFolder':
-            return dropDraggedItemIntoFolder(state, action.layer, action.destinationFolderId);
-        case 'itemDragEnded':
-            return endItemDrag(state, action.layer, action.endedInsideTree);
+        // ----- Dragging a tree item (updates/tree-item-drag-updates.ts) -----
+        case 'treeItemDragStarted':
+            return startTreeItemDrag(state, action.layer, action.treeItemId);
+        case 'treeItemDraggedOverFolder':
+            return moveTreeItemDragOverFolder(state, action.layer, action.destinationFolderId);
+        case 'treeItemDraggedOutOfTree':
+            return moveTreeItemDragOutOfTree(state, action.layer);
+        case 'treeItemDragRestedOnClosedFolder':
+            return expandFolderUnderDraggedTreeItem(state, action.layer, action.folderId);
+        case 'treeItemDroppedOnFolder':
+            return dropDraggedTreeItemIntoFolder(state, action.layer, action.destinationFolderId);
+        case 'treeItemDragEnded':
+            return endTreeItemDrag(state, action.layer, action.endedInsideTree);
 
         // ----- The entry tabs (updates/entry-tab-updates.ts) -----
         case 'entryTabSelected':

@@ -81,7 +81,7 @@ until then the stylesheet's default applies.
 | --- | --- |
 | clicks a layer's tab | `layerTabSelected` |
 | presses an arrow key, Home or End on a layer tab | `layerTabNavigationKeyPressed` |
-| presses a "+" button | `addItemButtonPressed` |
+| presses a "+" button | `addTreeItemButtonPressed` |
 
 A "+" button ignores the repeats of a held Enter key: after a name is accepted the focus comes back to
 the button, and a key still held would press it again and again.
@@ -97,37 +97,37 @@ same view.
 <div class="folder-tree">                    the element around the tree
   <div class="…refused-drop-explanation">    only while the root folder refuses a drop
   <ul role="tree">                           the tree itself
-    <li role="treeitem">                     one item
+    <li role="treeitem">                     one tree item
       <div class="folder-tree--row">         its row: chevron, icon, name, unsaved dot
       <div class="…refused-drop-explanation">  only while this folder refuses a drop
       <ul role="group">                      for an open folder: what it contains, the same way
 ```
 
-While the tree has no item, a message is shown in place of the `<ul>`. While a new item is being named,
+While the tree has no tree item, a message is shown in place of the `<ul>`. While a new item is being named,
 an input row is shown where the item will be. An open folder with nothing in it shows "Empty".
 
 The tree follows the ARIA "tree view" pattern: the roles above, `aria-expanded`, `aria-selected`, and
-one item only that the Tab key stops on, the others being reached with the arrow keys.
+one tree item only that the Tab key stops on, the others being reached with the arrow keys.
 
 | The user... | Action dispatched |
 | --- | --- |
-| puts the keyboard focus on an item | `treeItemFocused` |
-| clicks a row, or presses Enter or Space on an item | `treeItemActivated` |
-| presses an arrow key, Home or End on an item | `treeNavigationKeyPressed` |
-| clicks the tree where there is no item | `treeEmptySpaceClicked` |
-| edits the text of the name input | `newItemNameEdited` |
-| presses Enter in the name input | `newItemNameSubmitted` |
-| presses Escape in the name input | `newItemNamingCancelled` |
-| leaves the name input by clicking or tabbing elsewhere | `newItemNamingCancelled`, dispatched by the name input leaving service, not by this view |
-| starts dragging a row | `itemDragStarted` |
-| drags over an item, or over the tree's empty space | `itemDraggedOverFolder` |
-| drags out of the tree | `itemDraggedOutOfTree` |
-| releases the item where a drop is allowed | `itemDroppedOnFolder` |
-| ends the drag, in any way | `itemDragEnded` |
+| puts the keyboard focus on a tree item | `treeItemFocused` |
+| clicks a row, or presses Enter or Space on a tree item | `treeItemActivated` |
+| presses an arrow key, Home or End on a tree item | `treeNavigationKeyPressed` |
+| clicks the tree where there is no tree item | `treeEmptySpaceClicked` |
+| edits the text of the name input | `newTreeItemNameEdited` |
+| presses Enter in the name input | `newTreeItemNameSubmitted` |
+| presses Escape in the name input | `newTreeItemNamingCancelled` |
+| leaves the name input by clicking or tabbing elsewhere | `newTreeItemNamingCancelled`, dispatched by the name input leaving service, not by this view |
+| starts dragging a row | `treeItemDragStarted` |
+| drags over a tree item, or over the tree's empty space | `treeItemDraggedOverFolder` |
+| drags out of the tree | `treeItemDraggedOutOfTree` |
+| releases the tree item where a drop is allowed | `treeItemDroppedOnFolder` |
+| ends the drag, in any way | `treeItemDragEnded` |
 
 Things in this file that are not obvious, each explained where it is written:
 
-- The **row**, not the whole item, is what is dragged, and it is also what listens for the end of the
+- The **row**, not the whole tree item, is what is dragged, and it is also what listens for the end of the
   drag: the browser sends that event to the element that was dragged, even if it has left the page.
 - **"dragover" must be answered** with `preventDefault()` where a drop is allowed; that is how the
   browser knows to allow it.
@@ -136,7 +136,7 @@ Things in this file that are not obvious, each explained where it is written:
 - Keys that confirm a character composed with an **input method editor** (IME) are left alone.
 
 Private views of this file: `folderContentsViews`, `treeItemView`, `treeItemRowView`,
-`refusedDropExplanationView`, `newItemNameInputView`.
+`refusedDropExplanationView`, `newTreeItemNameInputView`.
 
 ---
 
@@ -202,7 +202,7 @@ says what happens, by passing functions.
 
 | Export | What it is |
 | --- | --- |
-| `IconName` | The names of the icons that exist: one per kind of item, plus `chevron`, `unsaved` and `close`. |
+| `IconName` | The names of the icons that exist: one per kind of tree item, plus `chevron`, `unsaved` and `close`. |
 | `iconView(iconName, additionalClassName?)` | An icon: a tiny `<svg>` that points at its drawing. Hidden from assistive technology, because what an icon says is always said in words too. |
 | `unsavedChangesIndicatorView()` | The dot next to the name of an entry that has unsaved changes. |
 

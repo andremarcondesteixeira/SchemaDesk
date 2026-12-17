@@ -1,6 +1,6 @@
 /**
  * What the end-to-end tests share: the `test` function they all use, functions that find the parts
- * of the page, and a few things a user does that many tests need (adding an item, dragging the handle).
+ * of the page, and a few things a user does that many tests need (adding a tree item, dragging the handle).
  *
  * These tests drive the real page in a real browser (Chromium, through Playwright). They find elements
  * the way a user or a screen reader does, by role and by accessible name, so that they do not depend on
@@ -50,13 +50,13 @@ export const test = baseTest.extend<{ errorsOnPage: string[] }>({
 
 export type Layer = 'Schema' | 'Data';
 
-/** The labels of the kinds of item that each layer's "+" buttons offer, in the order of the buttons. */
-export const ITEM_KIND_LABELS_BY_LAYER: Record<Layer, readonly [string, string, string]> = {
+/** The labels of the kinds of tree item that each layer's "+" buttons offer, in the order of the buttons. */
+export const TREE_ITEM_KIND_LABELS_BY_LAYER: Record<Layer, readonly [string, string, string]> = {
   Schema: ['Enumeration', 'Composite', 'Folder'],
   Data: ['Folder', 'Collection', 'Chart'],
 };
 
-/** The message that each layer shows in place of its tree while it has no item. */
+/** The message that each layer shows in place of its tree while it has no tree item. */
 export const EMPTY_TREE_MESSAGE_BY_LAYER: Record<Layer, string> = {
   Schema: 'No schema items yet.',
   Data: 'No data items yet.',
@@ -89,7 +89,7 @@ export async function selectLayer(page: Page, layer: Layer) {
 }
 
 /** One of a layer's "+" buttons, by the label of its kind: "+ Composite". */
-export const addItemButton = (page: Page, layer: Layer, kindLabel: string) =>
+export const addTreeItemButton = (page: Page, layer: Layer, kindLabel: string) =>
   layerTabPanel(page, layer).getByRole('button', { name: `+ ${kindLabel}` });
 
 /** The tree of a layer: the element with the role "tree". It only exists while the layer has something to show. */
@@ -97,55 +97,56 @@ export const layerTree = (page: Page, layer: Layer) => page.getByRole('tree', { 
 
 /**
  * The element around a layer's tree. Unlike `layerTree`, it is always there, and it also covers the empty
- * space below the items, the "no items yet" message, and the messages about names.
+ * space below the tree items, the "no items yet" message, and the messages about names.
  */
 export const folderTreeElement = (page: Page, layer: Layer) => page.locator(`#${layer}-Tree`);
 
-/** Every item of a layer's tree that is in the page, at any depth. */
+/** Every tree item of a layer's tree that is in the page, at any depth. */
 export const treeItems = (page: Page, layer: Layer) => layerTree(page, layer).getByRole('treeitem');
 
 const escapeForRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * A pattern that matches the accessible name of an item, whether it is unsaved or not:
+ * A pattern that matches the accessible name of a tree item, whether it is unsaved or not:
  * "Order, Composite" and "Order, Composite, unsaved".
  */
-export const accessibleItemNamePattern = (name: string, kindLabel: string) =>
+export const accessibleTreeItemNamePattern = (name: string, kindLabel: string) =>
   new RegExp(`^${escapeForRegExp(`${name}, ${kindLabel}`)}(, unsaved)?$`);
 
-/** The item of a layer's tree with this name and kind. */
+/** The tree item of a layer's tree with this name and kind. */
 export const treeItem = (page: Page, layer: Layer, name: string, kindLabel: string) =>
-  layerTree(page, layer).getByRole('treeitem', { name: accessibleItemNamePattern(name, kindLabel) });
+  layerTree(page, layer).getByRole('treeitem', { name: accessibleTreeItemNamePattern(name, kindLabel) });
 
 /**
  * The row of a tree item: the line with its icon and its name.
- * Tests click and drag the row, not the item: the item's element also contains everything inside an open
- * folder, so a click "on the item" could land on one of the items it contains.
+ * Tests click and drag the row, not the tree item: the item's element also contains everything inside an open
+ * folder, so a click "on the tree item" could land on one of the items it contains.
  */
 export const rowOfTreeItem = (treeItemLocator: Locator) => treeItemLocator.locator(':scope > .folder-tree--row');
 
-/** The input where the name of a new item is typed. */
-export const newItemNameInput = (page: Page, layer: Layer) => folderTreeElement(page, layer).getByRole('textbox');
+/** The input where the name of a new tree item is typed. */
+export const newTreeItemNameInput = (page: Page, layer: Layer) => folderTreeElement(page, layer).getByRole('textbox');
 
 /** The message under the name input that says what is wrong with the name. */
-export const newItemNameError = (page: Page, layer: Layer) =>
+export const newTreeItemNameError = (page: Page, layer: Layer) =>
   folderTreeElement(page, layer).locator('.folder-tree--error-message');
 
 /**
- * Adds an item to a layer the way a user does: the layer's tab, the "+" button, the name, Enter.
- * The item goes where the tree's current item says: directly in the root folder in a test that focused nothing.
+ * Adds a tree item to a layer the way a user does: the layer's tab, the "+" button, the name, Enter.
+ * The tree item goes where the tree's current item says: directly in the root folder in a test that focused nothing.
  */
-export async function addItem(page: Page, layer: Layer, kindLabel: string, name: string) {
+export async function addTreeItem(page: Page, layer: Layer, kindLabel: string, name: string) {
   await selectLayer(page, layer);
-  await addItemButton(page, layer, kindLabel).click();
-  await newItemNameInput(page, layer).fill(name);
-  await newItemNameInput(page, layer).press('Enter');
+  await addTreeItemButton(page, layer, kindLabel).click();
+  await newTreeItemNameInput(page, layer).fill(name);
+  await newTreeItemNameInput(page, layer).press('Enter');
   await expect(treeItem(page, layer, name, kindLabel)).toBeVisible();
 }
 
-/** The accessible names of the items of a layer's tree, from top to bottom. */
+/** The accessible names of the tree items of a layer's tree, from top to bottom. */
 export async function getAccessibleNamesOfTreeItems(page: Page, layer: Layer) {
-  return treeItems(page, layer).evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')));
+  return treeItems(page, layer).evaluateAll((treeItemElements) =>
+    treeItemElements.map((treeItemElement) => treeItemElement.getAttribute('aria-label')));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -156,7 +157,7 @@ export const entryTabs = (page: Page) => mainPanel(page).getByRole('tab');
 
 /** The tab of the open entry with this name and kind. */
 export const entryTab = (page: Page, name: string, kindLabel: string) =>
-  mainPanel(page).getByRole('tab', { name: accessibleItemNamePattern(name, kindLabel) });
+  mainPanel(page).getByRole('tab', { name: accessibleTreeItemNamePattern(name, kindLabel) });
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Sizes, and the resize handle

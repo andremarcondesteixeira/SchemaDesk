@@ -3,7 +3,7 @@
  * what scrolls when there is too much to show, tabs that wrap, the landmarks, and the font.
  */
 import {
-  addItem, addItemButton, entryTabs, expect, getWidthOf, layerTab, mainPanel, navigationPanel, resizeHandle,
+  addTreeItem, addTreeItemButton, entryTabs, expect, getWidthOf, layerTab, mainPanel, navigationPanel, resizeHandle,
   selectLayer, test, treeItem,
 } from './helpers';
 
@@ -54,20 +54,20 @@ test('the panels are landmarks, and each row of tabs says what its tabs are', as
 test('a long tree scrolls on its own: the layer tabs and the "+" buttons stay in view', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 300 });
   for (let number = 1; number <= 20; number++) {
-    await addItem(page, 'Schema', 'Folder', `Folder ${number}`);
+    await addTreeItem(page, 'Schema', 'Folder', `Folder ${number}`);
   }
   await treeItem(page, 'Schema', 'Folder 20', 'Folder').scrollIntoViewIfNeeded();
 
   await expect(treeItem(page, 'Schema', 'Folder 20', 'Folder')).toBeInViewport();
   await expect(treeItem(page, 'Schema', 'Folder 1', 'Folder')).not.toBeInViewport();
   await expect(layerTab(page, 'Schema')).toBeInViewport();
-  await expect(addItemButton(page, 'Schema', 'Folder')).toBeInViewport();
+  await expect(addTreeItemButton(page, 'Schema', 'Folder')).toBeInViewport();
 });
 
 test('more tabs than fit in a row go on a second row, and none is pushed out of the panel', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 700 });
   for (const name of ['First entry', 'Second entry', 'Third entry', 'Fourth entry', 'Fifth entry', 'Sixth entry']) {
-    await addItem(page, 'Schema', 'Composite', name);
+    await addTreeItem(page, 'Schema', 'Composite', name);
   }
   const panel = (await mainPanel(page).boundingBox())!;
   for (const tab of await entryTabs(page).all()) {
@@ -80,7 +80,7 @@ test('more tabs than fit in a row go on a second row, and none is pushed out of 
 test('with many entries open in a low window, every tab can be reached and the entry keeps most of the height', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 300 });
   for (let number = 1; number <= 30; number++) {
-    await addItem(page, 'Schema', 'Composite', `Entry ${number}`);
+    await addTreeItem(page, 'Schema', 'Composite', `Entry ${number}`);
   }
   const panel = (await mainPanel(page).boundingBox())!;
   const rowsOfTabs = (await mainPanel(page).getByRole('tablist').locator('..').boundingBox())!;

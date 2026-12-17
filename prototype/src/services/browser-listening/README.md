@@ -31,7 +31,7 @@ What a service is, and how this kind differs from the other one, is in
 | File | Its one job | Listens to | Dispatches |
 | --- | --- | --- | --- |
 | [`panel-width-measuring-after-size-change-service.ts`](#panel-width-measuring-after-size-change-servicets) | Measures the panels at the start, and when the browser gives one another size. | a `ResizeObserver` on the two panels | `panelWidthsMeasured` |
-| [`name-input-leaving-service.ts`](#name-input-leaving-servicets) | Gives up the naming of a new item when the user leaves the name input. | "focusout" in the application; presses and releases of the mouse on the whole page | `newItemNamingCancelled` |
+| [`name-input-leaving-service.ts`](#name-input-leaving-servicets) | Gives up the naming of a new tree item when the user leaves the name input. | "focusout" in the application; presses and releases of the mouse on the whole page | `newTreeItemNamingCancelled` |
 
 ---
 
@@ -57,9 +57,9 @@ respect and no panel to look for: it can't be started before they are in the pag
 
 ## `name-input-leaving-service.ts`
 
-`startNameInputLeavingService(dispatchAction, drawnPage)` gives up the naming of a new item
+`startNameInputLeavingService(dispatchAction, drawnPage)` gives up the naming of a new tree item
 when the user leaves the name input of a tree by clicking or tabbing somewhere else: it dispatches
-`newItemNamingCancelled`. (Enter and Escape are key presses in the input, and the input's view handles
+`newTreeItemNamingCancelled`. (Enter and Escape are key presses in the input, and the input's view handles
 them.)
 
 It listens for "focusout" on `drawnPage.applicationElement`, the element the application is drawn into. The name

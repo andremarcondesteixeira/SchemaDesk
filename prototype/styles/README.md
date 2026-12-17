@@ -58,7 +58,7 @@ Two variables are **set from TypeScript**, on elements:
 - The page fills the window and does not scroll as a whole: each panel scrolls what it holds.
 - `.application`: the element the page is drawn into. A row: navigation panel, resize handle, main panel.
 - `button`: how every button looks. Tabs are buttons too, and adjust it in `tab-panel.css`.
-- `.add-item-buttons`: the row of "+" buttons of a layer.
+- `.add-tree-item-buttons`: the row of "+" buttons of a layer.
 - `.icon`: the size and the stroke of every icon; the drawings are the `<symbol>`s of `prototype.html`.
 - `.unsaved-changes-indicator`: the dot of an entry with unsaved changes.
 
@@ -93,17 +93,17 @@ keeps the resize cursor over the whole page and keeps text from being selected.
 
 `.folder-tree` fills the panel under the "+" buttons, and scrolls on its own when the tree is long.
 
-- **Indentation.** What a folder contains is a list inside the folder's item; the inner list's padding
+- **Indentation.** What a folder contains is a list inside the folder's tree item; the inner list's padding
   (`--nesting-indent-width`) shifts each level. Every row keeps room for a chevron
   (`--chevron-slot-width`) whether it has one or not, so the icons of folders and entries line up. The
   two widths are chosen so that an item's icon starts where the name of the folder it is in starts.
 - **States, from ARIA attributes:** the highlighted row (`aria-selected="true"`), the turned chevron of
-  an open folder (`aria-expanded="true"`), and the focus ring, drawn on the row of the focused item.
-- **Dragging:** `.folder-tree--drop-target` outlines where the dragged item would go, and
+  an open folder (`aria-expanded="true"`), and the focus ring, drawn on the row of the focused tree item.
+- **Dragging:** `.folder-tree--drop-target` outlines where the dragged tree item would go, and
   `.folder-tree--drop-refused` outlines in red what refuses it. Both can be on a folder's item or on
   the tree itself, for the root folder.
-- **Messages:** `.folder-tree--empty-tree-message` (no item yet), `.folder-tree--empty-folder-message`
+- **Messages:** `.folder-tree--empty-tree-message` (no tree item yet), `.folder-tree--empty-folder-message`
   ("Empty") and `.folder-tree--error-message` (a refused name, or a refused drop). The explanation of
   a refused drop also has the class `.folder-tree--refused-drop-explanation`, which has no rule here:
   it is what the tests find it by.
-- `.folder-tree--name-input`: the input where a new item is named, in a row that looks like an item's.
+- `.folder-tree--name-input`: the input where a new tree item is named, in a row that looks like an item's.

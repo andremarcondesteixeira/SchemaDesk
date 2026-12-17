@@ -3,7 +3,7 @@
  *
  * THE STATE IS EVERYTHING THE PAGE SHOWS
  *
- * One plain object describes all of it: the items of each tree, which folders are open, which tabs are open,
+ * One plain object describes all of it: the tree items of each tree, which folders are open, which tabs are open,
  * what is being dragged, how wide the panels are. The views (src/views/) draw the page from this object and
  * from nothing else, so two equal states always give the same page.
  *
@@ -16,42 +16,42 @@
  *   - how the state changes is in update-application-state.ts and the files in updates/;
  *   - values worked out from the state are in state-selectors.ts.
  */
-import type { ItemKind } from '../domain/item-kinds';
+import type { TreeItemKind } from '../domain/tree-item-kinds';
 import type { Layer } from '../domain/layers';
-import type { ItemsById, ParentFolderId } from '../domain/item-tree';
+import type { TreeItemsById, ParentFolderId } from '../domain/tree-items';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The state of one tree
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * A new item whose name the user is typing. The item does not exist yet: it is added to the tree when
+ * A new tree item whose name the user is typing. The item does not exist yet: it is added to the tree when
  * the user presses Enter with a name that is allowed. Until then the tree shows an input row in its place.
  *
  * The text being typed is NOT here: it stays in the page's <input> and is read when Enter is pressed.
  */
-export interface NewItemBeingNamed {
-    /** What the new item will be. Decided by the "+" button that was pressed. */
-    readonly itemKind: ItemKind;
-    /** The folder the new item will be created in. The input row is shown inside this folder. */
+export interface NewTreeItemBeingNamed {
+    /** What the new tree item will be. Decided by the "+" button that was pressed. */
+    readonly treeItemKind: TreeItemKind;
+    /** The folder the new tree item will be created in. The input row is shown inside this folder. */
     readonly parentFolderId: ParentFolderId;
     /** What is wrong with the name that was submitted last, as a sentence for the user; `null` when nothing is. */
     readonly errorMessage: string | null;
 }
 
 /**
- * Stands for "the pointer is not over this tree", in `ItemDrag.destinationFolderIdUnderPointer`.
+ * Stands for "the pointer is not over this tree", in `TreeItemDrag.destinationFolderIdUnderPointer`.
  *
  * It can't be `null`, because `null` is already `ROOT_FOLDER`: a real place to drop.
  * Written with a name instead of a bare `undefined`, so that the code says what it means.
  */
 export const POINTER_OUTSIDE_TREE = undefined;
 
-/** An item of the tree that the user is dragging right now, to move it to another folder. */
-export interface ItemDrag {
-    readonly draggedItemId: string;
+/** A tree item of the tree that the user is dragging right now, to move it to another folder. */
+export interface TreeItemDrag {
+    readonly draggedTreeItemId: string;
     /**
-     * The folder the dragged item would go into if it were dropped at this instant:
+     * The folder the dragged tree item would go into if it were dropped at this instant:
      *   - a folder's id:          the pointer is over that folder's row, or over an entry inside that folder;
      *   - `ROOT_FOLDER`:          the pointer is over the tree's empty space, or over an entry directly in the root folder;
      *   - `POINTER_OUTSIDE_TREE`: the pointer has left the tree, so a drop would go nowhere.
@@ -62,11 +62,11 @@ export interface ItemDrag {
 }
 
 /**
- * A drop that was refused because the destination already has an item with the dragged item's name.
+ * A drop that was refused because the destination already has a tree item with the dragged item's name.
  * The tree outlines the folder in red and shows the explanation under it.
  */
 export interface RefusedDrop {
-    /** The folder that refuses the item; `ROOT_FOLDER` when it is the root folder that refuses it. */
+    /** The folder that refuses the tree item; `ROOT_FOLDER` when it is the root folder that refuses it. */
     readonly refusingFolderId: ParentFolderId;
     /** The sentence shown to the user. */
     readonly explanation: string;
@@ -74,30 +74,30 @@ export interface RefusedDrop {
 
 /** Everything about one layer's tree. Each layer has its own, and they don't affect each other. */
 export interface TreeState {
-    /** Every item of the tree. See src/domain/item-tree.ts for how a tree is stored. */
-    readonly itemsById: ItemsById;
+    /** Every tree item of the tree. See src/domain/tree-items.ts for how a tree is stored. */
+    readonly treeItemsById: TreeItemsById;
     /**
-     * The id of the item drawn with a highlighted background (and announced as "selected"), or `null` for none.
-     * It is the entry of the selected tab, or the item the user clicked last (which may be a folder).
+     * The id of the tree item drawn with a highlighted background (and announced as "selected"), or `null` for none.
+     * It is the entry of the selected tab, or the tree item the user clicked last (which may be a folder).
      */
-    readonly highlightedItemId: string | null;
+    readonly highlightedTreeItemId: string | null;
     /**
-     * The id of the tree's "current item": the item the keyboard focus was on last, or `null` for none.
+     * The id of the tree's "current tree item": the item the keyboard focus was on last, or `null` for none.
      * It matters for two things:
-     *   - it is the one item of the tree that the Tab key stops on (the others are reached with the arrow keys);
-     *   - new items are created in its folder (see `getDestinationFolderId` in item-tree.ts).
+     *   - it is the one tree item of the tree that the Tab key stops on (the others are reached with the arrow keys);
+     *   - new tree items are created in its folder (see `getDestinationFolderId` in tree-items.ts).
      *
-     * It is not the same as the highlighted item: moving with the arrow keys changes the current item
+     * It is not the same as the highlighted tree item: moving with the arrow keys changes the current item
      * and leaves the highlight where it was.
      */
-    readonly currentItemId: string | null;
-    /** The new item being named, or `null` when the user is not adding an item to this tree. */
-    readonly newItemBeingNamed: NewItemBeingNamed | null;
+    readonly currentTreeItemId: string | null;
+    /** The new tree item being named, or `null` when the user is not adding an item to this tree. */
+    readonly newTreeItemBeingNamed: NewTreeItemBeingNamed | null;
     /** The drag in progress in this tree, or `null` when nothing of this tree is being dragged. */
-    readonly itemDrag: ItemDrag | null;
+    readonly treeItemDrag: TreeItemDrag | null;
     /**
      * The refused drop to explain, or `null`. It outlives the drag: the explanation stays on screen
-     * after the item is released, until the user does anything else, so that there is time to read it.
+     * after the tree item is released, until the user does anything else, so that there is time to read it.
      */
     readonly refusedDrop: RefusedDrop | null;
 }
@@ -175,19 +175,19 @@ export interface ApplicationState {
     readonly focusRequest: FocusRequest | null;
 
     /**
-     * The number the next new item gets in its id ("item-1", "item-2", ...). One counter for both layers,
-     * so that no two items ever share an id, and never reused, so that an id never comes back for another item.
+     * The number the next new tree item gets in its id ("tree-item-1", "tree-item-2", ...). One counter for both layers,
+     * so that no two tree items ever share an id, and never reused, so that an id never comes back for another item.
      */
-    readonly nextItemNumber: number;
+    readonly nextTreeItemNumber: number;
 }
 
-/** A tree with no item in it, and nothing going on. */
+/** A tree with no tree item in it, and nothing going on. */
 const EMPTY_TREE_STATE: TreeState = {
-    itemsById: {},
-    highlightedItemId: null,
-    currentItemId: null,
-    newItemBeingNamed: null,
-    itemDrag: null,
+    treeItemsById: {},
+    highlightedTreeItemId: null,
+    currentTreeItemId: null,
+    newTreeItemBeingNamed: null,
+    treeItemDrag: null,
     refusedDrop: null,
 };
 
@@ -201,5 +201,5 @@ export const INITIAL_APPLICATION_STATE: ApplicationState = {
     measuredPanelWidths: null,
     resizeHandleDrag: null,
     focusRequest: null,
-    nextItemNumber: 1,
+    nextTreeItemNumber: 1,
 };

@@ -12,7 +12,7 @@ import type { ApplicationState, TreeState } from '../application-state';
  * The state, with some properties of one layer's tree replaced.
  * The properties that are not named keep their value, and the other layer's tree is not touched.
  *
- *     changeTreeState(state, 'Schema', { currentItemId: null })
+ *     changeTreeState(state, 'Schema', { currentTreeItemId: null })
  */
 export function changeTreeState(state: ApplicationState, layer: Layer, changedProperties: Partial<TreeState>): ApplicationState {
     const changedTreeState: TreeState = { ...state.treeByLayer[layer], ...changedProperties };

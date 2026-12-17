@@ -13,25 +13,25 @@
  * There is one exception. Nothing can be saved in the prototype yet, so no action leads to a saved or
  * a modified entry; the tests about those set the save state directly (`setSaveStateOfEntryNamed`).
  *
- * The helpers below make that readable. Each stands for one thing a user does (`addItem`, `clickLayerTab`,
- * `pressNavigationKeyOnEntryTab`, ...) or one thing a test looks at (`getVisibleItemNames`,
- * `getHighlightedItemName`, ...). Items are referred to by their NAME: ids are an implementation detail
- * (`item-1`, `item-2`, ...) that would make the tests hard to read.
+ * The helpers below make that readable. Each stands for one thing a user does (`addTreeItem`, `clickLayerTab`,
+ * `pressNavigationKeyOnEntryTab`, ...) or one thing a test looks at (`getVisibleTreeItemNames`,
+ * `getHighlightedTreeItemName`, ...). Tree items are referred to by their NAME: ids are an implementation detail
+ * (`tree-item-1`, `tree-item-2`, ...) that would make the tests hard to read.
  */
 import { describe, expect, it } from 'vitest';
-import type { ItemKind } from '../domain/item-kinds';
+import type { TreeItemKind } from '../domain/tree-item-kinds';
 import {
-    addOrReplaceItem, getItemById, getVisibleItemsFromTopToBottom, isFolder, ROOT_FOLDER, type SaveState,
-} from '../domain/item-tree';
+    addOrReplaceTreeItem, getTreeItemById, getVisibleTreeItemsFromTopToBottom, isFolder, ROOT_FOLDER, type SaveState,
+} from '../domain/tree-items';
 import type { Layer } from '../domain/layers';
 import type { Action, NavigationPanelWidthChange, TabNavigationDirection, TreeNavigationDirection } from './actions';
 import { INITIAL_APPLICATION_STATE, POINTER_OUTSIDE_TREE, type ApplicationState } from './application-state';
 import {
-    getAddItemButtonId, getEntryTabId, getLayerTabId, getNewItemNameInputId, getTreeItemElementId,
+    getAddTreeItemButtonId, getEntryTabId, getLayerTabId, getNewTreeItemNameInputId, getTreeItemElementId,
     NO_ENTRY_OPEN_MESSAGE_ID,
 } from './page-element-ids';
 import {
-    getDropTargetFolderId, getIdOfClosedFolderUnderDraggedItem, getIdOfTreeItemReachableWithTabKey, getOpenEntries,
+    getDropTargetFolderId, getIdOfClosedFolderUnderDraggedTreeItem, getIdOfTreeItemReachableWithTabKey, getOpenEntries,
     getRefusedDropToShow, NO_DROP_TARGET,
 } from './state-selectors';
 import { updateApplicationState } from './update-application-state';
@@ -41,7 +41,7 @@ import {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Helpers. The tests do what a user does, one action at a time, and look at the state the way a user
-// looks at the page: by the NAMES of the items, not by their ids.
+// looks at the page: by the NAMES of the tree items, not by their ids.
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** The state after all these actions have happened, one after the other. */
@@ -49,33 +49,33 @@ function applyActions(state: ApplicationState, ...actions: Action[]): Applicatio
     return actions.reduce(updateApplicationState, state);
 }
 
-/** Adds an item the way a user does: a "+" button, then a name and Enter. It goes where the current item says. */
-function addItem(state: ApplicationState, layer: Layer, itemKind: ItemKind, name: string): ApplicationState {
+/** Adds a tree item the way a user does: a "+" button, then a name and Enter. It goes where the current item says. */
+function addTreeItem(state: ApplicationState, layer: Layer, treeItemKind: TreeItemKind, name: string): ApplicationState {
     return applyActions(state,
-        { type: 'addItemButtonPressed', layer, itemKind },
-        { type: 'newItemNameSubmitted', layer, name });
+        { type: 'addTreeItemButtonPressed', layer, treeItemKind },
+        { type: 'newTreeItemNameSubmitted', layer, name });
 }
 
-function getItemIdByName(state: ApplicationState, layer: Layer, name: string): string {
-    const item = Object.values(state.treeByLayer[layer].itemsById).find(itemFound => itemFound.name === name);
-    if (!item) {
-        throw new Error(`No item named "${name}" in ${layer}`);
+function getTreeItemIdByName(state: ApplicationState, layer: Layer, name: string): string {
+    const treeItem = Object.values(state.treeByLayer[layer].treeItemsById).find(treeItemFound => treeItemFound.name === name);
+    if (!treeItem) {
+        throw new Error(`No tree item named "${name}" in ${layer}`);
     }
-    return item.id;
+    return treeItem.id;
 }
 
-function getItemByName(state: ApplicationState, layer: Layer, name: string) {
-    return getItemById(state.treeByLayer[layer].itemsById, getItemIdByName(state, layer, name));
+function getTreeItemByName(state: ApplicationState, layer: Layer, name: string) {
+    return getTreeItemById(state.treeByLayer[layer].treeItemsById, getTreeItemIdByName(state, layer, name));
 }
 
-/** The keyboard focus arrives on the item with this name. */
-function focusItemNamed(state: ApplicationState, layer: Layer, name: string): ApplicationState {
-    return updateApplicationState(state, { type: 'treeItemFocused', layer, itemId: getItemIdByName(state, layer, name) });
+/** The keyboard focus arrives on the tree item with this name. */
+function focusTreeItemNamed(state: ApplicationState, layer: Layer, name: string): ApplicationState {
+    return updateApplicationState(state, { type: 'treeItemFocused', layer, treeItemId: getTreeItemIdByName(state, layer, name) });
 }
 
-/** The user clicks the item with this name (or presses Enter or Space on it). */
-function activateItemNamed(state: ApplicationState, layer: Layer, name: string): ApplicationState {
-    return updateApplicationState(state, { type: 'treeItemActivated', layer, itemId: getItemIdByName(state, layer, name) });
+/** The user clicks the tree item with this name (or presses Enter or Space on it). */
+function activateTreeItemNamed(state: ApplicationState, layer: Layer, name: string): ApplicationState {
+    return updateApplicationState(state, { type: 'treeItemActivated', layer, treeItemId: getTreeItemIdByName(state, layer, name) });
 }
 
 function clickEmptySpaceOfTree(state: ApplicationState, layer: Layer): ApplicationState {
@@ -85,34 +85,34 @@ function clickEmptySpaceOfTree(state: ApplicationState, layer: Layer): Applicati
 /** Saving doesn't exist yet, so the tests that need a saved or modified entry write it into the state. */
 function setSaveStateOfEntryNamed(state: ApplicationState, layer: Layer, name: string, saveState: SaveState): ApplicationState {
     const treeState = state.treeByLayer[layer];
-    const entry = getItemByName(state, layer, name);
+    const entry = getTreeItemByName(state, layer, name);
     if (isFolder(entry)) {
         throw new Error('Folders have nothing to save');
     }
-    const itemsById = addOrReplaceItem(treeState.itemsById, { ...entry, saveState });
-    return { ...state, treeByLayer: { ...state.treeByLayer, [layer]: { ...treeState, itemsById } } };
+    const treeItemsById = addOrReplaceTreeItem(treeState.treeItemsById, { ...entry, saveState });
+    return { ...state, treeByLayer: { ...state.treeByLayer, [layer]: { ...treeState, treeItemsById } } };
 }
 
 /** The names the user sees in the tree, from top to bottom. */
-function getVisibleItemNames(state: ApplicationState, layer: Layer = 'Schema'): string[] {
-    return getVisibleItemsFromTopToBottom(state.treeByLayer[layer].itemsById).map(item => item.name);
+function getVisibleTreeItemNames(state: ApplicationState, layer: Layer = 'Schema'): string[] {
+    return getVisibleTreeItemsFromTopToBottom(state.treeByLayer[layer].treeItemsById).map(treeItem => treeItem.name);
 }
 
-function getItemNameById(state: ApplicationState, layer: Layer, itemId: string | null): string | null {
-    return itemId === null ? null : getItemById(state.treeByLayer[layer].itemsById, itemId).name;
+function getTreeItemNameById(state: ApplicationState, layer: Layer, treeItemId: string | null): string | null {
+    return treeItemId === null ? null : getTreeItemById(state.treeByLayer[layer].treeItemsById, treeItemId).name;
 }
 
-/** The name of the folder that the item is directly in; null for an item directly in the root folder. */
-function getNameOfFolderContainingItemNamed(state: ApplicationState, layer: Layer, name: string): string | null {
-    return getItemNameById(state, layer, getItemByName(state, layer, name).parentFolderId);
+/** The name of the folder that the tree item is directly in; null for an item directly in the root folder. */
+function getNameOfFolderContainingTreeItemNamed(state: ApplicationState, layer: Layer, name: string): string | null {
+    return getTreeItemNameById(state, layer, getTreeItemByName(state, layer, name).parentFolderId);
 }
 
-function getHighlightedItemName(state: ApplicationState, layer: Layer): string | null {
-    return getItemNameById(state, layer, state.treeByLayer[layer].highlightedItemId);
+function getHighlightedTreeItemName(state: ApplicationState, layer: Layer): string | null {
+    return getTreeItemNameById(state, layer, state.treeByLayer[layer].highlightedTreeItemId);
 }
 
-function getCurrentItemName(state: ApplicationState, layer: Layer): string | null {
-    return getItemNameById(state, layer, state.treeByLayer[layer].currentItemId);
+function getCurrentTreeItemName(state: ApplicationState, layer: Layer): string | null {
+    return getTreeItemNameById(state, layer, state.treeByLayer[layer].currentTreeItemId);
 }
 
 /** The names of the entries that have a tab, in the order of the tabs. */
@@ -134,26 +134,26 @@ function pressNavigationKeyOnLayerTab(state: ApplicationState, direction: TabNav
     return updateApplicationState(state, { type: 'layerTabNavigationKeyPressed', direction });
 }
 
-function pressAddItemButton(state: ApplicationState, layer: Layer, itemKind: ItemKind): ApplicationState {
-    return updateApplicationState(state, { type: 'addItemButtonPressed', layer, itemKind });
+function pressAddTreeItemButton(state: ApplicationState, layer: Layer, treeItemKind: TreeItemKind): ApplicationState {
+    return updateApplicationState(state, { type: 'addTreeItemButtonPressed', layer, treeItemKind });
 }
 
-function editNewItemName(state: ApplicationState, layer: Layer): ApplicationState {
-    return updateApplicationState(state, { type: 'newItemNameEdited', layer });
+function editNewTreeItemName(state: ApplicationState, layer: Layer): ApplicationState {
+    return updateApplicationState(state, { type: 'newTreeItemNameEdited', layer });
 }
 
 /** The user presses Enter in the name input, with this text in it. */
-function submitNewItemName(state: ApplicationState, layer: Layer, name: string): ApplicationState {
-    return updateApplicationState(state, { type: 'newItemNameSubmitted', layer, name });
+function submitNewTreeItemName(state: ApplicationState, layer: Layer, name: string): ApplicationState {
+    return updateApplicationState(state, { type: 'newTreeItemNameSubmitted', layer, name });
 }
 
 function cancelNamingWithEscapeKey(state: ApplicationState, layer: Layer): ApplicationState {
-    return updateApplicationState(state, { type: 'newItemNamingCancelled', layer, returnFocusToAddItemButton: true });
+    return updateApplicationState(state, { type: 'newTreeItemNamingCancelled', layer, returnFocusToAddTreeItemButton: true });
 }
 
 /** The user clicks or tabs out of the name input. */
 function cancelNamingByLeavingNameInput(state: ApplicationState, layer: Layer): ApplicationState {
-    return updateApplicationState(state, { type: 'newItemNamingCancelled', layer, returnFocusToAddItemButton: false });
+    return updateApplicationState(state, { type: 'newTreeItemNamingCancelled', layer, returnFocusToAddTreeItemButton: false });
 }
 
 function clickEntryTab(state: ApplicationState, entryId: string): ApplicationState {
@@ -208,233 +208,234 @@ describe('layer tabs', () => {
     });
 });
 
-describe('naming a new item', () => {
-    const naming = pressAddItemButton(INITIAL_APPLICATION_STATE, 'Schema', 'composite');
+describe('naming a new tree item', () => {
+    const naming = pressAddTreeItemButton(INITIAL_APPLICATION_STATE, 'Schema', 'composite');
 
     it('refuses a kind the layer does not have', () => {
-        expect(() => pressAddItemButton(INITIAL_APPLICATION_STATE, 'Data', 'composite'))
-            .toThrow('The Data tree cannot contain items of kind "composite".');
+        expect(() => pressAddTreeItemButton(INITIAL_APPLICATION_STATE, 'Data', 'composite'))
+            .toThrow('The Data tree cannot contain tree items of kind "composite".');
     });
 
     it('shows the name input and focuses it, adding nothing yet', () => {
-        expect(naming.treeByLayer.Schema.newItemBeingNamed)
-            .toEqual({ itemKind: 'composite', parentFolderId: ROOT_FOLDER, errorMessage: null });
-        expect(naming.focusRequest).toEqual({ elementId: getNewItemNameInputId('Schema') });
-        expect(getVisibleItemNames(naming)).toEqual([]);
-        expect(naming.treeByLayer.Data.newItemBeingNamed).toBeNull();
+        expect(naming.treeByLayer.Schema.newTreeItemBeingNamed)
+            .toEqual({ treeItemKind: 'composite', parentFolderId: ROOT_FOLDER, errorMessage: null });
+        expect(naming.focusRequest).toEqual({ elementId: getNewTreeItemNameInputId('Schema') });
+        expect(getVisibleTreeItemNames(naming)).toEqual([]);
+        expect(naming.treeByLayer.Data.newTreeItemBeingNamed).toBeNull();
     });
 
-    it('adds the item under its trimmed name, and removes the input', () => {
-        const state = submitNewItemName(naming, 'Schema', '  Order  ');
-        expect(getVisibleItemNames(state)).toEqual(['Order']);
-        expect(state.treeByLayer.Schema.newItemBeingNamed).toBeNull();
+    it('adds the tree item under its trimmed name, and removes the input', () => {
+        const state = submitNewTreeItemName(naming, 'Schema', '  Order  ');
+        expect(getVisibleTreeItemNames(state)).toEqual(['Order']);
+        expect(state.treeByLayer.Schema.newTreeItemBeingNamed).toBeNull();
     });
 
-    it('returns the focus to the button, so the next item can be added right away', () => {
-        const state = submitNewItemName(naming, 'Schema', 'Order');
-        expect(state.focusRequest).toEqual({ elementId: getAddItemButtonId('Schema', 'composite') });
+    it('returns the focus to the button, so the next tree item can be added right away', () => {
+        const state = submitNewTreeItemName(naming, 'Schema', 'Order');
+        expect(state.focusRequest).toEqual({ elementId: getAddTreeItemButtonId('Schema', 'composite') });
     });
 
     it('refuses an empty name and keeps the input, with the focus still in it', () => {
-        const state = submitNewItemName(naming, 'Schema', '   ');
-        expect(state.treeByLayer.Schema.newItemBeingNamed?.errorMessage).toBe('Enter a name.');
-        expect(getVisibleItemNames(state)).toEqual([]);
+        const state = submitNewTreeItemName(naming, 'Schema', '   ');
+        expect(state.treeByLayer.Schema.newTreeItemBeingNamed?.errorMessage).toBe('Enter a name.');
+        expect(getVisibleTreeItemNames(state)).toEqual([]);
         expect(state.focusRequest).toBe(naming.focusRequest);
     });
 
-    it('refuses a name already used in the folder, by an item of any kind', () => {
-        const state = applyActions(addItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Order'),
-            { type: 'addItemButtonPressed', layer: 'Schema', itemKind: 'composite' },
-            { type: 'newItemNameSubmitted', layer: 'Schema', name: 'order' });
-        expect(state.treeByLayer.Schema.newItemBeingNamed?.errorMessage).toBe('"order" already exists in this folder.');
-        expect(getVisibleItemNames(state)).toEqual(['Order']);
+    it('refuses a name already used in the folder, by a tree item of any kind', () => {
+        const state = applyActions(addTreeItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Order'),
+            { type: 'addTreeItemButtonPressed', layer: 'Schema', treeItemKind: 'composite' },
+            { type: 'newTreeItemNameSubmitted', layer: 'Schema', name: 'order' });
+        expect(state.treeByLayer.Schema.newTreeItemBeingNamed?.errorMessage).toBe('"order" already exists in this folder.');
+        expect(getVisibleTreeItemNames(state)).toEqual(['Order']);
     });
 
     it('clears the error as soon as the user types', () => {
-        const refused = submitNewItemName(naming, 'Schema', '');
-        const state = editNewItemName(refused, 'Schema');
-        expect(state.treeByLayer.Schema.newItemBeingNamed)
-            .toEqual({ itemKind: 'composite', parentFolderId: ROOT_FOLDER, errorMessage: null });
+        const refused = submitNewTreeItemName(naming, 'Schema', '');
+        const state = editNewTreeItemName(refused, 'Schema');
+        expect(state.treeByLayer.Schema.newTreeItemBeingNamed)
+            .toEqual({ treeItemKind: 'composite', parentFolderId: ROOT_FOLDER, errorMessage: null });
     });
 
     it('changes nothing when the user types and there is no error', () => {
-        expect(editNewItemName(naming, 'Schema')).toBe(naming);
+        expect(editNewTreeItemName(naming, 'Schema')).toBe(naming);
     });
 
     it('is given up on Escape, which returns the focus to the button', () => {
         const state = cancelNamingWithEscapeKey(naming, 'Schema');
-        expect(state.treeByLayer.Schema.newItemBeingNamed).toBeNull();
-        expect(state.focusRequest).toEqual({ elementId: getAddItemButtonId('Schema', 'composite') });
+        expect(state.treeByLayer.Schema.newTreeItemBeingNamed).toBeNull();
+        expect(state.focusRequest).toEqual({ elementId: getAddTreeItemButtonId('Schema', 'composite') });
     });
 
     it('is given up on a click elsewhere, which leaves the focus where the click put it', () => {
         const state = cancelNamingByLeavingNameInput(naming, 'Schema');
-        expect(state.treeByLayer.Schema.newItemBeingNamed).toBeNull();
+        expect(state.treeByLayer.Schema.newTreeItemBeingNamed).toBeNull();
         expect(state.focusRequest).toBe(naming.focusRequest);
     });
 
     it('ignores a cancel or a name that arrives when nothing is being named', () => {
         expect(cancelNamingWithEscapeKey(INITIAL_APPLICATION_STATE, 'Schema')).toBe(INITIAL_APPLICATION_STATE);
-        expect(submitNewItemName(INITIAL_APPLICATION_STATE, 'Schema', 'Order')).toBe(INITIAL_APPLICATION_STATE);
+        expect(submitNewTreeItemName(INITIAL_APPLICATION_STATE, 'Schema', 'Order')).toBe(INITIAL_APPLICATION_STATE);
     });
 
     it('switches kind when another "+" button is pressed', () => {
-        const state = pressAddItemButton(naming, 'Schema', 'folder');
-        expect(state.treeByLayer.Schema.newItemBeingNamed?.itemKind).toBe('folder');
+        const state = pressAddTreeItemButton(naming, 'Schema', 'folder');
+        expect(state.treeByLayer.Schema.newTreeItemBeingNamed?.treeItemKind).toBe('folder');
     });
 
-    it('gives every item an id of its own, across both layers', () => {
-        let state = addItem(INITIAL_APPLICATION_STATE, 'Schema', 'composite', 'A');
-        state = addItem(state, 'Data', 'chart', 'A');
-        state = addItem(state, 'Schema', 'folder', 'B');
-        const itemIds = [
-            getItemIdByName(state, 'Schema', 'A'),
-            getItemIdByName(state, 'Data', 'A'),
-            getItemIdByName(state, 'Schema', 'B'),
+    it('gives every tree item an id of its own, across both layers', () => {
+        let state = addTreeItem(INITIAL_APPLICATION_STATE, 'Schema', 'composite', 'A');
+        state = addTreeItem(state, 'Data', 'chart', 'A');
+        state = addTreeItem(state, 'Schema', 'folder', 'B');
+        const treeItemIds = [
+            getTreeItemIdByName(state, 'Schema', 'A'),
+            getTreeItemIdByName(state, 'Data', 'A'),
+            getTreeItemIdByName(state, 'Schema', 'B'),
         ];
-        expect(new Set(itemIds).size).toBe(3);
+        expect(new Set(treeItemIds).size).toBe(3);
     });
 });
 
 describe('a new entry', () => {
-    const state = addItem(INITIAL_APPLICATION_STATE, 'Schema', 'composite', 'Order');
+    const state = addTreeItem(INITIAL_APPLICATION_STATE, 'Schema', 'composite', 'Order');
 
     it('starts unsaved', () => {
-        expect(getItemByName(state, 'Schema', 'Order')).toMatchObject({ saveState: 'new' });
+        expect(getTreeItemByName(state, 'Schema', 'Order')).toMatchObject({ saveState: 'new' });
     });
 
     it('opens in a tab, which is selected, and is highlighted in its tree', () => {
         expect(getOpenTabNames(state)).toEqual(['Order']);
         expect(getSelectedTabName(state)).toBe('Order');
-        expect(getHighlightedItemName(state, 'Schema')).toBe('Order');
+        expect(getHighlightedTreeItemName(state, 'Schema')).toBe('Order');
     });
 
     it('gets its own tab next to the others, and the newest is selected', () => {
-        const two = addItem(state, 'Data', 'chart', 'Sales');
+        const two = addTreeItem(state, 'Data', 'chart', 'Sales');
         expect(getOpenTabNames(two)).toEqual(['Order', 'Sales']);
         expect(getSelectedTabName(two)).toBe('Sales');
     });
 });
 
 describe('a new folder', () => {
-    const state = addItem(addItem(INITIAL_APPLICATION_STATE, 'Schema', 'composite', 'Order'), 'Schema', 'folder', 'Sales');
+    const state = addTreeItem(addTreeItem(INITIAL_APPLICATION_STATE, 'Schema', 'composite', 'Order'), 'Schema', 'folder', 'Sales');
 
     it('starts closed, and opens no tab', () => {
-        expect(getItemByName(state, 'Schema', 'Sales')).toMatchObject({ kind: 'folder', isExpanded: false });
+        expect(getTreeItemByName(state, 'Schema', 'Sales')).toMatchObject({ kind: 'folder', isExpanded: false });
         expect(getOpenTabNames(state)).toEqual(['Order']);
     });
 
     it('leaves the highlight and the selected tab where they were', () => {
-        expect(getHighlightedItemName(state, 'Schema')).toBe('Order');
+        expect(getHighlightedTreeItemName(state, 'Schema')).toBe('Order');
         expect(getSelectedTabName(state)).toBe('Order');
     });
 });
 
-describe('which folder a new item goes into', () => {
-    const withFolder = addItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Sales');
+describe('which folder a new tree item goes into', () => {
+    const withFolder = addTreeItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Sales');
 
     it('is the root folder while the user has focused nothing', () => {
-        const state = addItem(withFolder, 'Schema', 'composite', 'Order');
-        expect(getNameOfFolderContainingItemNamed(state, 'Schema', 'Order')).toBeNull();
+        const state = addTreeItem(withFolder, 'Schema', 'composite', 'Order');
+        expect(getNameOfFolderContainingTreeItemNamed(state, 'Schema', 'Order')).toBeNull();
     });
 
     it('is the focused folder, which opens to show the input', () => {
-        const naming = pressAddItemButton(focusItemNamed(withFolder, 'Schema', 'Sales'), 'Schema', 'composite');
-        expect(naming.treeByLayer.Schema.newItemBeingNamed?.parentFolderId).toBe(getItemIdByName(naming, 'Schema', 'Sales'));
-        expect(getItemByName(naming, 'Schema', 'Sales')).toMatchObject({ isExpanded: true });
+        const naming = pressAddTreeItemButton(focusTreeItemNamed(withFolder, 'Schema', 'Sales'), 'Schema', 'composite');
+        expect(naming.treeByLayer.Schema.newTreeItemBeingNamed?.parentFolderId).toBe(getTreeItemIdByName(naming, 'Schema', 'Sales'));
+        expect(getTreeItemByName(naming, 'Schema', 'Sales')).toMatchObject({ isExpanded: true });
     });
 
     it('is the folder of the focused entry', () => {
-        let state = addItem(focusItemNamed(withFolder, 'Schema', 'Sales'), 'Schema', 'composite', 'Order');
-        state = addItem(focusItemNamed(state, 'Schema', 'Order'), 'Schema', 'enumeration', 'Status');
-        expect(getNameOfFolderContainingItemNamed(state, 'Schema', 'Status')).toBe('Sales');
+        let state = addTreeItem(focusTreeItemNamed(withFolder, 'Schema', 'Sales'), 'Schema', 'composite', 'Order');
+        state = addTreeItem(focusTreeItemNamed(state, 'Schema', 'Order'), 'Schema', 'enumeration', 'Status');
+        expect(getNameOfFolderContainingTreeItemNamed(state, 'Schema', 'Status')).toBe('Sales');
     });
 
-    it('stays the same for several items in a row', () => {
-        let state = addItem(focusItemNamed(withFolder, 'Schema', 'Sales'), 'Schema', 'composite', 'First');
-        state = addItem(state, 'Schema', 'composite', 'Second');
-        expect(getVisibleItemNames(state)).toEqual(['Sales', 'First', 'Second']);
+    it('stays the same for several tree items in a row', () => {
+        let state = addTreeItem(focusTreeItemNamed(withFolder, 'Schema', 'Sales'), 'Schema', 'composite', 'First');
+        state = addTreeItem(state, 'Schema', 'composite', 'Second');
+        expect(getVisibleTreeItemNames(state)).toEqual(['Sales', 'First', 'Second']);
     });
 
     it('is the root folder again after a click on empty space, which also clears the highlight', () => {
-        const state = clickEmptySpaceOfTree(activateItemNamed(withFolder, 'Schema', 'Sales'), 'Schema');
-        expect(getHighlightedItemName(state, 'Schema')).toBeNull();
-        expect(getNameOfFolderContainingItemNamed(addItem(state, 'Schema', 'composite', 'Order'), 'Schema', 'Order')).toBeNull();
+        const state = clickEmptySpaceOfTree(activateTreeItemNamed(withFolder, 'Schema', 'Sales'), 'Schema');
+        expect(getHighlightedTreeItemName(state, 'Schema')).toBeNull();
+        expect(getNameOfFolderContainingTreeItemNamed(addTreeItem(state, 'Schema', 'composite', 'Order'), 'Schema', 'Order')).toBeNull();
     });
 
     it('is decided by each layer for itself', () => {
-        const state = addItem(focusItemNamed(withFolder, 'Schema', 'Sales'), 'Data', 'chart', 'Revenue');
-        expect(getNameOfFolderContainingItemNamed(state, 'Data', 'Revenue')).toBeNull();
+        const state = addTreeItem(focusTreeItemNamed(withFolder, 'Schema', 'Sales'), 'Data', 'chart', 'Revenue');
+        expect(getNameOfFolderContainingTreeItemNamed(state, 'Data', 'Revenue')).toBeNull();
     });
 });
 
-describe('the current item of a tree', () => {
+describe('the current tree item of a tree', () => {
     // Box (open)
     // ├─ Inner (closed)
-    // └─ Item
+    // └─ Tree item
     // Alpha
     // Beta
-    let tree = addItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Box');
-    tree = addItem(focusItemNamed(tree, 'Schema', 'Box'), 'Schema', 'folder', 'Inner');
-    tree = addItem(tree, 'Schema', 'composite', 'Item');
+    let tree = addTreeItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Box');
+    tree = addTreeItem(focusTreeItemNamed(tree, 'Schema', 'Box'), 'Schema', 'folder', 'Inner');
+    tree = addTreeItem(tree, 'Schema', 'composite', 'Item');
     tree = clickEmptySpaceOfTree(tree, 'Schema');
-    tree = addItem(addItem(tree, 'Schema', 'composite', 'Alpha'), 'Schema', 'composite', 'Beta');
+    tree = addTreeItem(addTreeItem(tree, 'Schema', 'composite', 'Alpha'), 'Schema', 'composite', 'Beta');
 
-    const pressTreeNavigationKey = (state: ApplicationState, fromItemName: string, direction: TreeNavigationDirection) =>
+    const pressTreeNavigationKey = (state: ApplicationState, fromTreeItemName: string, direction: TreeNavigationDirection) =>
         updateApplicationState(state, {
             type: 'treeNavigationKeyPressed',
             layer: 'Schema',
-            fromItemId: getItemIdByName(state, 'Schema', fromItemName),
+            fromTreeItemId: getTreeItemIdByName(state, 'Schema', fromTreeItemName),
             direction,
         });
 
-    it('is the one item that the Tab key stops on', () => {
+    it('is the one tree item that the Tab key stops on', () => {
         const getTabStopName = (state: ApplicationState) =>
-            getItemNameById(state, 'Schema', getIdOfTreeItemReachableWithTabKey(state.treeByLayer.Schema) ?? null);
-        expect(getTabStopName(focusItemNamed(tree, 'Schema', 'Alpha'))).toBe('Alpha');
-        // With no current item, or one that is hidden in a closed folder, the stop is the first item shown
+            getTreeItemNameById(state, 'Schema', getIdOfTreeItemReachableWithTabKey(state.treeByLayer.Schema) ?? null);
+        expect(getTabStopName(focusTreeItemNamed(tree, 'Schema', 'Alpha'))).toBe('Alpha');
+        // With no current tree item, or one that is hidden in a closed folder, the stop is the first item shown
         expect(getTabStopName(clickEmptySpaceOfTree(tree, 'Schema'))).toBe('Box');
-        const currentItemHidden = pressTreeNavigationKey(focusItemNamed(tree, 'Schema', 'Item'), 'Box', 'out-of-folder'); // closes Box
-        expect(getCurrentItemName(currentItemHidden, 'Schema')).toBe('Item');
-        expect(getTabStopName(currentItemHidden)).toBe('Box');
-        expect(getTabStopName(INITIAL_APPLICATION_STATE)).toBeNull(); // an empty tree has no item to stop on
+        const currentTreeItemHidden =
+            pressTreeNavigationKey(focusTreeItemNamed(tree, 'Schema', 'Item'), 'Box', 'out-of-folder'); // closes Box
+        expect(getCurrentTreeItemName(currentTreeItemHidden, 'Schema')).toBe('Item');
+        expect(getTabStopName(currentTreeItemHidden)).toBe('Box');
+        expect(getTabStopName(INITIAL_APPLICATION_STATE)).toBeNull(); // an empty tree has no tree item to stop on
     });
 
     it('follows the focus, however it got there', () => {
-        expect(getCurrentItemName(focusItemNamed(tree, 'Schema', 'Alpha'), 'Schema')).toBe('Alpha');
+        expect(getCurrentTreeItemName(focusTreeItemNamed(tree, 'Schema', 'Alpha'), 'Schema')).toBe('Alpha');
     });
 
-    it('changes nothing when the focused item already has it', () => {
-        const state = focusItemNamed(tree, 'Schema', 'Alpha');
-        expect(focusItemNamed(state, 'Schema', 'Alpha')).toBe(state);
+    it('changes nothing when the focused tree item already has it', () => {
+        const state = focusTreeItemNamed(tree, 'Schema', 'Alpha');
+        expect(focusTreeItemNamed(state, 'Schema', 'Alpha')).toBe(state);
     });
 
     it('moves down and up through what is shown, taking the focus along', () => {
-        expect(getVisibleItemNames(tree)).toEqual(['Box', 'Inner', 'Item', 'Alpha', 'Beta']);
+        expect(getVisibleTreeItemNames(tree)).toEqual(['Box', 'Inner', 'Item', 'Alpha', 'Beta']);
         const down = pressTreeNavigationKey(tree, 'Item', 'next');
-        expect(getCurrentItemName(down, 'Schema')).toBe('Alpha');
-        expect(down.focusRequest).toEqual({ elementId: getTreeItemElementId(getItemIdByName(tree, 'Schema', 'Alpha')) });
-        expect(getCurrentItemName(pressTreeNavigationKey(tree, 'Item', 'previous'), 'Schema')).toBe('Inner');
+        expect(getCurrentTreeItemName(down, 'Schema')).toBe('Alpha');
+        expect(down.focusRequest).toEqual({ elementId: getTreeItemElementId(getTreeItemIdByName(tree, 'Schema', 'Alpha')) });
+        expect(getCurrentTreeItemName(pressTreeNavigationKey(tree, 'Item', 'previous'), 'Schema')).toBe('Inner');
     });
 
-    it('stays put above the first item and below the last', () => {
+    it('stays put above the first tree item and below the last', () => {
         expect(pressTreeNavigationKey(tree, 'Box', 'previous')).toBe(tree);
         expect(pressTreeNavigationKey(tree, 'Beta', 'next')).toBe(tree);
     });
 
-    it('jumps to the first and the last item', () => {
-        expect(getCurrentItemName(pressTreeNavigationKey(tree, 'Item', 'first'), 'Schema')).toBe('Box');
-        expect(getCurrentItemName(pressTreeNavigationKey(tree, 'Item', 'last'), 'Schema')).toBe('Beta');
+    it('jumps to the first and the last tree item', () => {
+        expect(getCurrentTreeItemName(pressTreeNavigationKey(tree, 'Item', 'first'), 'Schema')).toBe('Box');
+        expect(getCurrentTreeItemName(pressTreeNavigationKey(tree, 'Item', 'last'), 'Schema')).toBe('Beta');
     });
 
     it('"into-folder" opens a closed folder, and stays on it', () => {
         const state = pressTreeNavigationKey(tree, 'Inner', 'into-folder');
-        expect(getItemByName(state, 'Schema', 'Inner')).toMatchObject({ isExpanded: true });
+        expect(getTreeItemByName(state, 'Schema', 'Inner')).toMatchObject({ isExpanded: true });
         expect(state.focusRequest).toBe(tree.focusRequest);
     });
 
-    it('"into-folder" on an open folder goes to its first item', () => {
-        expect(getCurrentItemName(pressTreeNavigationKey(tree, 'Box', 'into-folder'), 'Schema')).toBe('Inner');
+    it('"into-folder" on an open folder goes to its first tree item', () => {
+        expect(getCurrentTreeItemName(pressTreeNavigationKey(tree, 'Box', 'into-folder'), 'Schema')).toBe('Inner');
     });
 
     it('"into-folder" on an open folder with nothing in it, or on an entry, does nothing', () => {
@@ -444,88 +445,88 @@ describe('the current item of a tree', () => {
     });
 
     it('"out-of-folder" closes an open folder', () => {
-        expect(getVisibleItemNames(pressTreeNavigationKey(tree, 'Box', 'out-of-folder'))).toEqual(['Box', 'Alpha', 'Beta']);
+        expect(getVisibleTreeItemNames(pressTreeNavigationKey(tree, 'Box', 'out-of-folder'))).toEqual(['Box', 'Alpha', 'Beta']);
     });
 
     it('"out-of-folder" on anything else goes to the folder it is in', () => {
-        expect(getCurrentItemName(pressTreeNavigationKey(tree, 'Item', 'out-of-folder'), 'Schema')).toBe('Box');
-        expect(getCurrentItemName(pressTreeNavigationKey(tree, 'Inner', 'out-of-folder'), 'Schema')).toBe('Box');
+        expect(getCurrentTreeItemName(pressTreeNavigationKey(tree, 'Item', 'out-of-folder'), 'Schema')).toBe('Box');
+        expect(getCurrentTreeItemName(pressTreeNavigationKey(tree, 'Inner', 'out-of-folder'), 'Schema')).toBe('Box');
     });
 
-    it('"out-of-folder" on an item directly in the root folder does nothing', () => {
+    it('"out-of-folder" on a tree item directly in the root folder does nothing', () => {
         expect(pressTreeNavigationKey(tree, 'Alpha', 'out-of-folder')).toBe(tree);
     });
 
     it('opens no tab and highlights nothing on its way', () => {
         const state = pressTreeNavigationKey(tree, 'Beta', 'previous');
         expect(getSelectedTabName(state)).toBe('Beta');
-        expect(getHighlightedItemName(state, 'Schema')).toBe('Beta');
+        expect(getHighlightedTreeItemName(state, 'Schema')).toBe('Beta');
     });
 });
 
-describe('activating an item (a click, Enter or Space)', () => {
-    let tree = addItem(addItem(INITIAL_APPLICATION_STATE, 'Schema', 'composite', 'Order'), 'Schema', 'enumeration', 'Status');
-    tree = addItem(tree, 'Schema', 'folder', 'Box');
+describe('activating a tree item (a click, Enter or Space)', () => {
+    let tree = addTreeItem(addTreeItem(INITIAL_APPLICATION_STATE, 'Schema', 'composite', 'Order'), 'Schema', 'enumeration', 'Status');
+    tree = addTreeItem(tree, 'Schema', 'folder', 'Box');
 
     it('highlights it, and only it', () => {
-        expect(getHighlightedItemName(tree, 'Schema')).toBe('Status');
-        expect(getHighlightedItemName(activateItemNamed(tree, 'Schema', 'Order'), 'Schema')).toBe('Order');
+        expect(getHighlightedTreeItemName(tree, 'Schema')).toBe('Status');
+        expect(getHighlightedTreeItemName(activateTreeItemNamed(tree, 'Schema', 'Order'), 'Schema')).toBe('Order');
     });
 
     it('gives it the cursor and the focus', () => {
-        const state = activateItemNamed(tree, 'Schema', 'Order');
-        expect(getCurrentItemName(state, 'Schema')).toBe('Order');
-        expect(state.focusRequest).toEqual({ elementId: getTreeItemElementId(getItemIdByName(tree, 'Schema', 'Order')) });
+        const state = activateTreeItemNamed(tree, 'Schema', 'Order');
+        expect(getCurrentTreeItemName(state, 'Schema')).toBe('Order');
+        expect(state.focusRequest).toEqual({ elementId: getTreeItemElementId(getTreeItemIdByName(tree, 'Schema', 'Order')) });
     });
 
     it('selects the tab of an entry that is open, and never gives it a second tab', () => {
-        const state = activateItemNamed(activateItemNamed(tree, 'Schema', 'Order'), 'Schema', 'Order');
+        const state = activateTreeItemNamed(activateTreeItemNamed(tree, 'Schema', 'Order'), 'Schema', 'Order');
         expect(getSelectedTabName(state)).toBe('Order');
         expect(getOpenTabNames(state)).toEqual(['Order', 'Status']);
     });
 
     it('opens a tab for an entry that has none', () => {
         const saved = setSaveStateOfEntryNamed(tree, 'Schema', 'Order', 'saved'); // or closing its tab would remove it
-        const closed = closeEntryTab(saved, getItemIdByName(saved, 'Schema', 'Order'));
+        const closed = closeEntryTab(saved, getTreeItemIdByName(saved, 'Schema', 'Order'));
         expect(getOpenTabNames(closed)).toEqual(['Status']);
 
-        const reopened = activateItemNamed(closed, 'Schema', 'Order');
+        const reopened = activateTreeItemNamed(closed, 'Schema', 'Order');
         expect(getOpenTabNames(reopened)).toEqual(['Status', 'Order']);
         expect(getSelectedTabName(reopened)).toBe('Order');
     });
 
     it('toggles a folder, which opens no tab and leaves the selected tab alone', () => {
-        const open = activateItemNamed(tree, 'Schema', 'Box');
-        expect(getItemByName(open, 'Schema', 'Box')).toMatchObject({ isExpanded: true });
-        expect(getHighlightedItemName(open, 'Schema')).toBe('Box');
+        const open = activateTreeItemNamed(tree, 'Schema', 'Box');
+        expect(getTreeItemByName(open, 'Schema', 'Box')).toMatchObject({ isExpanded: true });
+        expect(getHighlightedTreeItemName(open, 'Schema')).toBe('Box');
         expect(getSelectedTabName(open)).toBe('Status');
         expect(getOpenTabNames(open)).toEqual(['Order', 'Status']);
-        expect(getItemByName(activateItemNamed(open, 'Schema', 'Box'), 'Schema', 'Box')).toMatchObject({ isExpanded: false });
+        expect(getTreeItemByName(activateTreeItemNamed(open, 'Schema', 'Box'), 'Schema', 'Box')).toMatchObject({ isExpanded: false });
     });
 });
 
 describe('entry tabs', () => {
     // Schema: Sales (open folder) with Order in it, and Status.   Data: Revenue.   Tabs: Order, Status, Revenue
-    let state = addItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Sales');
-    state = addItem(focusItemNamed(state, 'Schema', 'Sales'), 'Schema', 'composite', 'Order');
-    state = addItem(clickEmptySpaceOfTree(state, 'Schema'), 'Schema', 'enumeration', 'Status');
-    state = addItem(state, 'Data', 'chart', 'Revenue');
-    const order = getItemIdByName(state, 'Schema', 'Order');
-    const status = getItemIdByName(state, 'Schema', 'Status');
-    const revenue = getItemIdByName(state, 'Data', 'Revenue');
+    let state = addTreeItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Sales');
+    state = addTreeItem(focusTreeItemNamed(state, 'Schema', 'Sales'), 'Schema', 'composite', 'Order');
+    state = addTreeItem(clickEmptySpaceOfTree(state, 'Schema'), 'Schema', 'enumeration', 'Status');
+    state = addTreeItem(state, 'Data', 'chart', 'Revenue');
+    const order = getTreeItemIdByName(state, 'Schema', 'Order');
+    const status = getTreeItemIdByName(state, 'Schema', 'Status');
+    const revenue = getTreeItemIdByName(state, 'Data', 'Revenue');
 
     it("highlight the selected tab's entry in its tree, and nothing in the other tree", () => {
-        expect(getHighlightedItemName(state, 'Data')).toBe('Revenue');
-        expect(getHighlightedItemName(state, 'Schema')).toBeNull();
+        expect(getHighlightedTreeItemName(state, 'Data')).toBe('Revenue');
+        expect(getHighlightedTreeItemName(state, 'Schema')).toBeNull();
         const selected = clickEntryTab(state, status);
-        expect(getHighlightedItemName(selected, 'Schema')).toBe('Status');
-        expect(getHighlightedItemName(selected, 'Data')).toBeNull();
+        expect(getHighlightedTreeItemName(selected, 'Schema')).toBe('Status');
+        expect(getHighlightedTreeItemName(selected, 'Data')).toBeNull();
     });
 
     it("open the folders around the selected tab's entry, so that it can be seen", () => {
-        const hidden = activateItemNamed(state, 'Schema', 'Sales'); // closes Sales
-        expect(getVisibleItemNames(hidden)).toEqual(['Sales', 'Status']);
-        expect(getVisibleItemNames(clickEntryTab(hidden, order))).toEqual(['Sales', 'Order', 'Status']);
+        const hidden = activateTreeItemNamed(state, 'Schema', 'Sales'); // closes Sales
+        expect(getVisibleTreeItemNames(hidden)).toEqual(['Sales', 'Status']);
+        expect(getVisibleTreeItemNames(clickEntryTab(hidden, order))).toEqual(['Sales', 'Order', 'Status']);
     });
 
     it('do not move the focus when a tab is clicked', () => {
@@ -545,26 +546,26 @@ describe('entry tabs', () => {
 
 describe('closing a tab', () => {
     // Sales (open folder) with Order, Status and Total in it, each with a tab; Total's is selected
-    let state = addItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Sales');
-    state = addItem(focusItemNamed(state, 'Schema', 'Sales'), 'Schema', 'composite', 'Order');
-    state = addItem(state, 'Schema', 'enumeration', 'Status');
-    state = addItem(state, 'Schema', 'composite', 'Total');
+    let state = addTreeItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Sales');
+    state = addTreeItem(focusTreeItemNamed(state, 'Schema', 'Sales'), 'Schema', 'composite', 'Order');
+    state = addTreeItem(state, 'Schema', 'enumeration', 'Status');
+    state = addTreeItem(state, 'Schema', 'composite', 'Total');
     // The ids are looked up in `state`, the starting point of every test below: an entry keeps its id for life
     const closeTabOfEntryNamed = (stateBefore: ApplicationState, name: string) =>
-        closeEntryTab(stateBefore, getItemIdByName(state, 'Schema', name));
+        closeEntryTab(stateBefore, getTreeItemIdByName(state, 'Schema', name));
     const selectTabOfEntryNamed = (stateBefore: ApplicationState, name: string) =>
-        clickEntryTab(stateBefore, getItemIdByName(state, 'Schema', name));
+        clickEntryTab(stateBefore, getTreeItemIdByName(state, 'Schema', name));
 
     it('removes the tab, and an entry that was never saved with it', () => {
         const closed = closeTabOfEntryNamed(state, 'Status');
         expect(getOpenTabNames(closed)).toEqual(['Order', 'Total']);
-        expect(getVisibleItemNames(closed)).toEqual(['Sales', 'Order', 'Total']);
+        expect(getVisibleTreeItemNames(closed)).toEqual(['Sales', 'Order', 'Total']);
     });
 
     it('selects the tab to the right of a selected tab', () => {
         const closed = closeTabOfEntryNamed(selectTabOfEntryNamed(state, 'Status'), 'Status');
         expect(getSelectedTabName(closed)).toBe('Total');
-        expect(getHighlightedItemName(closed, 'Schema')).toBe('Total');
+        expect(getHighlightedTreeItemName(closed, 'Schema')).toBe('Total');
     });
 
     it('selects the tab to the left when the selected tab was the last', () => {
@@ -576,7 +577,7 @@ describe('closing a tab', () => {
     });
 
     it('puts the focus on the selected tab', () => {
-        const idOfTabOfStatus = getEntryTabId(getItemIdByName(state, 'Schema', 'Status'));
+        const idOfTabOfStatus = getEntryTabId(getTreeItemIdByName(state, 'Schema', 'Status'));
         expect(closeTabOfEntryNamed(state, 'Total').focusRequest).toEqual({ elementId: idOfTabOfStatus });
     });
 
@@ -584,25 +585,25 @@ describe('closing a tab', () => {
         const closed = closeTabOfEntryNamed(closeTabOfEntryNamed(closeTabOfEntryNamed(state, 'Order'), 'Status'), 'Total');
         expect(getOpenTabNames(closed)).toEqual([]);
         expect(getSelectedTabName(closed)).toBeNull();
-        expect(getHighlightedItemName(closed, 'Schema')).toBeNull();
+        expect(getHighlightedTreeItemName(closed, 'Schema')).toBeNull();
         expect(closed.focusRequest).toEqual({ elementId: NO_ENTRY_OPEN_MESSAGE_ID });
     });
 
-    it('keeps new items going into the folder the removed entry was in', () => {
-        const closed = closeTabOfEntryNamed(focusItemNamed(state, 'Schema', 'Order'), 'Order');
-        const withNewItem = addItem(closed, 'Schema', 'composite', 'Again');
-        expect(getNameOfFolderContainingItemNamed(withNewItem, 'Schema', 'Again')).toBe('Sales');
+    it('keeps new tree items going into the folder the removed entry was in', () => {
+        const closed = closeTabOfEntryNamed(focusTreeItemNamed(state, 'Schema', 'Order'), 'Order');
+        const withNewTreeItem = addTreeItem(closed, 'Schema', 'composite', 'Again');
+        expect(getNameOfFolderContainingTreeItemNamed(withNewTreeItem, 'Schema', 'Again')).toBe('Sales');
     });
 
     it('lets the name of a removed entry be used again', () => {
         const closed = closeTabOfEntryNamed(state, 'Order');
-        expect(getVisibleItemNames(addItem(closed, 'Schema', 'composite', 'Order'))).toContain('Order');
+        expect(getVisibleTreeItemNames(addTreeItem(closed, 'Schema', 'composite', 'Order'))).toContain('Order');
     });
 
     it('keeps an entry that was saved before, and drops its unsaved changes', () => {
         const closed = closeTabOfEntryNamed(setSaveStateOfEntryNamed(state, 'Schema', 'Status', 'modified'), 'Status');
         expect(getOpenTabNames(closed)).toEqual(['Order', 'Total']);
-        expect(getItemByName(closed, 'Schema', 'Status')).toMatchObject({ saveState: 'saved' });
+        expect(getTreeItemByName(closed, 'Schema', 'Status')).toMatchObject({ saveState: 'saved' });
     });
 
     it('ignores an entry that has no tab', () => {
@@ -613,83 +614,83 @@ describe('closing a tab', () => {
 
 describe('drag and drop', () => {
     // Other (closed)
-    // └─ deep item        (the name of the one in Outer, in another case)
+    // └─ deep tree item        (the name of the one in Outer, in another case)
     // Outer (open)
     // ├─ Inner (closed)
-    // └─ Deep item
-    // Root item
-    let tree = addItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Outer');
-    tree = addItem(focusItemNamed(tree, 'Schema', 'Outer'), 'Schema', 'folder', 'Inner');
-    tree = addItem(tree, 'Schema', 'composite', 'Deep item');
-    tree = addItem(clickEmptySpaceOfTree(tree, 'Schema'), 'Schema', 'folder', 'Other');
-    tree = addItem(focusItemNamed(tree, 'Schema', 'Other'), 'Schema', 'composite', 'deep item');
-    tree = clickEmptySpaceOfTree(activateItemNamed(tree, 'Schema', 'Other'), 'Schema'); // closes Other
-    tree = addItem(tree, 'Schema', 'composite', 'Root item');
+    // └─ Deep tree item
+    // Root tree item
+    let tree = addTreeItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Outer');
+    tree = addTreeItem(focusTreeItemNamed(tree, 'Schema', 'Outer'), 'Schema', 'folder', 'Inner');
+    tree = addTreeItem(tree, 'Schema', 'composite', 'Deep item');
+    tree = addTreeItem(clickEmptySpaceOfTree(tree, 'Schema'), 'Schema', 'folder', 'Other');
+    tree = addTreeItem(focusTreeItemNamed(tree, 'Schema', 'Other'), 'Schema', 'composite', 'deep item');
+    tree = clickEmptySpaceOfTree(activateTreeItemNamed(tree, 'Schema', 'Other'), 'Schema'); // closes Other
+    tree = addTreeItem(tree, 'Schema', 'composite', 'Root item');
 
-    const getItemId = (itemName: string) => getItemIdByName(tree, 'Schema', itemName);
+    const getTreeItemId = (treeItemName: string) => getTreeItemIdByName(tree, 'Schema', treeItemName);
     // In these helpers a folder is given by its name; null stands for the root folder
-    const getFolderId = (folderName: string | null) => folderName === null ? ROOT_FOLDER : getItemId(folderName);
+    const getFolderId = (folderName: string | null) => folderName === null ? ROOT_FOLDER : getTreeItemId(folderName);
 
     // The steps of a drag, each as the action the page sends for it
-    const startDraggingFrom = (state: ApplicationState, itemName: string) =>
-        updateApplicationState(state, { type: 'itemDragStarted', layer: 'Schema', itemId: getItemId(itemName) });
-    const startDragging = (itemName: string) => startDraggingFrom(tree, itemName);
+    const startDraggingFrom = (state: ApplicationState, treeItemName: string) =>
+        updateApplicationState(state, { type: 'treeItemDragStarted', layer: 'Schema', treeItemId: getTreeItemId(treeItemName) });
+    const startDragging = (treeItemName: string) => startDraggingFrom(tree, treeItemName);
     const dragOver = (state: ApplicationState, folderName: string | null) => updateApplicationState(state,
-        { type: 'itemDraggedOverFolder', layer: 'Schema', destinationFolderId: getFolderId(folderName) });
+        { type: 'treeItemDraggedOverFolder', layer: 'Schema', destinationFolderId: getFolderId(folderName) });
     const restOnClosedFolder = (state: ApplicationState, folderName: string) => updateApplicationState(state,
-        { type: 'itemDragRestedOnClosedFolder', layer: 'Schema', folderId: getItemId(folderName) });
+        { type: 'treeItemDragRestedOnClosedFolder', layer: 'Schema', folderId: getTreeItemId(folderName) });
     const dropOn = (state: ApplicationState, folderName: string | null) => updateApplicationState(state,
-        { type: 'itemDroppedOnFolder', layer: 'Schema', destinationFolderId: getFolderId(folderName) });
+        { type: 'treeItemDroppedOnFolder', layer: 'Schema', destinationFolderId: getFolderId(folderName) });
     const dragOutOfTree = (state: ApplicationState) =>
-        updateApplicationState(state, { type: 'itemDraggedOutOfTree', layer: 'Schema' });
+        updateApplicationState(state, { type: 'treeItemDraggedOutOfTree', layer: 'Schema' });
     const endDrag = (state: ApplicationState, endedInsideTree: boolean) =>
-        updateApplicationState(state, { type: 'itemDragEnded', layer: 'Schema', endedInsideTree });
+        updateApplicationState(state, { type: 'treeItemDragEnded', layer: 'Schema', endedInsideTree });
 
     // What the tests look at: the Schema tree's drag, its refused drop, and the folder that is due to open
-    const getItemDrag = (state: ApplicationState) => state.treeByLayer.Schema.itemDrag;
+    const getTreeItemDrag = (state: ApplicationState) => state.treeByLayer.Schema.treeItemDrag;
     const getRefusedDrop = (state: ApplicationState) => state.treeByLayer.Schema.refusedDrop;
-    const getIdOfFolderDueToOpen = (state: ApplicationState) => getIdOfClosedFolderUnderDraggedItem(state.treeByLayer.Schema);
+    const getIdOfFolderDueToOpen = (state: ApplicationState) => getIdOfClosedFolderUnderDraggedTreeItem(state.treeByLayer.Schema);
     const getDropTarget = (state: ApplicationState) => getDropTargetFolderId(state.treeByLayer.Schema);
 
     it('starts from the tree this describes', () => {
-        expect(getVisibleItemNames(tree)).toEqual(['Other', 'Outer', 'Inner', 'Deep item', 'Root item']);
+        expect(getVisibleTreeItemNames(tree)).toEqual(['Other', 'Outer', 'Inner', 'Deep item', 'Root item']);
     });
 
-    it('moves an item into the folder it is dropped on, at any depth', () => {
+    it('moves a tree item into the folder it is dropped on, at any depth', () => {
         const dropped = dropOn(startDragging('Root item'), 'Inner');
-        expect(getNameOfFolderContainingItemNamed(dropped, 'Schema', 'Root item')).toBe('Inner');
+        expect(getNameOfFolderContainingTreeItemNamed(dropped, 'Schema', 'Root item')).toBe('Inner');
     });
 
-    it('moves an item to the root folder', () => {
-        expect(getNameOfFolderContainingItemNamed(dropOn(startDragging('Deep item'), null), 'Schema', 'Deep item')).toBeNull();
+    it('moves a tree item to the root folder', () => {
+        expect(getNameOfFolderContainingTreeItemNamed(dropOn(startDragging('Deep item'), null), 'Schema', 'Deep item')).toBeNull();
     });
 
     it('moves a folder with everything in it', () => {
         const state = dropOn(startDragging('Outer'), 'Other');
-        expect(getNameOfFolderContainingItemNamed(state, 'Schema', 'Outer')).toBe('Other');
-        expect(getNameOfFolderContainingItemNamed(state, 'Schema', 'Inner')).toBe('Outer');
-        expect(getNameOfFolderContainingItemNamed(state, 'Schema', 'Deep item')).toBe('Outer');
+        expect(getNameOfFolderContainingTreeItemNamed(state, 'Schema', 'Outer')).toBe('Other');
+        expect(getNameOfFolderContainingTreeItemNamed(state, 'Schema', 'Inner')).toBe('Outer');
+        expect(getNameOfFolderContainingTreeItemNamed(state, 'Schema', 'Deep item')).toBe('Outer');
     });
 
-    it('opens the folder, so the moved item can be seen, and gives the item the cursor and the focus', () => {
+    it('opens the folder, so the moved tree item can be seen, and gives the item the cursor and the focus', () => {
         const state = dropOn(startDragging('Root item'), 'Other');
-        expect(getVisibleItemNames(state)).toEqual(['Other', 'deep item', 'Root item', 'Outer', 'Inner', 'Deep item']);
-        expect(getCurrentItemName(state, 'Schema')).toBe('Root item');
-        expect(state.focusRequest).toEqual({ elementId: getTreeItemElementId(getItemId('Root item')) });
-        expect(getItemDrag(state)).toBeNull();
+        expect(getVisibleTreeItemNames(state)).toEqual(['Other', 'deep item', 'Root item', 'Outer', 'Inner', 'Deep item']);
+        expect(getCurrentTreeItemName(state, 'Schema')).toBe('Root item');
+        expect(state.focusRequest).toEqual({ elementId: getTreeItemElementId(getTreeItemId('Root item')) });
+        expect(getTreeItemDrag(state)).toBeNull();
     });
 
     it('keeps the entry unsaved, its tab and its highlight: moving is not editing', () => {
         const state = dropOn(startDragging('Root item'), 'Outer');
-        expect(getItemByName(state, 'Schema', 'Root item')).toMatchObject({ saveState: 'new' });
+        expect(getTreeItemByName(state, 'Schema', 'Root item')).toMatchObject({ saveState: 'new' });
         expect(getOpenTabNames(state)).toEqual(getOpenTabNames(tree));
-        expect(getHighlightedItemName(state, 'Schema')).toBe('Root item');
+        expect(getHighlightedTreeItemName(state, 'Schema')).toBe('Root item');
     });
 
-    it('ignores a drop where the item cannot go', () => {
+    it('ignores a drop where the tree item cannot go', () => {
         const entry = startDragging('Deep item');
         expect(dropOn(entry, 'Outer')).toBe(entry); // where it already is
-        expect(dropOn(entry, 'Other')).toBe(entry); // Other has an item of that name
+        expect(dropOn(entry, 'Other')).toBe(entry); // Other has a tree item of that name
         const folder = startDragging('Outer');
         expect(dropOn(folder, 'Inner')).toBe(folder); // into itself
     });
@@ -700,9 +701,9 @@ describe('drag and drop', () => {
     });
 
     it('remembers the folder under the pointer', () => {
-        expect(getItemDrag(dragOver(startDragging('Root item'), 'Inner')))
-            .toEqual({ draggedItemId: getItemId('Root item'), destinationFolderIdUnderPointer: getItemId('Inner') });
-        expect(getItemDrag(dragOver(startDragging('Deep item'), null))?.destinationFolderIdUnderPointer).toBe(ROOT_FOLDER);
+        expect(getTreeItemDrag(dragOver(startDragging('Root item'), 'Inner')))
+            .toEqual({ draggedTreeItemId: getTreeItemId('Root item'), destinationFolderIdUnderPointer: getTreeItemId('Inner') });
+        expect(getTreeItemDrag(dragOver(startDragging('Deep item'), null))?.destinationFolderIdUnderPointer).toBe(ROOT_FOLDER);
     });
 
     it('changes nothing while the pointer rests on the same folder', () => {
@@ -711,13 +712,13 @@ describe('drag and drop', () => {
     });
 
     it('forgets the folder under the pointer when the pointer leaves the tree', () => {
-        expect(getItemDrag(dragOutOfTree(dragOver(startDragging('Root item'), 'Inner'))))
-            .toEqual({ draggedItemId: getItemId('Root item'), destinationFolderIdUnderPointer: POINTER_OUTSIDE_TREE });
+        expect(getTreeItemDrag(dragOutOfTree(dragOver(startDragging('Root item'), 'Inner'))))
+            .toEqual({ draggedTreeItemId: getTreeItemId('Root item'), destinationFolderIdUnderPointer: POINTER_OUTSIDE_TREE });
     });
 
-    it('explains a name clash under the folder that refuses the item', () => {
+    it('explains a name clash under the folder that refuses the tree item', () => {
         expect(getRefusedDrop(dragOver(startDragging('Deep item'), 'Other')))
-            .toEqual({ refusingFolderId: getItemId('Other'), explanation: '"Deep item" already exists in this folder.' });
+            .toEqual({ refusingFolderId: getTreeItemId('Other'), explanation: '"Deep item" already exists in this folder.' });
     });
 
     it('says nothing for a folder that refuses for another reason', () => {
@@ -725,18 +726,18 @@ describe('drag and drop', () => {
         expect(getRefusedDrop(dragOver(startDragging('Outer'), 'Inner'))).toBeNull(); // into itself
     });
 
-    it('drops the explanation when the pointer moves on to a folder that takes the item', () => {
+    it('drops the explanation when the pointer moves on to a folder that takes the tree item', () => {
         expect(getRefusedDrop(dragOver(dragOver(startDragging('Deep item'), 'Other'), 'Inner'))).toBeNull();
     });
 
-    it('keeps the explanation after the item is released on the folder that refuses it', () => {
+    it('keeps the explanation after the tree item is released on the folder that refuses it', () => {
         // Browsers report that the pointer left the tree just before they report the end of the drag
         const ended = endDrag(dragOutOfTree(dragOver(startDragging('Deep item'), 'Other')), true);
-        expect(getItemDrag(ended)).toBeNull();
+        expect(getTreeItemDrag(ended)).toBeNull();
         expect(getRefusedDrop(ended)?.explanation).toBe('"Deep item" already exists in this folder.');
     });
 
-    it('drops the explanation when the item is released outside the tree', () => {
+    it('drops the explanation when the tree item is released outside the tree', () => {
         const releasedOutside = endDrag(dragOutOfTree(dragOver(startDragging('Deep item'), 'Other')), false);
         expect(getRefusedDrop(releasedOutside)).toBeNull();
     });
@@ -744,7 +745,7 @@ describe('drag and drop', () => {
     it('drops the explanation as soon as the user does anything else', () => {
         const refused = endDrag(dragOver(startDragging('Deep item'), 'Other'), true);
         expect(getRefusedDrop(clickLayerTab(refused, 'Data'))).toBeNull();
-        expect(getRefusedDrop(focusItemNamed(refused, 'Schema', 'Root item'))).toBeNull();
+        expect(getRefusedDrop(focusTreeItemNamed(refused, 'Schema', 'Root item'))).toBeNull();
         expect(getRefusedDrop(startDraggingFrom(refused, 'Root item'))).toBeNull();
     });
 
@@ -756,7 +757,7 @@ describe('drag and drop', () => {
         expect(getRefusedDrop(cancelNamingByLeavingNameInput(refused, 'Schema'))).not.toBeNull();
     });
 
-    it('shows the explanation only while the dragged item is in the tree, and once the drag is over', () => {
+    it('shows the explanation only while the dragged tree item is in the tree, and once the drag is over', () => {
         const getRefusedDropShown = (state: ApplicationState) => getRefusedDropToShow(state.treeByLayer.Schema);
         const overRefusingFolder = dragOver(startDragging('Deep item'), 'Other');
         expect(getRefusedDropShown(overRefusingFolder)).not.toBeNull();
@@ -772,12 +773,12 @@ describe('drag and drop', () => {
     });
 
     describe('the drop target', () => {
-        it('is the folder under the pointer when the item can go there, in the root folder too', () => {
-            expect(getDropTarget(dragOver(startDragging('Root item'), 'Inner'))).toBe(getItemId('Inner'));
+        it('is the folder under the pointer when the tree item can go there, in the root folder too', () => {
+            expect(getDropTarget(dragOver(startDragging('Root item'), 'Inner'))).toBe(getTreeItemId('Inner'));
             expect(getDropTarget(dragOver(startDragging('Deep item'), null))).toBe(ROOT_FOLDER);
         });
 
-        it('is nowhere when the folder under the pointer refuses the item, for any reason', () => {
+        it('is nowhere when the folder under the pointer refuses the tree item, for any reason', () => {
             expect(getDropTarget(dragOver(startDragging('Deep item'), 'Outer'))).toBe(NO_DROP_TARGET); // already there
             expect(getDropTarget(dragOver(startDragging('Outer'), 'Inner'))).toBe(NO_DROP_TARGET); // into itself
             expect(getDropTarget(dragOver(startDragging('Deep item'), 'Other'))).toBe(NO_DROP_TARGET); // name clash
@@ -791,9 +792,9 @@ describe('drag and drop', () => {
     });
 
     describe('a closed folder under the pointer', () => {
-        it('is due to open, even if it refuses the item', () => {
-            expect(getIdOfFolderDueToOpen(dragOver(startDragging('Root item'), 'Inner'))).toBe(getItemId('Inner'));
-            expect(getIdOfFolderDueToOpen(dragOver(startDragging('Deep item'), 'Other'))).toBe(getItemId('Other'));
+        it('is due to open, even if it refuses the tree item', () => {
+            expect(getIdOfFolderDueToOpen(dragOver(startDragging('Root item'), 'Inner'))).toBe(getTreeItemId('Inner'));
+            expect(getIdOfFolderDueToOpen(dragOver(startDragging('Deep item'), 'Other'))).toBe(getTreeItemId('Other'));
         });
 
         it('is not due to open if it is open already, is the dragged folder, or is no folder', () => {
@@ -806,7 +807,7 @@ describe('drag and drop', () => {
 
         it('opens when the pointer is still on it after a moment', () => {
             const state = restOnClosedFolder(dragOver(startDragging('Root item'), 'Inner'), 'Inner');
-            expect(getItemByName(state, 'Schema', 'Inner')).toMatchObject({ isExpanded: true });
+            expect(getTreeItemByName(state, 'Schema', 'Inner')).toMatchObject({ isExpanded: true });
         });
 
         it('stays closed when the pointer has moved on', () => {
@@ -882,13 +883,13 @@ describe('resizing the navigation panel', () => {
 
 describe('update', () => {
     it('never changes the state it is given', () => {
-        const state = addItem(addItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Box'), 'Schema', 'composite', 'Order');
+        const state = addTreeItem(addTreeItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Box'), 'Schema', 'composite', 'Order');
         const before = structuredClone(state);
-        activateItemNamed(state, 'Schema', 'Box');
-        closeEntryTab(state, getItemIdByName(state, 'Schema', 'Order'));
+        activateTreeItemNamed(state, 'Schema', 'Box');
+        closeEntryTab(state, getTreeItemIdByName(state, 'Schema', 'Order'));
         applyActions(state,
-            { type: 'itemDragStarted', layer: 'Schema', itemId: getItemIdByName(state, 'Schema', 'Order') },
-            { type: 'itemDroppedOnFolder', layer: 'Schema', destinationFolderId: getItemIdByName(state, 'Schema', 'Box') });
+            { type: 'treeItemDragStarted', layer: 'Schema', treeItemId: getTreeItemIdByName(state, 'Schema', 'Order') },
+            { type: 'treeItemDroppedOnFolder', layer: 'Schema', destinationFolderId: getTreeItemIdByName(state, 'Schema', 'Box') });
         expect(state).toEqual(before);
     });
 });

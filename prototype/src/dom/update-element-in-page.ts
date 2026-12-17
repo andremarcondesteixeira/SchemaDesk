@@ -20,7 +20,7 @@
  *   - If it has no `id`: with the child at the same position, if that child has the same tag and no id.
  *
  * So the rule for the views is: GIVE AN ID TO EVERY CHILD OF A LIST WHOSE CHILDREN COME, GO OR MOVE
- * (the items of a tree, the tabs). Children that are always there, in the same order, need none.
+ * (the tree items, the tabs). Children that are always there, in the same order, need none.
  */
 import { getEventListeners, replaceEventListeners } from './build-elements';
 

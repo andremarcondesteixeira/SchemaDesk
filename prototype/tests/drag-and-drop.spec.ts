@@ -1,21 +1,21 @@
 /**
- * Dragging the items of a tree to another folder, with a real mouse in a real browser:
- * where an item can go, the folder that opens under a dragged item, and drops that are refused.
+ * Dragging the tree items of a tree to another folder, with a real mouse in a real browser:
+ * where a tree item can go, the folder that opens under a dragged item, and drops that are refused.
  *
  * The rules themselves (what can move where) are tested without a browser, in
- * src/domain/item-tree.test.ts and src/state/update-application-state.test.ts. What is tested here
+ * src/domain/tree-items.test.ts and src/state/update-application-state.test.ts. What is tested here
  * is that the browser's own drag and drop leads to them.
  */
 import type { Locator, Page } from '@playwright/test';
 import {
-  addItem, addItemButton, entryTabs, expect, folderTreeElement, ITEM_KIND_LABELS_BY_LAYER, type Layer,
-  newItemNameInput, rowOfTreeItem, test, treeItem,
+  addTreeItem, addTreeItemButton, entryTabs, expect, folderTreeElement, TREE_ITEM_KIND_LABELS_BY_LAYER, type Layer,
+  newTreeItemNameInput, rowOfTreeItem, test, treeItem,
 } from './helpers';
 
-/** The accessible name of the folder holding the item, or "root". */
-async function getAccessibleNameOfFolderContaining(item: Locator): Promise<string> {
-  return item.evaluate((itemElement) =>
-    itemElement.parentElement?.closest('[role="treeitem"]')?.getAttribute('aria-label') ?? 'root');
+/** The accessible name of the folder holding the tree item, or "root". */
+async function getAccessibleNameOfFolderContaining(treeItemLocator: Locator): Promise<string> {
+  return treeItemLocator.evaluate((treeItemElement) =>
+    treeItemElement.parentElement?.closest('[role="treeitem"]')?.getAttribute('aria-label') ?? 'root');
 }
 
 /**
@@ -36,7 +36,7 @@ async function startDragging(page: Page, element: Locator) {
   await page.mouse.down();
 }
 
-/** A point in the tree's empty space, below every item. */
+/** A point in the tree's empty space, below every tree item. */
 async function getPointInEmptySpaceOfTree(page: Page, layer: Layer) {
   const boundingBox = (await folderTreeElement(page, layer).boundingBox())!;
   return { x: boundingBox.width / 2, y: boundingBox.height - 20 };
@@ -44,53 +44,53 @@ async function getPointInEmptySpaceOfTree(page: Page, layer: Layer) {
 
 for (const layer of ['Schema', 'Data'] as const) {
   test.describe(`${layer} tree`, () => {
-    const kind = ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
-    const item = (page: Page, name: string, itemKind = kind) => treeItem(page, layer, name, itemKind);
+    const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+    const entry = (page: Page, name: string, entryKind = kind) => treeItem(page, layer, name, entryKind);
     const folder = (page: Page, name: string) => treeItem(page, layer, name, 'Folder');
 
     // root
     // ├─ Outer
     // │  └─ Inner
     // │     └─ Deepest
-    // │        └─ Deep item
+    // │        └─ Deep tree item
     // ├─ Other
-    // └─ Root item
+    // └─ Root tree item
     test.beforeEach(async ({ page }) => {
-      await addItem(page, layer, 'Folder', 'Outer');
+      await addTreeItem(page, layer, 'Folder', 'Outer');
       await rowOfTreeItem(folder(page, 'Outer')).click(); // expands and focuses Outer: the next entry goes inside it
-      await addItem(page, layer, 'Folder', 'Inner');
+      await addTreeItem(page, layer, 'Folder', 'Inner');
       await rowOfTreeItem(folder(page, 'Inner')).click();
-      await addItem(page, layer, 'Folder', 'Deepest');
+      await addTreeItem(page, layer, 'Folder', 'Deepest');
       await rowOfTreeItem(folder(page, 'Deepest')).click();
-      await addItem(page, layer, kind, 'Deep item');
+      await addTreeItem(page, layer, kind, 'Deep item');
       await folderTreeElement(page, layer).click({ position: await getPointInEmptySpaceOfTree(page, layer) }); // back to the root
-      await addItem(page, layer, 'Folder', 'Other');
-      await addItem(page, layer, kind, 'Root item');
+      await addTreeItem(page, layer, 'Folder', 'Other');
+      await addTreeItem(page, layer, kind, 'Root item');
     });
 
     test('an entry moves down, into a folder three levels deep', async ({ page }) => {
-      await rowOfTreeItem(item(page, 'Root item')).dragTo(rowOfTreeItem(folder(page, 'Deepest')));
-      expect(await getAccessibleNameOfFolderContaining(item(page, 'Root item'))).toBe('Deepest, Folder');
+      await rowOfTreeItem(entry(page, 'Root item')).dragTo(rowOfTreeItem(folder(page, 'Deepest')));
+      expect(await getAccessibleNameOfFolderContaining(entry(page, 'Root item'))).toBe('Deepest, Folder');
     });
 
     test('an entry moves up, to the root, dropped on empty space', async ({ page }) => {
-      await rowOfTreeItem(item(page, 'Deep item')).dragTo(folderTreeElement(page, layer), { targetPosition: await getPointInEmptySpaceOfTree(page, layer) });
-      expect(await getAccessibleNameOfFolderContaining(item(page, 'Deep item'))).toBe('root');
+      await rowOfTreeItem(entry(page, 'Deep item')).dragTo(folderTreeElement(page, layer), { targetPosition: await getPointInEmptySpaceOfTree(page, layer) });
+      expect(await getAccessibleNameOfFolderContaining(entry(page, 'Deep item'))).toBe('root');
     });
 
     test('an entry moves up, to the root, dropped on an entry at the root', async ({ page }) => {
-      await rowOfTreeItem(item(page, 'Deep item')).dragTo(rowOfTreeItem(item(page, 'Root item')));
-      expect(await getAccessibleNameOfFolderContaining(item(page, 'Deep item'))).toBe('root');
+      await rowOfTreeItem(entry(page, 'Deep item')).dragTo(rowOfTreeItem(entry(page, 'Root item')));
+      expect(await getAccessibleNameOfFolderContaining(entry(page, 'Deep item'))).toBe('root');
     });
 
     test('an entry moves up to a middle level', async ({ page }) => {
-      await rowOfTreeItem(item(page, 'Deep item')).dragTo(rowOfTreeItem(folder(page, 'Outer')));
-      expect(await getAccessibleNameOfFolderContaining(item(page, 'Deep item'))).toBe('Outer, Folder');
+      await rowOfTreeItem(entry(page, 'Deep item')).dragTo(rowOfTreeItem(folder(page, 'Outer')));
+      expect(await getAccessibleNameOfFolderContaining(entry(page, 'Deep item'))).toBe('Outer, Folder');
     });
 
     test('an entry moves sideways, into a folder in another branch', async ({ page }) => {
-      await rowOfTreeItem(item(page, 'Deep item')).dragTo(rowOfTreeItem(folder(page, 'Other')));
-      expect(await getAccessibleNameOfFolderContaining(item(page, 'Deep item'))).toBe('Other, Folder');
+      await rowOfTreeItem(entry(page, 'Deep item')).dragTo(rowOfTreeItem(folder(page, 'Other')));
+      expect(await getAccessibleNameOfFolderContaining(entry(page, 'Deep item'))).toBe('Other, Folder');
       await expect(folder(page, 'Other')).toHaveAttribute('aria-expanded', 'true'); // opened, so the entry shows
     });
 
@@ -98,7 +98,7 @@ for (const layer of ['Schema', 'Data'] as const) {
       await rowOfTreeItem(folder(page, 'Inner')).dragTo(rowOfTreeItem(folder(page, 'Other')));
       expect(await getAccessibleNameOfFolderContaining(folder(page, 'Inner'))).toBe('Other, Folder');
       expect(await getAccessibleNameOfFolderContaining(folder(page, 'Deepest'))).toBe('Inner, Folder');
-      expect(await getAccessibleNameOfFolderContaining(item(page, 'Deep item'))).toBe('Deepest, Folder');
+      expect(await getAccessibleNameOfFolderContaining(entry(page, 'Deep item'))).toBe('Deepest, Folder');
     });
 
     test('a folder moves up, to the root', async ({ page }) => {
@@ -114,10 +114,10 @@ for (const layer of ['Schema', 'Data'] as const) {
 
     test('an entry cannot go into a folder that has one with the same name', async ({ page }) => {
       await rowOfTreeItem(folder(page, 'Other')).click(); // the next entry goes inside Other
-      // Not addItem: its visibility check would match both entries named "Deep item"
-      await addItemButton(page, layer, kind).click();
-      await newItemNameInput(page, layer).fill('Deep item');
-      await newItemNameInput(page, layer).press('Enter');
+      // Not addTreeItem: its visibility check would match both entries named "Deep tree item"
+      await addTreeItemButton(page, layer, kind).click();
+      await newTreeItemNameInput(page, layer).fill('Deep item');
+      await newTreeItemNameInput(page, layer).press('Enter');
       const inDeepest = folder(page, 'Deepest').getByRole('treeitem', { name: /^Deep item,/ });
       await expect(folder(page, 'Other').getByRole('treeitem', { name: /^Deep item,/ })).toHaveCount(1);
 
@@ -128,18 +128,18 @@ for (const layer of ['Schema', 'Data'] as const) {
     test.describe('a name clash', () => {
       const refusedDropExplanation = (page: Page) => folderTreeElement(page, layer).locator('.folder-tree--refused-drop-explanation');
 
-      // Other gets its own "Deep item", so the one in Deepest can't go there
+      // Other gets its own "Deep tree item", so the one in Deepest can't go there
       test.beforeEach(async ({ page }) => {
         await rowOfTreeItem(folder(page, 'Other')).click();
-        await addItemButton(page, layer, kind).click();
-        await newItemNameInput(page, layer).fill('Deep item');
-        await newItemNameInput(page, layer).press('Enter');
+        await addTreeItemButton(page, layer, kind).click();
+        await newTreeItemNameInput(page, layer).fill('Deep item');
+        await newTreeItemNameInput(page, layer).press('Enter');
       });
 
-      const deepItem = (page: Page) => folder(page, 'Deepest').getByRole('treeitem', { name: /^Deep item,/ });
+      const deepTreeItem = (page: Page) => folder(page, 'Deepest').getByRole('treeitem', { name: /^Deep item,/ });
 
       test('is explained under the folder while hovering it', async ({ page }) => {
-        await startDragging(page, rowOfTreeItem(deepItem(page)));
+        await startDragging(page, rowOfTreeItem(deepTreeItem(page)));
         await movePointerOnto(page, rowOfTreeItem(folder(page, 'Other')));
         await expect(refusedDropExplanation(page)).toHaveText('"Deep item" already exists in this folder.');
         await expect(refusedDropExplanation(page)).toHaveRole('status');
@@ -149,24 +149,24 @@ for (const layer of ['Schema', 'Data'] as const) {
         await page.mouse.up();
       });
 
-      test('is explained above the items for the root folder', async ({ page }) => {
+      test('is explained above the tree items for the root folder', async ({ page }) => {
         await folderTreeElement(page, layer).click({ position: await getPointInEmptySpaceOfTree(page, layer) });
-        await addItemButton(page, layer, 'Folder').click();
-        await newItemNameInput(page, layer).fill('Box');
-        await newItemNameInput(page, layer).press('Enter');
+        await addTreeItemButton(page, layer, 'Folder').click();
+        await newTreeItemNameInput(page, layer).fill('Box');
+        await newTreeItemNameInput(page, layer).press('Enter');
         await rowOfTreeItem(folder(page, 'Box')).click(); // the next entry goes inside Box
-        await addItemButton(page, layer, kind).click();
-        await newItemNameInput(page, layer).fill('Root item');
-        await newItemNameInput(page, layer).press('Enter');
+        await addTreeItemButton(page, layer, kind).click();
+        await newTreeItemNameInput(page, layer).fill('Root item');
+        await newTreeItemNameInput(page, layer).press('Enter');
 
-        // The second "Root item" in the page is the one at the root, after the folders: a drop on it goes to the root
+        // The second "Root tree item" in the page is the one at the root, after the folders: a drop on it goes to the root
         await rowOfTreeItem(folder(page, 'Box').getByRole('treeitem')).dragTo(rowOfTreeItem(treeItem(page, layer, 'Root item', kind).last()));
         await expect(refusedDropExplanation(page)).toHaveText('"Root item" already exists in this folder.');
         expect(await refusedDropExplanation(page).evaluate((error) => error.nextElementSibling?.getAttribute('role'))).toBe('tree');
       });
 
       test('goes away when the pointer moves to a folder that can take the entry', async ({ page }) => {
-        await startDragging(page, rowOfTreeItem(deepItem(page)));
+        await startDragging(page, rowOfTreeItem(deepTreeItem(page)));
         await movePointerOnto(page, rowOfTreeItem(folder(page, 'Other')));
         await expect(refusedDropExplanation(page)).toHaveCount(1);
         await movePointerOnto(page, rowOfTreeItem(folder(page, 'Outer')));
@@ -175,18 +175,18 @@ for (const layer of ['Schema', 'Data'] as const) {
       });
 
       test('stays after the drop is refused, until the next click', async ({ page }) => {
-        await startDragging(page, rowOfTreeItem(deepItem(page)));
+        await startDragging(page, rowOfTreeItem(deepTreeItem(page)));
         await movePointerOnto(page, rowOfTreeItem(folder(page, 'Other')));
         await page.mouse.up();
         await expect(refusedDropExplanation(page)).toHaveText('"Deep item" already exists in this folder.');
-        expect(await getAccessibleNameOfFolderContaining(deepItem(page))).toBe('Deepest, Folder');
+        expect(await getAccessibleNameOfFolderContaining(deepTreeItem(page))).toBe('Deepest, Folder');
 
         await folderTreeElement(page, layer).click({ position: await getPointInEmptySpaceOfTree(page, layer) });
         await expect(refusedDropExplanation(page)).toHaveCount(0);
       });
 
       test('goes away as soon as the user does something else, anywhere on the page', async ({ page }) => {
-        await startDragging(page, rowOfTreeItem(deepItem(page)));
+        await startDragging(page, rowOfTreeItem(deepTreeItem(page)));
         await movePointerOnto(page, rowOfTreeItem(folder(page, 'Other')));
         await page.mouse.up();
         await expect(refusedDropExplanation(page)).toHaveCount(1);
@@ -198,7 +198,7 @@ for (const layer of ['Schema', 'Data'] as const) {
       test('says nothing for moves that are refused for other reasons', async ({ page }) => {
         await startDragging(page, rowOfTreeItem(folder(page, 'Outer')));
         await movePointerOnto(page, rowOfTreeItem(folder(page, 'Deepest'))); // into itself
-        await movePointerOnto(page, rowOfTreeItem(item(page, 'Root item'))); // where it already is
+        await movePointerOnto(page, rowOfTreeItem(entry(page, 'Root item'))); // where it already is
         await expect(refusedDropExplanation(page)).toHaveCount(0);
         await page.mouse.up();
       });
@@ -206,7 +206,7 @@ for (const layer of ['Schema', 'Data'] as const) {
 
     test('the folder a drop would go into is outlined while dragging', async ({ page }) => {
       const dropTargets = folderTreeElement(page, layer).locator('.folder-tree--drop-target');
-      await startDragging(page, rowOfTreeItem(item(page, 'Root item')));
+      await startDragging(page, rowOfTreeItem(entry(page, 'Root item')));
       await movePointerOnto(page, rowOfTreeItem(folder(page, 'Inner')));
       await expect(dropTargets).toHaveCount(1);
       await expect(dropTargets).toHaveAttribute('aria-label', 'Inner, Folder');
@@ -218,63 +218,63 @@ for (const layer of ['Schema', 'Data'] as const) {
       await rowOfTreeItem(folder(page, 'Outer')).click(); // closes Outer
       await expect(folder(page, 'Inner')).toHaveCount(0);
 
-      await startDragging(page, rowOfTreeItem(item(page, 'Root item')));
+      await startDragging(page, rowOfTreeItem(entry(page, 'Root item')));
       await movePointerOnto(page, rowOfTreeItem(folder(page, 'Outer')));
       await expect(folder(page, 'Outer')).toHaveAttribute('aria-expanded', 'true'); // after a moment
       await expect(folder(page, 'Inner')).toHaveAttribute('aria-expanded', 'true'); // was open before Outer closed
       await movePointerOnto(page, rowOfTreeItem(folder(page, 'Deepest')));
       await page.mouse.up();
 
-      expect(await getAccessibleNameOfFolderContaining(item(page, 'Root item'))).toBe('Deepest, Folder');
+      expect(await getAccessibleNameOfFolderContaining(entry(page, 'Root item'))).toBe('Deepest, Folder');
     });
 
     test('a moved entry keeps its tab and its highlight', async ({ page }) => {
-      await rowOfTreeItem(item(page, 'Deep item')).dragTo(rowOfTreeItem(folder(page, 'Other')));
-      await expect(item(page, 'Root item')).toHaveAttribute('aria-selected', 'true'); // the last one created
-      await rowOfTreeItem(item(page, 'Root item')).dragTo(rowOfTreeItem(folder(page, 'Outer')));
-      await expect(item(page, 'Root item')).toHaveAttribute('aria-selected', 'true');
+      await rowOfTreeItem(entry(page, 'Deep item')).dragTo(rowOfTreeItem(folder(page, 'Other')));
+      await expect(entry(page, 'Root item')).toHaveAttribute('aria-selected', 'true'); // the last one created
+      await rowOfTreeItem(entry(page, 'Root item')).dragTo(rowOfTreeItem(folder(page, 'Outer')));
+      await expect(entry(page, 'Root item')).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator('.tab-panel_main').getByRole('tab')).toHaveCount(2);
     });
   });
 }
 
-test('after an item was dropped into a folder, leaving the name input with the keyboard still gives up the name', async ({ page }) => {
-  await addItem(page, 'Schema', 'Composite', 'Order');
-  await addItem(page, 'Schema', 'Folder', 'Sales');
+test('after a tree item was dropped into a folder, leaving the name input with the keyboard still gives up the name', async ({ page }) => {
+  await addTreeItem(page, 'Schema', 'Composite', 'Order');
+  await addTreeItem(page, 'Schema', 'Folder', 'Sales');
   await rowOfTreeItem(treeItem(page, 'Schema', 'Order', 'Composite')).dragTo(rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')));
   await expect(treeItem(page, 'Schema', 'Sales', 'Folder').getByRole('treeitem', { name: /^Order,/ })).toBeVisible();
 
-  await addItemButton(page, 'Schema', 'Composite').focus();
+  await addTreeItemButton(page, 'Schema', 'Composite').focus();
   await page.keyboard.press('Enter');
-  await newItemNameInput(page, 'Schema').fill('Unfinished');
+  await newTreeItemNameInput(page, 'Schema').fill('Unfinished');
   await page.keyboard.press('Shift+Tab');
-  await expect(newItemNameInput(page, 'Schema')).toHaveCount(0);
+  await expect(newTreeItemNameInput(page, 'Schema')).toHaveCount(0);
 });
 
 test('a refused drop is still explained after the release when a name was being typed', async ({ page }) => {
-  await addItem(page, 'Schema', 'Composite', 'Order');
-  await addItem(page, 'Schema', 'Folder', 'Sales');
+  await addTreeItem(page, 'Schema', 'Composite', 'Order');
+  await addTreeItem(page, 'Schema', 'Folder', 'Sales');
   await rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')).click(); // opened, and the next entry goes inside it
-  await addItem(page, 'Schema', 'Enumeration', 'order');
-  await addItemButton(page, 'Schema', 'Enumeration').click();
-  await newItemNameInput(page, 'Schema').fill('Unfinished');
+  await addTreeItem(page, 'Schema', 'Enumeration', 'order');
+  await addTreeItemButton(page, 'Schema', 'Enumeration').click();
+  await newTreeItemNameInput(page, 'Schema').fill('Unfinished');
 
   await startDragging(page, rowOfTreeItem(treeItem(page, 'Schema', 'Order', 'Composite')));
   await movePointerOnto(page, rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')));
   await page.mouse.up();
 
-  await expect(newItemNameInput(page, 'Schema')).toHaveCount(0); // the drag took the focus: the name was given up
+  await expect(newTreeItemNameInput(page, 'Schema')).toHaveCount(0); // the drag took the focus: the name was given up
   await expect(folderTreeElement(page, 'Schema').locator('.folder-tree--refused-drop-explanation'))
     .toHaveText('"Order" already exists in this folder.');
 });
 
 test('visual: a refused drop explains why', async ({ page }) => {
-  await addItem(page, 'Schema', 'Composite', 'Order');
-  await addItem(page, 'Schema', 'Folder', 'Sales');
+  await addTreeItem(page, 'Schema', 'Composite', 'Order');
+  await addTreeItem(page, 'Schema', 'Folder', 'Sales');
   await rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')).click(); // opened, and the next entry goes inside it
-  await addItemButton(page, 'Schema', 'Enumeration').click();
-  await newItemNameInput(page, 'Schema').fill('order');
-  await newItemNameInput(page, 'Schema').press('Enter');
+  await addTreeItemButton(page, 'Schema', 'Enumeration').click();
+  await newTreeItemNameInput(page, 'Schema').fill('order');
+  await newTreeItemNameInput(page, 'Schema').press('Enter');
 
   await startDragging(page, rowOfTreeItem(treeItem(page, 'Schema', 'Order', 'Composite')));
   await movePointerOnto(page, rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')));
@@ -284,8 +284,8 @@ test('visual: a refused drop explains why', async ({ page }) => {
 });
 
 test('visual: dragging an entry over a folder', async ({ page }) => {
-  await addItem(page, 'Schema', 'Composite', 'Order');
-  await addItem(page, 'Schema', 'Folder', 'Sales');
+  await addTreeItem(page, 'Schema', 'Composite', 'Order');
+  await addTreeItem(page, 'Schema', 'Folder', 'Sales');
   // Opened up front: a closed folder would open mid-screenshot
   await rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')).click();
   await startDragging(page, rowOfTreeItem(treeItem(page, 'Schema', 'Order', 'Composite')));

@@ -31,7 +31,7 @@ What a service is, and how this kind differs from the other one, is in
 | --- | --- | --- |
 | [`page-rendering-service.ts`](#page-rendering-servicets) | Keeps the page showing the current state. | nothing itself (it gives `dispatch` to the views) |
 | [`keyboard-focus-service.ts`](#keyboard-focus-servicets) | Moves the keyboard focus where the state asks. | nothing |
-| [`folder-auto-opening-service.ts`](#folder-auto-opening-servicets) | Opens a closed folder that a dragged item rests on. | `itemDragRestedOnClosedFolder` |
+| [`folder-auto-opening-service.ts`](#folder-auto-opening-servicets) | Opens a closed folder that a dragged tree item rests on. | `treeItemDragRestedOnClosedFolder` |
 | [`panel-width-measuring-after-width-request-service.ts`](#panel-width-measuring-after-width-request-servicets) | Measures the panels right after the user asked for another width. | `panelWidthsMeasured` |
 
 ---
@@ -60,7 +60,7 @@ on. Every other service is started with it, which is what makes this service the
 `ApplicationState.focusRequest`, each time an action makes a new request.
 
 Some actions need the focus to go somewhere: into the name input when a "+" button is pressed, to the
-next item when ArrowDown is pressed in a tree, to the neighboring tab when a tab is closed. The update
+next tree item when ArrowDown is pressed in a tree, to the neighboring tab when a tab is closed. The update
 functions can't move the focus, so they leave a request in the state, and this service carries it out.
 
 A request is a new object every time one is made. That is how the service tells "the last action asked
@@ -73,12 +73,12 @@ often does not exist until the page has been drawn for the new state.
 
 ## `folder-auto-opening-service.ts`
 
-`startFolderAutoOpeningService(store)` opens a closed folder when a dragged item has rested on it for a
+`startFolderAutoOpeningService(store)` opens a closed folder when a dragged tree item has rested on it for a
 moment, so that a folder inside a closed folder can be reached without dropping the item first.
 
 Waiting needs a timer, and update functions can't start one. So the service watches the state for
-"a dragged item is over a closed folder" (the selector `getIdOfClosedFolderUnderDraggedItem`), runs the
-timer, and dispatches `itemDragRestedOnClosedFolder` when the time is up. The update function then checks
+"a dragged tree item is over a closed folder" (the selector `getIdOfClosedFolderUnderDraggedTreeItem`), runs the
+timer, and dispatches `treeItemDragRestedOnClosedFolder` when the time is up. The update function then checks
 that the pointer is still on that folder. The timer starts over when the pointer moves to another folder,
 and is dropped when the drag ends or leaves the tree.
 
@@ -86,7 +86,7 @@ The timer does not make it a browser-listening service: the state starts it, and
 
 | Export | What it is |
 | --- | --- |
-| `DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_ITEM_IN_MILLISECONDS` | How long the item must stay on the folder (600). |
+| `DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS` | How long the tree item must stay on the folder (600). |
 | `startFolderAutoOpeningService(store)` | Starts the service. |
 
 ---

@@ -2,7 +2,7 @@
  * The keyboard focus service: moves the keyboard focus where the state asks.
  *
  * Some actions need the focus to go somewhere: into the name input when a "+" button is pressed, to the next
- * item when ArrowDown is pressed in a tree, to the neighboring tab when a tab is closed. The update functions
+ * tree item when ArrowDown is pressed in a tree, to the neighboring tab when a tab is closed. The update functions
  * can't move the focus (they never touch the page), so they leave a request in the state
  * (`ApplicationState.focusRequest`), and this service carries it out.
  *

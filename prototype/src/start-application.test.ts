@@ -4,16 +4,18 @@
 // the state. The rules themselves are tested in state/update-application-state.test.ts; layout and real dragging,
 // in the Playwright suite (tests/).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ItemKind } from './domain/item-kinds';
-import { DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_ITEM_IN_MILLISECONDS } from './services/state-following/folder-auto-opening-service';
+import type { TreeItemKind } from './domain/tree-item-kinds';
+import {
+    DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS,
+} from './services/state-following/folder-auto-opening-service';
 import { startApplication } from './start-application';
 import type { ApplicationStore } from './state/application-store';
 import {
-    APPLICATION_ELEMENT_ID, getAddItemButtonId, getFolderTreeId, getNewItemNameInputId, MAIN_PANEL_ID, NAVIGATION_PANEL_ID,
+    APPLICATION_ELEMENT_ID, getAddTreeItemButtonId, getFolderTreeId, getNewTreeItemNameInputId, MAIN_PANEL_ID, NAVIGATION_PANEL_ID,
 } from './state/page-element-ids';
 
 /** Shorter to read in the tests about the timer */
-const DELAY = DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_ITEM_IN_MILLISECONDS;
+const DELAY = DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS;
 
 let store: ApplicationStore;
 
@@ -54,13 +56,14 @@ afterEach(() => {
 // Helpers. They find elements of the Schema layer, which is the one on screen, and do what a user does to them.
 // ---------------------------------------------------------------------------------------------------------------------
 
-const getNameInput = () => document.getElementById(getNewItemNameInputId('Schema')) as HTMLInputElement | null;
-const getAddItemButton = (itemKind: ItemKind) => document.getElementById(getAddItemButtonId('Schema', itemKind))!;
+const getNameInput = () => document.getElementById(getNewTreeItemNameInputId('Schema')) as HTMLInputElement | null;
+const getAddTreeItemButton = (treeItemKind: TreeItemKind) =>
+    document.getElementById(getAddTreeItemButtonId('Schema', treeItemKind))!;
 const getSchemaTreeElement = () => document.getElementById(getFolderTreeId('Schema'))!;
 
-/** Adds an item the way a user does: the "+" button, the name, Enter. */
-function addItem(itemKind: ItemKind, name: string): void {
-    getAddItemButton(itemKind).click();
+/** Adds a tree item the way a user does: the "+" button, the name, Enter. */
+function addTreeItem(treeItemKind: TreeItemKind, name: string): void {
+    getAddTreeItemButton(treeItemKind).click();
     getNameInput()!.value = name;
     pressKey(getNameInput()!, 'Enter');
 }
@@ -79,7 +82,7 @@ function getTreeItem(name: string): HTMLElement {
 const getTreeItemRow = (name: string) => getTreeItem(name).querySelector<HTMLElement>(':scope > .folder-tree--row')!;
 
 /** The names shown in the Schema tree, from top to bottom. */
-const getVisibleItemNames = () => Array.from(getSchemaTreeElement().querySelectorAll('[role="treeitem"]'))
+const getVisibleTreeItemNames = () => Array.from(getSchemaTreeElement().querySelectorAll('[role="treeitem"]'))
     .map(element => element.querySelector('.folder-tree--name')!.textContent);
 
 /**
@@ -112,22 +115,22 @@ describe('the page', () => {
     });
 
     it('follows every action', () => {
-        addItem('composite', 'Order');
-        expect(getVisibleItemNames()).toEqual(['Order']);
+        addTreeItem('composite', 'Order');
+        expect(getVisibleTreeItemNames()).toEqual(['Order']);
         expect(document.querySelector('.tab-panel_main [role="tab"]')?.getAttribute('aria-label')).toBe('Order, Composite, unsaved');
     });
 
     it('moves the keyboard focus where the action asks', () => {
-        getAddItemButton('composite').click();
+        getAddTreeItemButton('composite').click();
         expect(document.activeElement).toBe(getNameInput());
         getNameInput()!.value = 'Order';
         pressKey(getNameInput()!, 'Enter');
-        expect(document.activeElement).toBe(getAddItemButton('composite'));
+        expect(document.activeElement).toBe(getAddTreeItemButton('composite'));
     });
 
     it('keeps the text being typed when it is redrawn', () => {
-        addItem('composite', 'Order');
-        getAddItemButton('enumeration').click();
+        addTreeItem('composite', 'Order');
+        getAddTreeItemButton('enumeration').click();
         getNameInput()!.value = 'order';
         pressKey(getNameInput()!, 'Enter');
         expect(document.querySelector('.folder-tree--error-message')?.textContent).toBe('"order" already exists in this folder.');
@@ -136,17 +139,17 @@ describe('the page', () => {
     });
 
     it('gives a new name input no text left from the one before', () => {
-        getAddItemButton('composite').click();
+        getAddTreeItemButton('composite').click();
         getNameInput()!.value = 'Unfinished';
-        getAddItemButton('folder').click();
+        getAddTreeItemButton('folder').click();
         expect(getNameInput()!.value).toBe('');
     });
 });
 
 describe('keys in the tree', () => {
     beforeEach(() => {
-        addItem('composite', 'Alpha');
-        addItem('composite', 'Beta');
+        addTreeItem('composite', 'Alpha');
+        addTreeItem('composite', 'Beta');
         getTreeItem('Alpha').focus();
     });
 
@@ -164,7 +167,7 @@ describe('keys in the tree', () => {
     });
 
     it('toggle a folder once, however long Enter or Space is held', () => {
-        addItem('folder', 'Box');
+        addTreeItem('folder', 'Box');
         getTreeItem('Box').focus();
         pressKey(getTreeItem('Box'), 'Enter');
         expect(pressKey(getTreeItem('Box'), 'Enter', { repeat: true })).toBe(true); // taken, so the page doesn't scroll
@@ -178,10 +181,10 @@ describe('keys in the tree', () => {
     });
 
     it('typed in the name input do not move through the tree', () => {
-        addItem('folder', 'Box');
-        getTreeItemRow('Box').click(); // opens Box, and new items go into it
-        addItem('composite', 'Inside');
-        getAddItemButton('composite').click(); // the input is inside Box now, next to Inside
+        addTreeItem('folder', 'Box');
+        getTreeItemRow('Box').click(); // opens Box, and new tree items go into it
+        addTreeItem('composite', 'Inside');
+        getAddTreeItemButton('composite').click(); // the input is inside Box now, next to Inside
         const stateBefore = store.getCurrentState();
 
         expect(pressKey(getNameInput()!, 'ArrowLeft')).toBe(false); // would close Box, if the tree took it
@@ -192,38 +195,38 @@ describe('keys in the tree', () => {
 });
 
 describe('keys in the name input', () => {
-    beforeEach(() => getAddItemButton('composite').click());
+    beforeEach(() => getAddTreeItemButton('composite').click());
 
-    it('Enter adds the item, Escape gives up', () => {
+    it('Enter adds the tree item, Escape gives up', () => {
         getNameInput()!.value = 'Order';
         pressKey(getNameInput()!, 'Enter');
-        expect(getVisibleItemNames()).toEqual(['Order']);
+        expect(getVisibleTreeItemNames()).toEqual(['Order']);
 
-        getAddItemButton('composite').click();
+        getAddTreeItemButton('composite').click();
         pressKey(getNameInput()!, 'Escape');
         expect(getNameInput()).toBeNull();
-        expect(getVisibleItemNames()).toEqual(['Order']);
+        expect(getVisibleTreeItemNames()).toEqual(['Order']);
     });
 
     it('Enter and Escape that confirm or cancel what an IME is composing do neither', () => {
         getNameInput()!.value = 'ちゅ';
         expect(pressKey(getNameInput()!, 'Enter', { isComposing: true })).toBe(false);
         expect(pressKey(getNameInput()!, 'Escape', { isComposing: true })).toBe(false);
-        expect(getVisibleItemNames()).toEqual([]);
+        expect(getVisibleTreeItemNames()).toEqual([]);
         expect(getNameInput()!.value).toBe('ちゅ');
     });
 
-    it('Enter held after the item is added does not press the "+" button again', () => {
+    it('Enter held after the tree item is added does not press the "+" button again', () => {
         getNameInput()!.value = 'Order';
         pressKey(getNameInput()!, 'Enter');
-        expect(document.activeElement).toBe(getAddItemButton('composite'));
-        expect(pressKey(getAddItemButton('composite'), 'Enter', { repeat: true })).toBe(true); // taken: the browser won't click
-        expect(pressKey(getAddItemButton('composite'), 'Enter')).toBe(false); // a new press is the button's to handle
+        expect(document.activeElement).toBe(getAddTreeItemButton('composite'));
+        expect(pressKey(getAddTreeItemButton('composite'), 'Enter', { repeat: true })).toBe(true); // taken: the browser won't click
+        expect(pressKey(getAddTreeItemButton('composite'), 'Enter')).toBe(false); // a new press is the button's to handle
     });
 
     it('any other key held on a "+" button is left to the browser: a held Tab goes on through the page', () => {
-        expect(pressKey(getAddItemButton('composite'), 'Tab', { repeat: true })).toBe(false);
-        expect(pressKey(getAddItemButton('composite'), 'Tab', { repeat: true, shiftKey: true })).toBe(false);
+        expect(pressKey(getAddTreeItemButton('composite'), 'Tab', { repeat: true })).toBe(false);
+        expect(pressKey(getAddTreeItemButton('composite'), 'Tab', { repeat: true, shiftKey: true })).toBe(false);
     });
 
     it('Enter held a moment too long on a "+" button does not submit the name before any is typed', () => {
@@ -238,7 +241,7 @@ describe('keys in the name input', () => {
     it('the Enter that confirms an IME character in Safari, which no longer says it is composing, adds nothing', () => {
         getNameInput()!.value = 'ちゅ';
         pressKey(getNameInput()!, 'Enter', { isComposing: false, keyCode: 229 });
-        expect(getVisibleItemNames()).toEqual([]);
+        expect(getVisibleTreeItemNames()).toEqual([]);
         expect(getNameInput()!.value).toBe('ちゅ');
     });
 });
@@ -248,13 +251,13 @@ describe('leaving the name input', () => {
         document.body.dispatchEvent(new MouseEvent(eventType, { bubbles: true }));
 
     beforeEach(() => {
-        addItem('composite', 'Order');
-        getAddItemButton('composite').click();
+        addTreeItem('composite', 'Order');
+        getAddTreeItemButton('composite').click();
         getNameInput()!.value = 'Unfinished';
     });
 
     it('with the keyboard gives up the name at once', () => {
-        getAddItemButton('folder').focus();
+        getAddTreeItemButton('folder').focus();
         expect(getNameInput()).toBeNull();
     });
 
@@ -275,20 +278,20 @@ describe('leaving the name input', () => {
     it('for its own "+" button keeps the input, and what was typed', () => {
         vi.useFakeTimers();
         sendMouseEvent('mousedown');
-        getAddItemButton('composite').focus();
+        getAddTreeItemButton('composite').focus();
         sendMouseEvent('mouseup');
-        getAddItemButton('composite').click();
+        getAddTreeItemButton('composite').click();
         vi.runAllTimers();
         expect(getNameInput()?.value).toBe('Unfinished');
         expect(document.activeElement).toBe(getNameInput());
     });
 
-    it('for another "+" button names an item of that kind instead', () => {
+    it('for another "+" button names a tree item of that kind instead', () => {
         vi.useFakeTimers();
         sendMouseEvent('mousedown');
-        getAddItemButton('folder').focus();
+        getAddTreeItemButton('folder').focus();
         sendMouseEvent('mouseup');
-        getAddItemButton('folder').click();
+        getAddTreeItemButton('folder').click();
         vi.runAllTimers();
         expect(getNameInput()?.getAttribute('aria-label')).toBe('New folder name');
         expect(getNameInput()?.value).toBe('');
@@ -297,9 +300,9 @@ describe('leaving the name input', () => {
     it('with a click that closes the folder the input is in gives up the name too', () => {
         vi.useFakeTimers();
         pressKey(getNameInput()!, 'Escape');
-        addItem('folder', 'Box');
-        getTreeItemRow('Box').click(); // opens Box: the next item goes into it
-        getAddItemButton('composite').click();
+        addTreeItem('folder', 'Box');
+        getTreeItemRow('Box').click(); // opens Box: the next tree item goes into it
+        getAddTreeItemButton('composite').click();
         expect(getTreeItem('Box').contains(getNameInput())).toBe(true);
 
         sendMouseEvent('mousedown');
@@ -307,15 +310,15 @@ describe('leaving the name input', () => {
         sendMouseEvent('mouseup');
         getTreeItemRow('Box').click(); // closes Box: the input leaves the page with what Box contains
         vi.runAllTimers();
-        expect(store.getCurrentState().treeByLayer.Schema.newItemBeingNamed).toBeNull();
+        expect(store.getCurrentState().treeByLayer.Schema.newTreeItemBeingNamed).toBeNull();
 
         getTreeItemRow('Box').click(); // opens Box again
         expect(getNameInput()).toBeNull();
     });
 
-    it('after an item was dropped into a folder, still gives up the name at once when left with the keyboard', () => {
+    it('after a tree item was dropped into a folder, still gives up the name at once when left with the keyboard', () => {
         pressKey(getNameInput()!, 'Escape');
-        addItem('folder', 'Box');
+        addTreeItem('folder', 'Box');
 
         // A whole drag and drop, as the browser reports it: no "mouseup", and the "dragend" goes to the row
         // that was dragged, which the drop has taken out of the page
@@ -327,15 +330,15 @@ describe('leaving the name input', () => {
         expect(draggedRow.isConnected).toBe(false);
         sendDragEvent('dragend', draggedRow);
 
-        getAddItemButton('composite').click();
-        getAddItemButton('folder').focus(); // Shift+Tab, say
+        getAddTreeItemButton('composite').click();
+        getAddTreeItemButton('folder').focus(); // Shift+Tab, say
         expect(getNameInput()).toBeNull();
     });
 
     it('is given up at once after the context menu was opened, even on a system that sends no "mouseup" for it', () => {
         sendMouseEvent('mousedown');
         document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
-        getAddItemButton('folder').focus();
+        getAddTreeItemButton('folder').focus();
         expect(getNameInput()).toBeNull();
     });
 
@@ -356,9 +359,9 @@ describe('keys on an entry tab', () => {
     const getEntryTabNames = () => getEntryTabs().map(tab => tab.textContent);
 
     beforeEach(() => {
-        addItem('composite', 'Alpha');
-        addItem('composite', 'Beta');
-        addItem('composite', 'Gamma');
+        addTreeItem('composite', 'Alpha');
+        addTreeItem('composite', 'Beta');
+        addTreeItem('composite', 'Gamma');
     });
 
     it('Delete closes the tab', () => {
@@ -391,22 +394,22 @@ describe('keys on an entry tab', () => {
 
 describe('dragging', () => {
     beforeEach(() => {
-        addItem('folder', 'Box');
-        addItem('composite', 'Order');
+        addTreeItem('folder', 'Box');
+        addTreeItem('composite', 'Order');
     });
 
     it('starts when a row is dragged', () => {
         sendDragEvent('dragstart', getTreeItemRow('Order'));
-        expect(store.getCurrentState().treeByLayer.Schema.itemDrag).not.toBeNull();
+        expect(store.getCurrentState().treeByLayer.Schema.treeItemDrag).not.toBeNull();
     });
 
     it('does not start when what is dragged is text selected in a row', () => {
         sendDragEvent('dragstart', getTreeItemRow('Order').querySelector('.folder-tree--name')!.firstChild as unknown as Element);
         sendDragEvent('dragstart', getTreeItemRow('Order').querySelector('.folder-tree--name')!);
-        expect(store.getCurrentState().treeByLayer.Schema.itemDrag).toBeNull();
+        expect(store.getCurrentState().treeByLayer.Schema.treeItemDrag).toBeNull();
     });
 
-    it('allows a drop only where the item can go', () => {
+    it('allows a drop only where the tree item can go', () => {
         sendDragEvent('dragstart', getTreeItemRow('Order'));
         expect(sendDragEvent('dragover', getTreeItemRow('Box')).defaultPrevented).toBe(true);
         expect(sendDragEvent('dragover', getTreeItemRow('Order')).defaultPrevented).toBe(false); // the root folder: where it already is
@@ -418,7 +421,7 @@ describe('dragging', () => {
         expect(getTreeItem('Order').parentElement?.getAttribute('role')).toBe('tree');
     });
 
-    it('moves the item into the folder it is dropped on, and nowhere else on the way up', () => {
+    it('moves the tree item into the folder it is dropped on, and nowhere else on the way up', () => {
         sendDragEvent('dragstart', getTreeItemRow('Order'));
         sendDragEvent('dragover', getTreeItemRow('Box'));
         sendDragEvent('drop', getTreeItemRow('Box'));
@@ -431,18 +434,18 @@ describe('dragging', () => {
         sendDragEvent('dragstart', draggedRow);
         draggedRow.remove(); // an event sent to an element out of the page reaches that element only
         sendDragEvent('dragend', draggedRow);
-        expect(store.getCurrentState().treeByLayer.Schema.itemDrag).toBeNull();
+        expect(store.getCurrentState().treeByLayer.Schema.treeItemDrag).toBeNull();
     });
 
-    describe('onto a folder that has an item of that name', () => {
+    describe('onto a folder that has a tree item of that name', () => {
         const getRefusedDropExplanation = () => document.querySelector('.folder-tree--refused-drop-explanation');
 
         // Box (open)
         // └─ Order   <- the one that is dragged
         // Order
         beforeEach(() => {
-            getTreeItemRow('Box').click(); // opens Box, and the next item goes into it
-            addItem('composite', 'Order');
+            getTreeItemRow('Box').click(); // opens Box, and the next tree item goes into it
+            addTreeItem('composite', 'Order');
         });
         const getOrderInsideBox = () => getTreeItem('Box').querySelector<HTMLElement>('[role="treeitem"]')!;
         const getRowOfOrderInsideBox = () => getOrderInsideBox().querySelector<HTMLElement>('.folder-tree--row')!;
@@ -464,9 +467,9 @@ describe('dragging', () => {
             expect(getRowOfOrderInsideBox()).toBe(draggedRow);
         });
 
-        it('keeps the keyboard focus on an item of the tree when the explanation goes away', () => {
-            const draggedItem = getOrderInsideBox();
-            draggedItem.focus();
+        it('keeps the keyboard focus on a tree item of the tree when the explanation goes away', () => {
+            const draggedTreeItem = getOrderInsideBox();
+            draggedTreeItem.focus();
             sendDragEvent('dragstart', getRowOfOrderInsideBox());
             sendDragEvent('dragover', getSchemaTreeElement());
             releaseDraggedRowInsideTree(getRowOfOrderInsideBox());
@@ -474,12 +477,12 @@ describe('dragging', () => {
 
             // The user does something else, which changes nothing but takes the explanation away:
             // the right arrow opens a folder, and this is an entry
-            pressKey(draggedItem, 'ArrowRight');
+            pressKey(draggedTreeItem, 'ArrowRight');
             expect(getRefusedDropExplanation()).toBeNull();
-            expect(document.activeElement).toBe(draggedItem);
+            expect(document.activeElement).toBe(draggedTreeItem);
         });
 
-        it('hides the explanation while the dragged item is outside the tree', () => {
+        it('hides the explanation while the dragged tree item is outside the tree', () => {
             sendDragEvent('dragstart', getRowOfOrderInsideBox());
             sendDragEvent('dragover', getSchemaTreeElement());
             getSchemaTreeElement().dispatchEvent(new Event('dragleave', { bubbles: true }));
@@ -491,13 +494,13 @@ describe('dragging', () => {
             sendDragEvent('dragstart', getRowOfOrderInsideBox());
             sendDragEvent('dragover', getSchemaTreeElement());
             releaseDraggedRowInsideTree(getRowOfOrderInsideBox());
-            store.dispatch({ type: 'newItemNamingCancelled', layer: 'Schema', returnFocusToAddItemButton: false });
+            store.dispatch({ type: 'newTreeItemNamingCancelled', layer: 'Schema', returnFocusToAddTreeItemButton: false });
             store.dispatch({ type: 'panelWidthsMeasured', navigationPanelWidth: 300, bothPanelsWidth: 1000 });
             expect(getRefusedDropExplanation()?.textContent).toBe('"Order" already exists in this folder.');
         });
     });
 
-    it('opens a closed folder that the item rests on for a moment', () => {
+    it('opens a closed folder that the tree item rests on for a moment', () => {
         vi.useFakeTimers();
         sendDragEvent('dragstart', getTreeItemRow('Order'));
         sendDragEvent('dragover', getTreeItemRow('Box'));
@@ -520,7 +523,7 @@ describe('dragging', () => {
 
     it('starts over when the pointer moves to another folder', () => {
         vi.useFakeTimers();
-        addItem('folder', 'Crate');
+        addTreeItem('folder', 'Crate');
         sendDragEvent('dragstart', getTreeItemRow('Order'));
         sendDragEvent('dragover', getTreeItemRow('Box'));
         vi.advanceTimersByTime(DELAY - 1);

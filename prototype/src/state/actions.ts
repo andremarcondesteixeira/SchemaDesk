@@ -4,10 +4,10 @@
  * An ACTION is a small plain object that says WHAT HAPPENED. It never says what to do about it:
  * that is decided in one place, `updateApplicationState` (update-application-state.ts).
  *
- *     { type: 'entryTabClosed', entryId: 'item-3' }
+ *     { type: 'entryTabClosed', entryId: 'tree-item-3' }
  *
  * Every action has a `type`, which names what happened, in the past tense. The other properties carry
- * the details that can't be known from the state alone (which item, which key, where the pointer is).
+ * the details that can't be known from the state alone (which tree item, which key, where the pointer is).
  *
  * Actions come from two places:
  *   - the views (src/views/) dispatch one when the user clicks, types, drags or presses a key;
@@ -17,8 +17,8 @@
  * To add something the user can do: add its action to the `Action` type below, then handle it in
  * `updateApplicationState`. TypeScript reports an error there until every action is handled.
  */
-import type { ItemKind } from '../domain/item-kinds';
-import type { ParentFolderId } from '../domain/item-tree';
+import type { TreeItemKind } from '../domain/tree-item-kinds';
+import type { ParentFolderId } from '../domain/tree-items';
 import type { Layer } from '../domain/layers';
 
 /**
@@ -30,9 +30,9 @@ export type TabNavigationDirection = 'next' | 'previous' | 'first' | 'last';
 /**
  * Where the user is going in a tree with the keyboard:
  *
- *   - 'next' (ArrowDown), 'previous' (ArrowUp), 'first' (Home), 'last' (End): to another visible item;
- *   - 'into-folder' (ArrowRight):  opens a closed folder; on an open folder, goes to the first item inside it;
- *   - 'out-of-folder' (ArrowLeft): closes an open folder; on anything else, goes to the folder the item is in.
+ *   - 'next' (ArrowDown), 'previous' (ArrowUp), 'first' (Home), 'last' (End): to another visible tree item;
+ *   - 'into-folder' (ArrowRight):  opens a closed folder; on an open folder, goes to the first tree item inside it;
+ *   - 'out-of-folder' (ArrowLeft): closes an open folder; on anything else, goes to the folder the tree item is in.
  */
 export type TreeNavigationDirection = 'next' | 'previous' | 'first' | 'last' | 'into-folder' | 'out-of-folder';
 
@@ -54,35 +54,35 @@ export type Action =
     | { readonly type: 'layerTabNavigationKeyPressed'; readonly direction: TabNavigationDirection }
 
     // -----------------------------------------------------------------------------------------------------------------
-    // Naming a new item: from a press of a "+" button to Enter or Escape in the name input
+    // Naming a new tree item: from a press of a "+" button to Enter or Escape in the name input
     // -----------------------------------------------------------------------------------------------------------------
 
-    /** The user pressed one of a layer's "+" buttons, to add an item of that kind. */
-    | { readonly type: 'addItemButtonPressed'; readonly layer: Layer; readonly itemKind: ItemKind }
+    /** The user pressed one of a layer's "+" buttons, to add a tree item of that kind. */
+    | { readonly type: 'addTreeItemButtonPressed'; readonly layer: Layer; readonly treeItemKind: TreeItemKind }
     /** The user changed the text in the name input. The text itself is not sent: it stays in the input. */
-    | { readonly type: 'newItemNameEdited'; readonly layer: Layer }
+    | { readonly type: 'newTreeItemNameEdited'; readonly layer: Layer }
     /** The user pressed Enter in the name input. `name` is the input's text, exactly as typed. */
-    | { readonly type: 'newItemNameSubmitted'; readonly layer: Layer; readonly name: string }
+    | { readonly type: 'newTreeItemNameSubmitted'; readonly layer: Layer; readonly name: string }
     /**
-     * The user gave up naming the new item.
-     * `returnFocusToAddItemButton` is true when they pressed Escape: the keyboard focus goes back to the "+"
+     * The user gave up naming the new tree item.
+     * `returnFocusToAddTreeItemButton` is true when they pressed Escape: the keyboard focus goes back to the "+"
      * button. It is false when they clicked or tabbed somewhere else: the focus stays where they put it.
      */
-    | { readonly type: 'newItemNamingCancelled'; readonly layer: Layer; readonly returnFocusToAddItemButton: boolean }
+    | { readonly type: 'newTreeItemNamingCancelled'; readonly layer: Layer; readonly returnFocusToAddTreeItemButton: boolean }
 
     // -----------------------------------------------------------------------------------------------------------------
-    // The items of a tree
+    // The tree items of a tree
     // -----------------------------------------------------------------------------------------------------------------
 
     /** The keyboard focus arrived on a tree item, whichever way: a click, the Tab key, or a focus request. */
-    | { readonly type: 'treeItemFocused'; readonly layer: Layer; readonly itemId: string }
+    | { readonly type: 'treeItemFocused'; readonly layer: Layer; readonly treeItemId: string }
     /** The user clicked a tree item's row, or pressed Enter or Space on the item. */
-    | { readonly type: 'treeItemActivated'; readonly layer: Layer; readonly itemId: string }
-    /** The user pressed an arrow key, Home or End while the tree item `fromItemId` had the keyboard focus. */
+    | { readonly type: 'treeItemActivated'; readonly layer: Layer; readonly treeItemId: string }
+    /** The user pressed an arrow key, Home or End while the tree item `fromTreeItemId` had the keyboard focus. */
     | {
         readonly type: 'treeNavigationKeyPressed';
         readonly layer: Layer;
-        readonly fromItemId: string;
+        readonly fromTreeItemId: string;
         readonly direction: TreeNavigationDirection;
     }
     /** The user clicked in a tree, but on none of its rows: on the empty space below or beside them. */
@@ -90,30 +90,30 @@ export type Action =
 
     // -----------------------------------------------------------------------------------------------------------------
     // Dragging a tree item to another folder of the same tree.
-    // The types of these six actions are also listed in ITEM_DRAG_ACTION_TYPES (update-application-state.ts).
+    // The types of these six actions are also listed in TREE_ITEM_DRAG_ACTION_TYPES (update-application-state.ts).
     // -----------------------------------------------------------------------------------------------------------------
 
     /** The user started dragging a tree item's row. */
-    | { readonly type: 'itemDragStarted'; readonly layer: Layer; readonly itemId: string }
+    | { readonly type: 'treeItemDragStarted'; readonly layer: Layer; readonly treeItemId: string }
     /**
-     * The pointer, with the dragged item, is over a place where a drop would go into `destinationFolderId`.
+     * The pointer, with the dragged tree item, is over a place where a drop would go into `destinationFolderId`.
      * The browser sends this many times a second for as long as the pointer is there.
      */
-    | { readonly type: 'itemDraggedOverFolder'; readonly layer: Layer; readonly destinationFolderId: ParentFolderId }
-    /** The pointer, with the dragged item, left the tree. */
-    | { readonly type: 'itemDraggedOutOfTree'; readonly layer: Layer }
+    | { readonly type: 'treeItemDraggedOverFolder'; readonly layer: Layer; readonly destinationFolderId: ParentFolderId }
+    /** The pointer, with the dragged tree item, left the tree. */
+    | { readonly type: 'treeItemDraggedOutOfTree'; readonly layer: Layer }
     /**
-     * The dragged item has rested on the closed folder `folderId` for long enough for the folder to open.
+     * The dragged tree item has rested on the closed folder `folderId` for long enough for the folder to open.
      * Dispatched by the folder auto-opening service when its timer ends, not by a view.
      */
-    | { readonly type: 'itemDragRestedOnClosedFolder'; readonly layer: Layer; readonly folderId: string }
-    /** The user released the dragged item where a drop goes into `destinationFolderId`, and the drop is allowed. */
-    | { readonly type: 'itemDroppedOnFolder'; readonly layer: Layer; readonly destinationFolderId: ParentFolderId }
+    | { readonly type: 'treeItemDragRestedOnClosedFolder'; readonly layer: Layer; readonly folderId: string }
+    /** The user released the dragged tree item where a drop goes into `destinationFolderId`, and the drop is allowed. */
+    | { readonly type: 'treeItemDroppedOnFolder'; readonly layer: Layer; readonly destinationFolderId: ParentFolderId }
     /**
      * The drag is over, however it ended: a drop, a release where no drop is allowed, or the Escape key.
      * `endedInsideTree` says whether the pointer was over the tree at that moment.
      */
-    | { readonly type: 'itemDragEnded'; readonly layer: Layer; readonly endedInsideTree: boolean }
+    | { readonly type: 'treeItemDragEnded'; readonly layer: Layer; readonly endedInsideTree: boolean }
 
     // -----------------------------------------------------------------------------------------------------------------
     // The entry tabs, at the top of the main panel

@@ -9,9 +9,9 @@
  * Selectors are pure functions: they read the state they are given and change nothing.
  */
 import {
-    canItemMoveToFolder, getVisibleItemsFromTopToBottom, isFolder, isItemInsideOrSameAs, ROOT_FOLDER,
+    canTreeItemMoveToFolder, getVisibleTreeItemsFromTopToBottom, isFolder, isTreeItemInsideOrSameAs, ROOT_FOLDER,
     type Entry, type ParentFolderId,
-} from '../domain/item-tree';
+} from '../domain/tree-items';
 import { LAYERS } from '../domain/layers';
 import { POINTER_OUTSIDE_TREE, type ApplicationState, type RefusedDrop, type TreeState } from './application-state';
 
@@ -26,40 +26,40 @@ import { POINTER_OUTSIDE_TREE, type ApplicationState, type RefusedDrop, type Tre
  */
 export function getOpenEntries(state: ApplicationState): Entry[] {
     return state.openEntryIds.map(entryId => {
-        const item = LAYERS
-            .map(layer => state.treeByLayer[layer].itemsById[entryId])
-            .find(itemFound => itemFound !== undefined);
-        if (!item || isFolder(item)) {
+        const treeItem = LAYERS
+            .map(layer => state.treeByLayer[layer].treeItemsById[entryId])
+            .find(treeItemFound => treeItemFound !== undefined);
+        if (!treeItem || isFolder(treeItem)) {
             throw new Error(`The open entry "${entryId}" is in no tree.`);
         }
-        return item;
+        return treeItem;
     });
 }
 
 /**
- * The id of the closed folder that a dragged item is resting on, or `null` when there is none.
+ * The id of the closed folder that a dragged tree item is resting on, or `null` when there is none.
  *
  * The folder auto-opening service (src/services/state-following/folder-auto-opening-service.ts) opens that folder after
- * a moment, so that the user can reach the folders inside it without dropping the item first.
+ * a moment, so that the user can reach the folders inside it without dropping the tree item first.
  *
- * A folder that would refuse the dragged item still counts: the user may be on their way to a folder inside it.
- * The dragged folder itself, and anything inside it, never counts: an item can't be dropped into itself,
+ * A folder that would refuse the dragged tree item still counts: the user may be on their way to a folder inside it.
+ * The dragged folder itself, and anything inside it, never counts: a tree item can't be dropped into itself,
  * so there is nothing in there to reach.
  */
-export function getIdOfClosedFolderUnderDraggedItem(treeState: TreeState): string | null {
-    const { itemDrag, itemsById } = treeState;
-    if (!itemDrag) {
+export function getIdOfClosedFolderUnderDraggedTreeItem(treeState: TreeState): string | null {
+    const { treeItemDrag, treeItemsById } = treeState;
+    if (!treeItemDrag) {
         return null; // nothing is being dragged
     }
-    const folderId = itemDrag.destinationFolderIdUnderPointer;
+    const folderId = treeItemDrag.destinationFolderIdUnderPointer;
     if (folderId === POINTER_OUTSIDE_TREE || folderId === ROOT_FOLDER) {
         return null; // the pointer is outside the tree, or over the root folder, which is always open
     }
-    const folder = itemsById[folderId];
+    const folder = treeItemsById[folderId];
     if (!folder || !isFolder(folder) || folder.isExpanded) {
         return null; // the folder is gone, or open already
     }
-    return isItemInsideOrSameAs(itemsById, folder.id, itemDrag.draggedItemId) ? null : folder.id;
+    return isTreeItemInsideOrSameAs(treeItemsById, folder.id, treeItemDrag.draggedTreeItemId) ? null : folder.id;
 }
 
 /**
@@ -69,22 +69,22 @@ export function getIdOfClosedFolderUnderDraggedItem(treeState: TreeState): strin
 export const NO_DROP_TARGET = undefined;
 
 /**
- * The folder that would take the dragged item if it were dropped at this instant: the place that the tree
+ * The folder that would take the dragged tree item if it were dropped at this instant: the place that the tree
  * outlines to say "dropping here will work". `ROOT_FOLDER` when it is the root folder.
  *
  * `NO_DROP_TARGET` when a drop would do nothing: nothing is being dragged, the pointer is outside the tree,
- * or the folder under the pointer can't take the item (see `ReasonItemCannotMove` in item-tree.ts).
+ * or the folder under the pointer can't take the tree item (see `ReasonTreeItemCannotMove` in tree-items.ts).
  */
 export function getDropTargetFolderId(treeState: TreeState): ParentFolderId | typeof NO_DROP_TARGET {
-    const { itemDrag, itemsById } = treeState;
-    if (!itemDrag) {
+    const { treeItemDrag, treeItemsById } = treeState;
+    if (!treeItemDrag) {
         return NO_DROP_TARGET;
     }
-    const destinationFolderId = itemDrag.destinationFolderIdUnderPointer;
+    const destinationFolderId = treeItemDrag.destinationFolderIdUnderPointer;
     if (destinationFolderId === POINTER_OUTSIDE_TREE) {
         return NO_DROP_TARGET;
     }
-    return canItemMoveToFolder(itemsById, itemDrag.draggedItemId, destinationFolderId)
+    return canTreeItemMoveToFolder(treeItemsById, treeItemDrag.draggedTreeItemId, destinationFolderId)
         ? destinationFolderId
         : NO_DROP_TARGET;
 }
@@ -92,28 +92,29 @@ export function getDropTargetFolderId(treeState: TreeState): ParentFolderId | ty
 /**
  * The refused drop that the tree must show now, or `null` when it must show none.
  *
- * It is the tree's `refusedDrop`, except while the dragged item is outside the tree: the outline and
+ * It is the tree's `refusedDrop`, except while the dragged tree item is outside the tree: the outline and
  * the explanation are about the folder under the pointer, and out there the pointer is on no folder.
  * The state keeps the refused drop meanwhile, because it comes back on screen if the pointer comes back,
- * or if the drag turns out to have ended inside the tree (see `endItemDrag`).
+ * or if the drag turns out to have ended inside the tree (see `endTreeItemDrag`).
  */
 export function getRefusedDropToShow(treeState: TreeState): RefusedDrop | null {
-    const { itemDrag, refusedDrop } = treeState;
-    const isDraggedItemOutsideTree = itemDrag !== null && itemDrag.destinationFolderIdUnderPointer === POINTER_OUTSIDE_TREE;
-    return isDraggedItemOutsideTree ? null : refusedDrop;
+    const { treeItemDrag, refusedDrop } = treeState;
+    const isDraggedTreeItemOutsideTree =
+        treeItemDrag !== null && treeItemDrag.destinationFolderIdUnderPointer === POINTER_OUTSIDE_TREE;
+    return isDraggedTreeItemOutsideTree ? null : refusedDrop;
 }
 
 /**
  * The id of the one tree item that the Tab key stops on, or `undefined` when the tree shows no item.
  *
  * A tree is a single stop on the way through the page with the Tab key; inside it, the arrow keys move
- * from item to item. (This is called a "roving tabindex".) The stop is the tree's current item,
- * so that coming back to the tree with Tab returns to where the user was. When there is no current item,
- * or it is hidden inside a closed folder, the stop is the first item of the tree: there must always be one,
+ * from tree item to item. (This is called a "roving tabindex".) The stop is the tree's current item,
+ * so that coming back to the tree with Tab returns to where the user was. When there is no current tree item,
+ * or it is hidden inside a closed folder, the stop is the first tree item of the tree: there must always be one,
  * or the tree could not be reached with the keyboard at all.
  */
 export function getIdOfTreeItemReachableWithTabKey(treeState: TreeState): string | undefined {
-    const visibleItems = getVisibleItemsFromTopToBottom(treeState.itemsById);
-    const currentItemIfVisible = visibleItems.find(item => item.id === treeState.currentItemId);
-    return (currentItemIfVisible ?? visibleItems[0])?.id;
+    const visibleTreeItems = getVisibleTreeItemsFromTopToBottom(treeState.treeItemsById);
+    const currentTreeItemIfVisible = visibleTreeItems.find(treeItem => treeItem.id === treeState.currentTreeItemId);
+    return (currentTreeItemIfVisible ?? visibleTreeItems[0])?.id;
 }

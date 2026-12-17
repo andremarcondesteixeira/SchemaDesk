@@ -119,10 +119,10 @@ Ask what makes it do its job again.
 | --- | --- | --- | --- |
 | [`page-rendering-service.ts`](state-following/README.md#page-rendering-servicets) | state-following | Keeps the page showing the current state. | nothing itself (it gives `dispatch` to the views) |
 | [`keyboard-focus-service.ts`](state-following/README.md#keyboard-focus-servicets) | state-following | Moves the keyboard focus where the state asks. | nothing |
-| [`folder-auto-opening-service.ts`](state-following/README.md#folder-auto-opening-servicets) | state-following | Opens a closed folder that a dragged item rests on. | `itemDragRestedOnClosedFolder` |
+| [`folder-auto-opening-service.ts`](state-following/README.md#folder-auto-opening-servicets) | state-following | Opens a closed folder that a dragged tree item rests on. | `treeItemDragRestedOnClosedFolder` |
 | [`panel-width-measuring-after-width-request-service.ts`](state-following/README.md#panel-width-measuring-after-width-request-servicets) | state-following | Measures the panels right after the user asked for another width. | `panelWidthsMeasured` |
 | [`panel-width-measuring-after-size-change-service.ts`](browser-listening/README.md#panel-width-measuring-after-size-change-servicets) | browser-listening | Measures the panels at the start, and when the browser gives one another size. | `panelWidthsMeasured` |
-| [`name-input-leaving-service.ts`](browser-listening/README.md#name-input-leaving-servicets) | browser-listening | Gives up the naming of a new item when the user leaves the name input. | `newItemNamingCancelled` |
+| [`name-input-leaving-service.ts`](browser-listening/README.md#name-input-leaving-servicets) | browser-listening | Gives up the naming of a new tree item when the user leaves the name input. | `newTreeItemNamingCancelled` |
 
 The services have no test file of their own. They are tested with everything else running, on a
 simulated page, in `src/start-application.test.ts`.

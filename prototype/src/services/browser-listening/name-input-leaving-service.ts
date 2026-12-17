@@ -1,9 +1,9 @@
 /**
- * The name input leaving service: gives up the naming of a new item when the user leaves the name input
+ * The name input leaving service: gives up the naming of a new tree item when the user leaves the name input
  * of a tree, by clicking or by tabbing somewhere else.
  *
  * (Enter and Escape are not its business: those are key presses in the input, and the input's view
- * dispatches an action for each. See `newItemNameInputView`, in src/views/folder-tree-view.ts.)
+ * dispatches an action for each. See `newTreeItemNameInputView`, in src/views/folder-tree-view.ts.)
  *
  * WHY THIS IS A SERVICE, AND NOT A LISTENER IN THE INPUT'S VIEW
  *
@@ -39,7 +39,7 @@
  * (The two kinds of service are defined in src/services/kinds-of-service.ts.)
  */
 import { LAYERS, type Layer } from '../../domain/layers';
-import { getNewItemNameInputId } from '../../state/page-element-ids';
+import { getNewTreeItemNameInputId } from '../../state/page-element-ids';
 import type { BrowserListeningServiceStarter } from '../kinds-of-service';
 
 /**
@@ -47,9 +47,9 @@ import type { BrowserListeningServiceStarter } from '../kinds-of-service';
  *
  *   - "dragend" and "drop": when the press turns into a drag (of a tree row), the browser sends no "mouseup"
  *     at all. The drag ends with "dragend", which is sent to the element that was dragged. Both are needed,
- *     because "dragend" does not always get here: after a drop the tree is drawn again with the moved item
+ *     because "dragend" does not always get here: after a drop the tree is drawn again with the moved tree item
  *     in its new folder, the row that was dragged is no longer in the page, and an event sent to an element
- *     that is out of the page reaches nothing else. "drop" comes first, and is sent to where the item landed.
+ *     that is out of the page reaches nothing else. "drop" comes first, and is sent to where the tree item landed.
  *   - "contextmenu": on some systems, a press of the secondary button opens the context menu when the button
  *     goes down, and the menu takes the "mouseup" for itself.
  *
@@ -101,11 +101,11 @@ export const startNameInputLeavingService: BrowserListeningServiceStarter = (dis
             // The input is looked up in the page as it is NOW, by its id, rather than remembered from
             // the moment it lost the focus. That input may be out of the page by now without the naming
             // being over: when the click closed the folder that the input was in, for example.
-            const nameInputNowInPage = document.getElementById(getNewItemNameInputId(layer));
+            const nameInputNowInPage = document.getElementById(getNewTreeItemNameInputId(layer));
             const isUserBackInNameInput = nameInputNowInPage !== null && nameInputNowInPage === document.activeElement;
             if (!isUserBackInNameInput) {
                 // (If the naming is over already, because the name was accepted, this action changes nothing.)
-                dispatchAction({ type: 'newItemNamingCancelled', layer, returnFocusToAddItemButton: false });
+                dispatchAction({ type: 'newTreeItemNamingCancelled', layer, returnFocusToAddTreeItemButton: false });
             }
         });
     });
@@ -121,7 +121,7 @@ function getLayerOfNameInput(eventTarget: EventTarget | null): Layer | undefined
     if (!(eventTarget instanceof Element)) {
         return undefined;
     }
-    return LAYERS.find(layer => getNewItemNameInputId(layer) === eventTarget.id);
+    return LAYERS.find(layer => getNewTreeItemNameInputId(layer) === eventTarget.id);
 }
 
 /**

@@ -15,7 +15,7 @@
  * The ids are also what the function that updates the page (src/dom/update-element-in-page.ts) uses to
  * recognize an element from one drawing to the next: an element that keeps its id is kept, not rebuilt.
  */
-import type { ItemKind } from '../domain/item-kinds';
+import type { TreeItemKind } from '../domain/tree-item-kinds';
 import type { Layer } from '../domain/layers';
 
 /** The element that the whole application is drawn into. It is the only element written in prototype.html. */
@@ -41,34 +41,34 @@ export function getFolderTreeId(layer: Layer): string {
 }
 
 /** One of a layer's "+" buttons: "Schema-Add-composite". */
-export function getAddItemButtonId(layer: Layer, itemKind: ItemKind): string {
-    return `${layer}-Add-${itemKind}`;
+export function getAddTreeItemButtonId(layer: Layer, treeItemKind: TreeItemKind): string {
+    return `${layer}-Add-${treeItemKind}`;
 }
 
-/** The input where the user types a new item's name. A tree has at most one at a time: "Schema-Tree-new-item". */
-export function getNewItemNameInputId(layer: Layer): string {
-    return `${layer}-Tree-new-item`;
+/** The input where the user types a new tree item's name. A tree has at most one at a time: "Schema-Tree-new-tree-item". */
+export function getNewTreeItemNameInputId(layer: Layer): string {
+    return `${layer}-Tree-new-tree-item`;
 }
 
-/** The message under the name input, saying what is wrong with the name: "Schema-Tree-new-item-error". */
-export function getNewItemNameErrorId(layer: Layer): string {
-    return `${getNewItemNameInputId(layer)}-error`;
+/** The message under the name input, saying what is wrong with the name: "Schema-Tree-new-tree-item-error". */
+export function getNewTreeItemNameErrorId(layer: Layer): string {
+    return `${getNewTreeItemNameInputId(layer)}-error`;
 }
 
 /**
- * The row that holds the name input: "Schema-Tree-new-item-composite-row".
+ * The row that holds the name input: "Schema-Tree-new-tree-item-composite-row".
  *
- * The kind of item is part of the id on purpose. An element that keeps its id from one drawing to the next
+ * The kind of tree item is part of the id on purpose. An element that keeps its id from one drawing to the next
  * is kept in the page, with whatever was typed in it. When the user presses another "+" button while naming,
  * the row gets another id, so it is a new element, and its input starts empty.
  */
-export function getNewItemNameInputRowId(layer: Layer, itemKind: ItemKind): string {
-    return `${getNewItemNameInputId(layer)}-${itemKind}-row`;
+export function getNewTreeItemNameInputRowId(layer: Layer, treeItemKind: TreeItemKind): string {
+    return `${getNewTreeItemNameInputId(layer)}-${treeItemKind}-row`;
 }
 
-/** The element of an item in its tree. It is the item's own id, which is unique across both layers. */
-export function getTreeItemElementId(itemId: string): string {
-    return itemId;
+/** The element of a tree item in its tree. It is the item's own id, which is unique across both layers. */
+export function getTreeItemElementId(treeItemId: string): string {
+    return treeItemId;
 }
 
 /**
@@ -80,12 +80,12 @@ export function getRefusedDropExplanationId(layer: Layer): string {
     return `${layer}-Refused-Drop-Explanation`;
 }
 
-/** The tab of an open entry, in the main panel: "item-3-Tab". */
+/** The tab of an open entry, in the main panel: "tree-item-3-Tab". */
 export function getEntryTabId(entryId: string): string {
     return `${entryId}-Tab`;
 }
 
-/** The element that holds an entry's tab together with the tab's close button: "item-3-Tab-With-Close-Button". */
+/** The element that holds an entry's tab together with the tab's close button: "tree-item-3-Tab-With-Close-Button". */
 export function getEntryTabWithCloseButtonId(entryId: string): string {
     return `${getEntryTabId(entryId)}-With-Close-Button`;
 }

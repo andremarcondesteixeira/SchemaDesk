@@ -10,18 +10,18 @@ folder, which does the work. There is one file per part of the page.
   a timer. What needs the page is asked for through the state (`requestFocusOnElement`) or is done by a
   state-following service (`src/services/state-following/`).
 - A function that has nothing to change returns the very same state object.
-- A function is named after what it does to the state, as an order: `closeEntryTab`, `startItemDrag`.
+- A function is named after what it does to the state, as an order: `closeEntryTab`, `startTreeItemDrag`.
 - **No business rule is written here.** These functions decide how the page behaves: what is selected,
   highlighted, open, focused. A rule that would still hold with a completely different interface (is this
-  name allowed? what is a new item like? can this item go there? what happens to what was not saved?)
-  is asked of `src/domain/item-tree.ts`, which is the only place where it is written.
+  name allowed? what is a new tree item like? can this item go there? what happens to what was not saved?)
+  is asked of `src/domain/tree-items.ts`, which is the only place where it is written.
 
 | File | The part of the page it is about |
 | --- | --- |
 | [`layer-tab-updates.ts`](#layer-tab-updatests) | The "Schema" and "Data" tabs of the navigation panel. |
-| [`new-item-naming-updates.ts`](#new-item-naming-updatests) | Adding an item to a tree: the "+" buttons and the name input. |
-| [`tree-item-updates.ts`](#tree-item-updatests) | The items of a tree: focus, activation, the arrow keys. |
-| [`item-drag-updates.ts`](#item-drag-updatests) | Dragging a tree item to another folder. |
+| [`new-tree-item-naming-updates.ts`](#new-tree-item-naming-updatests) | Adding a tree item to a tree: the "+" buttons and the name input. |
+| [`tree-item-updates.ts`](#tree-item-updatests) | The tree items of a tree: focus, activation, the arrow keys. |
+| [`tree-item-drag-updates.ts`](#tree-item-drag-updatests) | Dragging a tree item to another folder. |
 | [`entry-tab-updates.ts`](#entry-tab-updatests) | The tabs of the open entries, in the main panel. |
 | [`panel-resize-updates.ts`](#panel-resize-updatests) | The width of the two panels, and the resize handle. |
 | [`shared-update-helpers.ts`](#shared-update-helpersts) | Small building blocks that several of these files use. |
@@ -39,46 +39,46 @@ All of them are tested together, action by action, in `../update-application-sta
 
 ---
 
-## `new-item-naming-updates.ts`
+## `new-tree-item-naming-updates.ts`
 
-The steps of adding an item: a "+" button is pressed, a name is typed, then Enter or Escape.
+The steps of adding a tree item: a "+" button is pressed, a name is typed, then Enter or Escape.
 
 | Function | For the action | What it does |
 | --- | --- | --- |
-| `startNamingNewItem(state, layer, itemKind)` | `addItemButtonPressed` | An input row appears in the tree, and the focus goes into it. Where the item will go is decided now, from the tree's current item: into it if it is a folder, next to it if it is an entry, directly into the root folder if there is none. That folder is opened. |
-| `clearNewItemNameError(state, layer)` | `newItemNameEdited` | The error under the input goes away: it was about a name that is no longer the one typed. |
-| `addItemWithSubmittedName(state, layer, submittedName)` | `newItemNameSubmitted` | If the domain refuses the name, the reason is shown and the input stays. Otherwise the item that the domain creates is added to the tree, the focus goes back to the "+" button, and a new entry is opened in a tab. A new folder opens no tab. |
-| `cancelNamingNewItem(state, layer, returnFocusToAddItemButton)` | `newItemNamingCancelled` | The input row goes away and nothing is created. After Escape the focus goes back to the "+" button; after a click or a Tab elsewhere it stays where the user put it. |
+| `startNamingNewTreeItem(state, layer, treeItemKind)` | `addTreeItemButtonPressed` | An input row appears in the tree, and the focus goes into it. Where the tree item will go is decided now, from the tree's current item: into it if it is a folder, next to it if it is an entry, directly into the root folder if there is none. That folder is opened. |
+| `clearNewTreeItemNameError(state, layer)` | `newTreeItemNameEdited` | The error under the input goes away: it was about a name that is no longer the one typed. |
+| `addTreeItemWithSubmittedName(state, layer, submittedName)` | `newTreeItemNameSubmitted` | If the domain refuses the name, the reason is shown and the input stays. Otherwise the tree item that the domain creates is added to the tree, the focus goes back to the "+" button, and a new entry is opened in a tab. A new folder opens no tab. |
+| `cancelNamingNewTreeItem(state, layer, returnFocusToAddTreeItemButton)` | `newTreeItemNamingCancelled` | The input row goes away and nothing is created. After Escape the focus goes back to the "+" button; after a click or a Tab elsewhere it stays where the user put it. |
 
 ---
 
 ## `tree-item-updates.ts`
 
-Two words to keep apart: the **current** item is where the keyboard is in the tree, and the arrow keys
+Two words to keep apart: the **current** tree item is where the keyboard is in the tree, and the arrow keys
 move it; the **highlighted** item has the darker background, and only activating an item or selecting
 a tab changes it.
 
 | Function | For the action | What it does |
 | --- | --- | --- |
-| `makeTreeItemCurrent(state, layer, itemId)` | `treeItemFocused` | Records that the keyboard focus is on this item. This is how the state learns of a focus change it did not ask for (a click, the Tab key). |
-| `activateTreeItem(state, layer, itemId)` | `treeItemActivated` | The item becomes highlighted and current. A folder is opened or closed. An entry is shown in the main panel: its tab is selected, and created first if it has none. |
-| `navigateTreeWithKey(state, layer, fromItemId, direction)` | `treeNavigationKeyPressed` | Moves the current item up, down, to the first or the last visible item; opens a folder or goes into it; closes a folder or goes out to the folder around. It never highlights anything and never opens a tab. |
-| `clearCurrentAndHighlightedItems(state, layer)` | `treeEmptySpaceClicked` | The tree has no current and no highlighted item any more, so the next new item is created directly in the root folder. |
+| `makeTreeItemCurrent(state, layer, treeItemId)` | `treeItemFocused` | Records that the keyboard focus is on this tree item. This is how the state learns of a focus change it did not ask for (a click, the Tab key). |
+| `activateTreeItem(state, layer, treeItemId)` | `treeItemActivated` | The tree item becomes highlighted and current. A folder is opened or closed. An entry is shown in the main panel: its tab is selected, and created first if it has none. |
+| `navigateTreeWithKey(state, layer, fromTreeItemId, direction)` | `treeNavigationKeyPressed` | Moves the current tree item up, down, to the first or the last visible item; opens a folder or goes into it; closes a folder or goes out to the folder around. It never highlights anything and never opens a tab. |
+| `clearCurrentAndHighlightedTreeItems(state, layer)` | `treeEmptySpaceClicked` | The tree has no current and no highlighted tree item any more, so the next new item is created directly in the root folder. |
 
 ---
 
-## `item-drag-updates.ts`
+## `tree-item-drag-updates.ts`
 
 The life of a drag, in order:
 
 | Function | For the action | What it does |
 | --- | --- | --- |
-| `startItemDrag(state, layer, draggedItemId)` | `itemDragStarted` | Remembers which item is being dragged. An explanation left by an earlier drag goes away. |
-| `moveItemDragOverFolder(state, layer, destinationFolderId)` | `itemDraggedOverFolder` | Records the folder that a drop would go into now. If that folder already has an item with the dragged item's name, the refusal is explained at once. |
-| `expandFolderUnderDraggedItem(state, layer, folderId)` | `itemDragRestedOnClosedFolder` | Opens the closed folder the item has been resting on, if the pointer is still on it. |
-| `moveItemDragOutOfTree(state, layer)` | `itemDraggedOutOfTree` | Records that the pointer left the tree. |
-| `dropDraggedItemIntoFolder(state, layer, destinationFolderId)` | `itemDroppedOnFolder` | Moves the item, opens the destination folder, makes the item current and asks for the focus on it. The drag is over. A drop where the item can't go changes nothing. |
-| `endItemDrag(state, layer, endedInsideTree)` | `itemDragEnded` | Ends the drag, however it ended. An explanation stays on screen if the item was released inside the tree, and goes away if it was released outside. |
+| `startTreeItemDrag(state, layer, draggedTreeItemId)` | `treeItemDragStarted` | Remembers which tree item is being dragged. An explanation left by an earlier drag goes away. |
+| `moveTreeItemDragOverFolder(state, layer, destinationFolderId)` | `treeItemDraggedOverFolder` | Records the folder that a drop would go into now. If that folder already has a tree item with the dragged item's name, the refusal is explained at once. |
+| `expandFolderUnderDraggedTreeItem(state, layer, folderId)` | `treeItemDragRestedOnClosedFolder` | Opens the closed folder the tree item has been resting on, if the pointer is still on it. |
+| `moveTreeItemDragOutOfTree(state, layer)` | `treeItemDraggedOutOfTree` | Records that the pointer left the tree. |
+| `dropDraggedTreeItemIntoFolder(state, layer, destinationFolderId)` | `treeItemDroppedOnFolder` | Moves the tree item, opens the destination folder, makes the item current and asks for the focus on it. The drag is over. A drop where the item can't go changes nothing. |
+| `endTreeItemDrag(state, layer, endedInsideTree)` | `treeItemDragEnded` | Ends the drag, however it ended. An explanation stays on screen if the tree item was released inside the tree, and goes away if it was released outside. |
 | `clearRefusedDropExplanations(state)` | (called by `updateApplicationState` before most actions) | Removes the explanation of a refused drop from every tree. |
 
 ---

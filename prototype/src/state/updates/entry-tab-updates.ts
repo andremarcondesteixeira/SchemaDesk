@@ -2,12 +2,12 @@
  * How the state changes when the user uses the entry tabs, at the top of the main panel:
  * selecting a tab, moving between tabs with the keyboard, and closing a tab.
  *
- * `selectEntryTab` is also how an entry gets OPENED, so the files that handle a new item
- * (new-item-naming-updates.ts) and a click in a tree (tree-item-updates.ts) call it too.
+ * `selectEntryTab` is also how an entry gets OPENED, so the files that handle a new tree item
+ * (new-tree-item-naming-updates.ts) and a click in a tree (tree-item-updates.ts) call it too.
  *
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
-import { discardUnsavedChangesOfEntry, expandFoldersAroundItem } from '../../domain/item-tree';
+import { discardUnsavedChangesOfEntry, expandFoldersAroundTreeItem } from '../../domain/tree-items';
 import { LAYERS } from '../../domain/layers';
 import type { TabNavigationDirection } from '../actions';
 import type { ApplicationState, TreeState } from '../application-state';
@@ -45,14 +45,14 @@ export function selectEntryTab(state: ApplicationState, entryId: string | null):
  * around it are opened; if it is in the other tree (or there is no entry), this tree highlights nothing.
  */
 function highlightEntryIfInTree(treeState: TreeState, entryId: string | null): TreeState {
-    const isEntryInThisTree = entryId !== null && treeState.itemsById[entryId] !== undefined;
+    const isEntryInThisTree = entryId !== null && treeState.treeItemsById[entryId] !== undefined;
     if (!isEntryInThisTree) {
-        return { ...treeState, highlightedItemId: null };
+        return { ...treeState, highlightedTreeItemId: null };
     }
     return {
         ...treeState,
-        highlightedItemId: entryId,
-        itemsById: expandFoldersAroundItem(treeState.itemsById, entryId),
+        highlightedTreeItemId: entryId,
+        treeItemsById: expandFoldersAroundTreeItem(treeState.treeItemsById, entryId),
     };
 }
 
@@ -108,31 +108,31 @@ export function closeEntryTab(state: ApplicationState, closedEntryId: string): A
 /**
  * Throws away what was not saved in an entry whose tab is closing.
  *
- * WHAT that does to the entry is a rule about items, so it is not written here: the domain's
- * `discardUnsavedChangesOfEntry` (src/domain/item-tree.ts) removes an entry that was never saved,
+ * WHAT that does to the entry is a rule about tree items, so it is not written here: the domain's
+ * `discardUnsavedChangesOfEntry` (src/domain/tree-items.ts) removes an entry that was never saved,
  * and puts a modified one back as it was saved.
  *
  * What is decided here is what the tree shows afterwards, when the entry was removed:
- * it can no longer be the highlighted item or the current item.
+ * it can no longer be the highlighted tree item or the current item.
  */
 function discardUnsavedChangesOfClosedEntry(state: ApplicationState, entryId: string): ApplicationState {
     for (const layer of LAYERS) {
         const treeState = state.treeByLayer[layer];
-        const entry = treeState.itemsById[entryId];
+        const entry = treeState.treeItemsById[entryId];
         if (!entry) {
             continue; // the entry is in the other layer's tree
         }
-        const itemsById = discardUnsavedChangesOfEntry(treeState.itemsById, entryId);
-        const wasEntryRemoved = itemsById[entryId] === undefined;
+        const treeItemsById = discardUnsavedChangesOfEntry(treeState.treeItemsById, entryId);
+        const wasEntryRemoved = treeItemsById[entryId] === undefined;
         if (!wasEntryRemoved) {
-            return changeTreeState(state, layer, { itemsById });
+            return changeTreeState(state, layer, { treeItemsById });
         }
         return changeTreeState(state, layer, {
-            itemsById,
-            highlightedItemId: treeState.highlightedItemId === entryId ? null : treeState.highlightedItemId,
-            // If the removed entry was the current item, the folder it was in becomes the current item,
-            // so that the next new item still goes into that same folder
-            currentItemId: treeState.currentItemId === entryId ? entry.parentFolderId : treeState.currentItemId,
+            treeItemsById,
+            highlightedTreeItemId: treeState.highlightedTreeItemId === entryId ? null : treeState.highlightedTreeItemId,
+            // If the removed entry was the current tree item, the folder it was in becomes the current item,
+            // so that the next new tree item still goes into that same folder
+            currentTreeItemId: treeState.currentTreeItemId === entryId ? entry.parentFolderId : treeState.currentTreeItemId,
         });
     }
     return state;

@@ -35,8 +35,8 @@ Playwright starts the Vite dev server by itself, or uses the one that `npm start
 | [`helpers.ts`](#helpersts) | What the spec files share. |
 | `layout.spec.ts` | The page as a whole: the two panels side by side, what scrolls, tabs that wrap, the font. |
 | `layer-tabs.spec.ts` | The "Schema" and "Data" tabs: selecting with the mouse and the keyboard, what each shows. |
-| `folder-tree.spec.ts` | The trees: adding and naming items, order, indentation, selection, the keyboard. Most of it runs once per layer. |
-| `drag-and-drop.spec.ts` | Dragging items between folders with a real mouse: where an item can go, folders that open under it, refused drops. |
+| `folder-tree.spec.ts` | The trees: adding and naming tree items, order, indentation, selection, the keyboard. Most of it runs once per layer. |
+| `drag-and-drop.spec.ts` | Dragging tree items between folders with a real mouse: where an item can go, folders that open under it, refused drops. |
 | `entry-tabs.spec.ts` | The tabs of the open entries: opening, selecting, closing, and the tree following the selected tab. |
 | `resize-handle.spec.ts` | The handle between the panels: dragging, keys, limits, and what it reports to assistive technology. |
 | `*.spec.ts-snapshots/` | The reference screenshots of each spec file. |
@@ -60,8 +60,8 @@ Playwright starts the Vite dev server by itself, or uses the one that `npm start
 | --- | --- |
 | `APPLICATION_URL` | The address of the page under test. |
 | `Layer` | `'Schema' \| 'Data'`. |
-| `ITEM_KIND_LABELS_BY_LAYER` | The labels of the kinds that each layer's "+" buttons offer, in the order of the buttons. |
-| `EMPTY_TREE_MESSAGE_BY_LAYER` | The message each layer shows while its tree has no item. |
+| `TREE_ITEM_KIND_LABELS_BY_LAYER` | The labels of the kinds that each layer's "+" buttons offer, in the order of the buttons. |
+| `EMPTY_TREE_MESSAGE_BY_LAYER` | The message each layer shows while its tree has no tree item. |
 
 ### Finding the parts of the page
 
@@ -74,25 +74,25 @@ time it is used.
 | `resizeHandle(page)` | The handle between them. |
 | `layerTab(page, layer)` | A layer's tab. |
 | `layerTabPanel(page, layer)` | What a layer's tab shows, even while it is hidden. |
-| `addItemButton(page, layer, kindLabel)` | A "+" button: `addItemButton(page, 'Schema', 'Composite')`. |
+| `addTreeItemButton(page, layer, kindLabel)` | A "+" button: `addTreeItemButton(page, 'Schema', 'Composite')`. |
 | `layerTree(page, layer)` | A layer's tree (the element with the role `tree`). It only exists while the tree has something to show. |
-| `folderTreeElement(page, layer)` | The element around a layer's tree. Always there; it also covers the empty space under the items, and the messages. |
-| `treeItems(page, layer)` | Every item of a layer's tree. |
-| `treeItem(page, layer, name, kindLabel)` | The item with this name and kind. |
-| `rowOfTreeItem(treeItemLocator)` | The row of an item: what tests click and drag. (The item's own element also contains what is inside an open folder.) |
-| `newItemNameInput(page, layer)` | The input where a new item is named. |
-| `newItemNameError(page, layer)` | The message that says what is wrong with the name. |
+| `folderTreeElement(page, layer)` | The element around a layer's tree. Always there; it also covers the empty space under the tree items, and the messages. |
+| `treeItems(page, layer)` | Every tree item of a layer's tree. |
+| `treeItem(page, layer, name, kindLabel)` | The tree item with this name and kind. |
+| `rowOfTreeItem(treeItemLocator)` | The row of a tree item: what tests click and drag. (The item's own element also contains what is inside an open folder.) |
+| `newTreeItemNameInput(page, layer)` | The input where a new tree item is named. |
+| `newTreeItemNameError(page, layer)` | The message that says what is wrong with the name. |
 | `entryTabs(page)` | The tabs of the open entries. |
 | `entryTab(page, name, kindLabel)` | The tab of the open entry with this name and kind. |
-| `accessibleItemNamePattern(name, kindLabel)` | A pattern that matches an item's accessible name, unsaved or not: `Order, Composite` and `Order, Composite, unsaved`. |
+| `accessibleTreeItemNamePattern(name, kindLabel)` | A pattern that matches a tree item's accessible name, unsaved or not: `Order, Composite` and `Order, Composite, unsaved`. |
 
 ### Doing what a user does
 
 | Function | What it does |
 | --- | --- |
 | `selectLayer(page, layer)` | Clicks a layer's tab. |
-| `addItem(page, layer, kindLabel, name)` | Adds an item: the layer's tab, the "+" button, the name, Enter. The item goes where the tree's current item says: directly in the root folder in a test that focused nothing. |
-| `getAccessibleNamesOfTreeItems(page, layer)` | The accessible names of a tree's items, from top to bottom. |
+| `addTreeItem(page, layer, kindLabel, name)` | Adds a tree item: the layer's tab, the "+" button, the name, Enter. The item goes where the tree's current item says: directly in the root folder in a test that focused nothing. |
+| `getAccessibleNamesOfTreeItems(page, layer)` | The accessible names of a tree's tree items, from top to bottom. |
 | `getWidthOf(locator)` | The width of an element on screen, in pixels. |
 | `dragResizeHandleBy(page, distanceInPixels)` | Drags the resize handle from its center, to the right when positive, and lets go. |
 
@@ -119,7 +119,7 @@ A `visual:` test compares the page, or a part of it, with a reference picture ke
 ## Real drags
 
 Playwright's `dragTo` does a whole drag in one go. Tests that need to look at the page in the middle
-of a drag (the outline of the drop target, a folder opening under the item) do it step by step, with
+of a drag (the outline of the drop target, a folder opening under the tree item) do it step by step, with
 the helpers at the top of `drag-and-drop.spec.ts`: press the mouse on a row, move it onto another
 element in small steps, look, release. A drag needs real movement: a pointer that jumps straight to
 its destination does not start one.

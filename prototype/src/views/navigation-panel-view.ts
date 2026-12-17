@@ -2,14 +2,14 @@
  * The view of the navigation panel: the panel on the left of the page.
  *
  * It has one tab per layer ("Schema", "Data"). The panel of each tab shows the layer's "+" buttons,
- * which add items, and under them the layer's tree.
+ * which add tree items, and under them the layer's tree.
  */
 import { htmlElement, withEventListeners } from '../dom/build-elements';
-import { ITEM_KIND_LABELS, type ItemKind } from '../domain/item-kinds';
+import { TREE_ITEM_KIND_LABELS, type TreeItemKind } from '../domain/tree-item-kinds';
 import { LAYER_DEFINITIONS, LAYERS, type Layer } from '../domain/layers';
 import type { DispatchAction } from '../state/actions';
 import type { ApplicationState } from '../state/application-state';
-import { getAddItemButtonId, getLayerTabId, NAVIGATION_PANEL_ID } from '../state/page-element-ids';
+import { getAddTreeItemButtonId, getLayerTabId, NAVIGATION_PANEL_ID } from '../state/page-element-ids';
 import { folderTreeView } from './folder-tree-view';
 import { tabListView, tabPanelView, tabView } from './tab-views';
 
@@ -44,28 +44,29 @@ function layerTabListItemView(state: ApplicationState, layer: Layer, dispatchAct
 /** What a layer's tab shows: the layer's "+" buttons, and its tree. */
 function layerTabPanelView(state: ApplicationState, layer: Layer, dispatchAction: DispatchAction): HTMLElement {
     return tabPanelView({ tabId: getLayerTabId(layer), isSelected: layer === state.selectedLayer },
-        addItemButtonsView(layer, dispatchAction),
+        addTreeItemButtonsView(layer, dispatchAction),
         folderTreeView(state.treeByLayer[layer], layer, dispatchAction));
 }
 
-/** The row of "+" buttons of a layer: one for each kind of item that the layer's tree can contain. */
-function addItemButtonsView(layer: Layer, dispatchAction: DispatchAction): HTMLElement {
-    return htmlElement('div', { class: 'add-item-buttons' },
-        LAYER_DEFINITIONS[layer].itemKindsThatCanBeAdded.map(itemKind => addItemButtonView(layer, itemKind, dispatchAction)));
+/** The row of "+" buttons of a layer: one for each kind of tree item that the layer's tree can contain. */
+function addTreeItemButtonsView(layer: Layer, dispatchAction: DispatchAction): HTMLElement {
+    return htmlElement('div', { class: 'add-tree-item-buttons' },
+        LAYER_DEFINITIONS[layer].treeItemKindsThatCanBeAdded
+            .map(treeItemKind => addTreeItemButtonView(layer, treeItemKind, dispatchAction)));
 }
 
-/** One "+" button, for example "+ Composite". Pressing it starts the naming of a new item of that kind. */
-function addItemButtonView(layer: Layer, itemKind: ItemKind, dispatchAction: DispatchAction): HTMLElement {
-    const buttonElement = htmlElement('button', { type: 'button', id: getAddItemButtonId(layer, itemKind) },
-        `+ ${ITEM_KIND_LABELS[itemKind]}`);
+/** One "+" button, for example "+ Composite". Pressing it starts the naming of a new tree item of that kind. */
+function addTreeItemButtonView(layer: Layer, treeItemKind: TreeItemKind, dispatchAction: DispatchAction): HTMLElement {
+    const buttonElement = htmlElement('button', { type: 'button', id: getAddTreeItemButtonId(layer, treeItemKind) },
+        `+ ${TREE_ITEM_KIND_LABELS[treeItemKind]}`);
 
     return withEventListeners(buttonElement, {
         // "click" is also what the browser sends when the button is pressed with Enter or Space
-        click: () => dispatchAction({ type: 'addItemButtonPressed', layer, itemKind }),
+        click: () => dispatchAction({ type: 'addTreeItemButtonPressed', layer, treeItemKind }),
         keydown: event => {
-            // When the user presses Enter in the name input, the item is created and the keyboard focus comes
+            // When the user presses Enter in the name input, the tree item is created and the keyboard focus comes
             // back to this button. If they are still holding Enter at that moment, the keyboard keeps sending
-            // repeats of the key, now to this button, and each one would press it and start naming another item.
+            // repeats of the key, now to this button, and each one would press it and start naming another tree item.
             // A repeat of Enter is therefore ignored: the button reacts to a new press only.
             // Only of Enter: a held Tab key, for example, must go on moving through the page.
             if (event.repeat && event.key === 'Enter') {

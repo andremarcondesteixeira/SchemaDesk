@@ -11,10 +11,10 @@
   Needs a design decision: taller rows change the look of the tree.
 - **Forced colors (Windows high contrast).** That mode drops background colors, so the highlighted row
   and the selected tab look like the others. They need the system's highlight colors there.
-- **Announcements.** Screen reader users aren't told that an item was added or moved, or that an unsaved entry
+- **Announcements.** Screen reader users aren't told that a tree item was added or moved, or that an unsaved entry
   went away with its tab. The message of a refused drop is put in the page with its text already in it,
   which some screen readers don't announce. One live region for all of these would do.
-- **Type-ahead in the trees.** Typing a letter should move to the next item that starts with it.
+- **Type-ahead in the trees.** Typing a letter should move to the next tree item that starts with it.
 - **Activating a tree item from assistive technology.** Some screen readers click the item's `<li>`;
   only its row handles a click.
 
@@ -25,7 +25,7 @@ The `svelte-prototype` branch has an implementation of most of these, for refere
 - **A refused drop on the root folder moves the rows.** Its message is put above the tree, which pushes
   every row down, so the pointer may now be over another folder: the message goes away, the rows move back,
   and so on. The message must not move what is under the pointer.
-- **Escape during a drag over a folder that refuses the item** leaves the message as if a drop had been refused.
+- **Escape during a drag over a folder that refuses the tree item** leaves the message as if a drop had been refused.
 
 ## Entry tabs
 

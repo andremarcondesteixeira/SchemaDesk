@@ -19,7 +19,7 @@
 /**
  * What can be given as a child of an element: another element, or text.
  * `false`, `null` and `undefined` are accepted and left out, so that a view can write
- * `isFolder(item) && iconView('chevron')` for a child that is only there sometimes.
+ * `isFolder(treeItem) && iconView('chevron')` for a child that is only there sometimes.
  */
 export type ElementChild = Node | string | false | null | undefined;
 

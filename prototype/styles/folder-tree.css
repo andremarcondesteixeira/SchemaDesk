@@ -10,7 +10,7 @@
      */
     --chevron-slot-width: calc(var(--nesting-indent-width) - var(--icon-size) / 2 + var(--chevron-width) / 2);
 
-    /* Fill the panel, so clicking the empty space below the items is a click in the tree */
+    /* Fill the panel, so clicking the empty space below the tree items is a click in the tree */
     flex: 1;
     margin-top: var(--space-small);
     /* A long tree scrolls on its own, so the "+" buttons above it stay in view */

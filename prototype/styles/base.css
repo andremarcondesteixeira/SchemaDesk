@@ -35,7 +35,7 @@ button {
     }
 }
 
-.add-item-buttons {
+.add-tree-item-buttons {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-extra-small);

@@ -6,8 +6,8 @@
  * While no entry is open, the whole panel shows a "No entry open." message instead.
  */
 import { htmlElement, withEventListeners } from '../dom/build-elements';
-import { ITEM_KIND_LABELS } from '../domain/item-kinds';
-import { getAccessibleItemName, hasUnsavedChanges, type Entry } from '../domain/item-tree';
+import { TREE_ITEM_KIND_LABELS } from '../domain/tree-item-kinds';
+import { getAccessibleTreeItemName, hasUnsavedChanges, type Entry } from '../domain/tree-items';
 import type { DispatchAction } from '../state/actions';
 import type { ApplicationState } from '../state/application-state';
 import { getEntryTabId, getEntryTabWithCloseButtonId, MAIN_PANEL_ID, NO_ENTRY_OPEN_MESSAGE_ID } from '../state/page-element-ids';
@@ -52,7 +52,7 @@ function noEntryOpenMessageView(): HTMLElement {
  * Delete or Backspace on the tab closes it. Otherwise every tab would be two stops instead of one.
  */
 function entryTabWithCloseButtonView(entry: Entry, isSelected: boolean, dispatchAction: DispatchAction): HTMLElement {
-    const accessibleEntryName = getAccessibleItemName(entry);
+    const accessibleEntryName = getAccessibleTreeItemName(entry);
     const closeTab = () => dispatchAction({ type: 'entryTabClosed', entryId: entry.id });
 
     const entryTabView = tabView({
@@ -95,5 +95,5 @@ function entryTabWithCloseButtonView(entry: Entry, isSelected: boolean, dispatch
  */
 function entryTabPanelView(entry: Entry, isSelected: boolean): HTMLElement {
     return tabPanelView({ tabId: getEntryTabId(entry.id), isSelected, isReachableWithTabKey: true },
-        htmlElement('p', { class: 'tab-panel--placeholder' }, `${ITEM_KIND_LABELS[entry.kind]} "${entry.name}"`));
+        htmlElement('p', { class: 'tab-panel--placeholder' }, `${TREE_ITEM_KIND_LABELS[entry.kind]} "${entry.name}"`));
 }

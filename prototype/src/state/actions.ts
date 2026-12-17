@@ -11,7 +11,8 @@
  *
  * Actions come from two places:
  *   - the views (src/views/) dispatch one when the user clicks, types, drags or presses a key;
- *   - the services (src/services/) dispatch one when a timer ends or the page was measured.
+ *   - the services (src/services/) dispatch one when a timer ends, the page was measured, or the user
+ *     left a name input.
  *
  * To add something the user can do: add its action to the `Action` type below, then handle it in
  * `updateApplicationState`. TypeScript reports an error there until every action is handled.
@@ -149,6 +150,8 @@ export type Action =
 
 /**
  * The function that views and services call to say that something happened.
- * It is the store's `dispatch`, handed to whoever needs it.
+ * It is the store's `dispatch`, handed to whoever needs it. For a view and for a browser-listening service
+ * (src/services/browser-listening/), it is the only tie to the store: they can say what happened, and
+ * can't read the state with it.
  */
 export type DispatchAction = (action: Action) => void;

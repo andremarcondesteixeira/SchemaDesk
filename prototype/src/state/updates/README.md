@@ -8,7 +8,7 @@ folder, which does the work. There is one file per part of the page.
 - Every exported function takes the current state first, and returns the next state.
 - Every function is pure. It never changes the state it is given, never touches the page, never starts
   a timer. What needs the page is asked for through the state (`requestFocusOnElement`) or is done by a
-  service that watches the state.
+  state-following service (`src/services/state-following/`).
 - A function that has nothing to change returns the very same state object.
 - A function is named after what it does to the state, as an order: `closeEntryTab`, `startItemDrag`.
 - **No business rule is written here.** These functions decide how the page behaves: what is selected,

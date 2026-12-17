@@ -29,7 +29,7 @@ applicationView
 - **A listener says at once what its event means**, with an action. It does not wait for another event
   and it calls no service. When what happened can only be known later, or by remembering something,
   the job is a service's: that is why the name input has no listener for losing the keyboard focus
-  (see [name-input-leaving-service.ts](../services/README.md#name-input-leaving-servicets)).
+  (see [name-input-leaving-service.ts](../services/browser-listening/README.md#name-input-leaving-servicets)).
 - Everything in this folder returns elements. Code that does not is not a view: helpers about events
   are in `src/dom/`, and whatever is started once and keeps running is in `src/services/`.
 - A view function's name ends in `View`. It takes what it draws from, and `dispatchAction` if the user

@@ -323,7 +323,7 @@ function refusedDropExplanationView(explanation: string, layer: Layer): HTMLElem
  *   - clicking or tabbing anywhere else gives up too. That one is NOT handled here: knowing that the user
  *     really left the input takes waiting for the click to be over and looking at the page afterwards,
  *     which a view does not do. The name input leaving service does it
- *     (src/services/name-input-leaving-service.ts).
+ *     (src/services/browser-listening/name-input-leaving-service.ts).
  *
  * The text being typed is not in the state. It stays in the <input> of the page, which the page keeps
  * from one drawing to the next, and it is read when Enter is pressed.

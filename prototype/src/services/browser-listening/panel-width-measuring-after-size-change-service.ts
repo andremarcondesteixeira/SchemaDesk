@@ -7,19 +7,21 @@
  * to a `ResizeObserver`, which exists for exactly this. Listening to the window's "resize" event would
  * miss every reason but the first, and the resize handle would then work from widths that are no longer true.
  *
- * Why the panels are measured, and how, is in panel-width-measurement.ts.
+ * Why the panels are measured, and how, is in src/services/panel-width-measurement.ts.
  *
- * This service does not follow the state: it listens to the browser, and reports what it measured with an
- * action. So it is given `dispatchAction` and not the store, and its place among the store's listeners
- * is no question: it is not one of them. (Its twin, panel-width-measuring-after-width-request-service.ts,
- * is the one that follows the state.)
+ * This is a browser-listening service: it does not follow the state, it listens to the browser, and
+ * reports what it measured with an action. So it is given `dispatchAction` and not the store, and its
+ * place among the store's listeners is no question: it is not one of them. (Its twin,
+ * src/services/state-following/panel-width-measuring-after-width-request-service.ts, is the one that
+ * follows the state.)
  *
  * It must be started once the page has been drawn: it measures elements that the page must already have.
  */
-import type { DispatchAction } from '../state/actions';
-import { findPanelElementsInPage, measurePanelWidthsAndReportThem } from './panel-width-measurement';
+import type { BrowserListeningServiceStarter } from '../kinds-of-service';
+import { findPanelElementsInPage, measurePanelWidthsAndReportThem } from '../panel-width-measurement';
 
-export function startPanelWidthMeasuringAfterSizeChangeService(dispatchAction: DispatchAction): void {
+/** Starts measuring the panels: once now, and again each time the browser gives one of them another size. */
+export const startPanelWidthMeasuringAfterSizeChangeService: BrowserListeningServiceStarter = dispatchAction => {
     const panelElements = findPanelElementsInPage();
     const measurePanelWidths = () => measurePanelWidthsAndReportThem(panelElements, dispatchAction);
 
@@ -30,4 +32,4 @@ export function startPanelWidthMeasuringAfterSizeChangeService(dispatchAction: D
     const panelSizeObserver = new ResizeObserver(measurePanelWidths);
     panelSizeObserver.observe(panelElements.navigationPanelElement);
     panelSizeObserver.observe(panelElements.mainPanelElement);
-}
+};

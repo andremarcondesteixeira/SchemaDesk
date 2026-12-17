@@ -8,19 +8,20 @@
  * that the panel really has now, so the panels have to be measured again.
  *
  * The browser would report the new sizes by itself, and the other measuring service
- * (panel-width-measuring-after-size-change-service.ts) would hear it: but only a moment later, when the
+ * (src/services/browser-listening/panel-width-measuring-after-size-change-service.ts) would hear it: but only a moment later, when the
  * browser is about to show the page. A second key press could come before that. So this service measures
  * at once, as soon as the state says that another width was asked for.
  *
- * Why the panels are measured, and how, is in panel-width-measurement.ts.
+ * Why the panels are measured, and how, is in src/services/panel-width-measurement.ts.
  *
  * It must be started AFTER the page rendering service. The store calls its listeners in the order they
  * subscribed, and this one measures the page that the rendering service has just drawn for the new state.
  */
-import type { ApplicationStore } from '../state/application-store';
-import { findPanelElementsInPage, measurePanelWidthsAndReportThem } from './panel-width-measurement';
+import type { StateFollowingServiceStarter } from '../kinds-of-service';
+import { findPanelElementsInPage, measurePanelWidthsAndReportThem } from '../panel-width-measurement';
 
-export function startPanelWidthMeasuringAfterWidthRequestService(store: ApplicationStore): void {
+/** Starts measuring the panels each time the state says that another width was asked for. */
+export const startPanelWidthMeasuringAfterWidthRequestService: StateFollowingServiceStarter = store => {
     const panelElements = findPanelElementsInPage();
 
     store.subscribeToStateChanges((newState, previousState) => {
@@ -33,4 +34,4 @@ export function startPanelWidthMeasuringAfterWidthRequestService(store: Applicat
             measurePanelWidthsAndReportThem(panelElements, store.dispatch);
         }
     });
-}
+};

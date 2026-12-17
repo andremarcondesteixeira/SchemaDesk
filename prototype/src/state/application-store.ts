@@ -7,7 +7,11 @@ import { INITIAL_APPLICATION_STATE, type ApplicationState } from './application-
 import { createStore, type Store } from './store';
 import { updateApplicationState } from './update-application-state';
 
-/** The type of the application's store. The services receive it, to read the state and to dispatch actions. */
+/**
+ * The type of the application's store. The state-following services receive it, to read the state, follow
+ * its changes and dispatch actions. (The browser-listening services receive only `dispatch`: see
+ * src/services/kinds-of-service.ts.)
+ */
 export type ApplicationStore = Store<ApplicationState, Action>;
 
 /** Creates the application's store, holding the state the application starts with. */

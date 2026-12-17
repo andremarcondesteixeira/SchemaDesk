@@ -32,11 +32,15 @@
  * The browser has no way to ask "is a button down?", so the service listens to every press and release
  * on the page and keeps track.
  *
- * This service does not follow the state: it watches the page, and reports what happened there with an action.
+ * WHAT KIND OF SERVICE THIS IS
+ *
+ * A browser-listening service: it does not follow the state, it listens to events of the browser, and
+ * reports what happened there with an action. So it is given `dispatchAction` and not the store.
+ * (The two kinds of service are defined in src/services/kinds-of-service.ts.)
  */
-import { LAYERS, type Layer } from '../domain/layers';
-import type { ApplicationStore } from '../state/application-store';
-import { getNewItemNameInputId } from '../state/page-element-ids';
+import { LAYERS, type Layer } from '../../domain/layers';
+import { getNewItemNameInputId } from '../../state/page-element-ids';
+import type { BrowserListeningServiceStarter } from '../kinds-of-service';
 
 /**
  * The events that end a press. Normally it is "mouseup", but not always:
@@ -71,7 +75,7 @@ const LISTEN_IN_CAPTURE_PHASE = true;
  *                           inside it, so the service listens on this element, which stays, and is told
  *                           about every input that loses the focus inside it.
  */
-export function startNameInputLeavingService(store: ApplicationStore, applicationElement: Element): void {
+export const startNameInputLeavingService: BrowserListeningServiceStarter = (dispatchAction, applicationElement) => {
     const runAfterCurrentPointerPressEnds = startKeepingTrackOfPointerPresses();
 
     // "focusout" is sent to an element when it loses the keyboard focus, like "blur". Unlike "blur",
@@ -101,11 +105,11 @@ export function startNameInputLeavingService(store: ApplicationStore, applicatio
             const isUserBackInNameInput = nameInputNowInPage !== null && nameInputNowInPage === document.activeElement;
             if (!isUserBackInNameInput) {
                 // (If the naming is over already, because the name was accepted, this action changes nothing.)
-                store.dispatch({ type: 'newItemNamingCancelled', layer, returnFocusToAddItemButton: false });
+                dispatchAction({ type: 'newItemNamingCancelled', layer, returnFocusToAddItemButton: false });
             }
         });
     });
-}
+};
 
 /**
  * The layer whose name input this is, or `undefined` when it is something else than a name input.

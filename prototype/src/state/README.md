@@ -162,11 +162,12 @@ A small, general store. It knows nothing about SchemaDesk: it works with any typ
 Two things it guarantees:
 
 - **Listeners are called in the order they subscribed.** `start-application.ts` relies on it: the page
-  rendering service subscribes first, so the page is already drawn when the other services are told.
+  rendering service subscribes first, so the page is already drawn when the other state-following
+  services are told.
 - **An action dispatched while another is being handled waits its turn.** A listener may dispatch
-  (drawing the page can fire an event, and a panel width measuring service dispatches from its listener). The
-  new action is handled once every listener has been told about the current one, so listeners always
-  see the states in order.
+  (drawing the page can fire an event, and the service that measures the panels after a width request
+  dispatches from its listener). The new action is handled once every listener has been told about
+  the current one, so listeners always see the states in order.
 
 ---
 
@@ -174,7 +175,7 @@ Two things it guarantees:
 
 | Export | What it is |
 | --- | --- |
-| `ApplicationStore` | The type of this application's store: `Store<ApplicationState, Action>`. Services take one as their argument. |
+| `ApplicationStore` | The type of this application's store: `Store<ApplicationState, Action>`. The state-following services take one as their argument; the browser-listening services are given only its `dispatch`. |
 | `createApplicationStore()` | A store that starts with `INITIAL_APPLICATION_STATE` and computes the next state with `updateApplicationState`. |
 
 ---

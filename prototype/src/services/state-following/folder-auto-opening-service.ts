@@ -7,15 +7,19 @@
  * Waiting is something only a timer can do, and the update functions can't start timers (they are pure).
  * So this service watches the state for "a dragged item is over a closed folder", runs the timer,
  * and when the time is up dispatches an action saying so.
+ *
+ * The timer does not make this a browser-listening service: every timer here is started and stopped by
+ * a change of the state, and the service hears about nothing else.
  */
-import { LAYERS, type Layer } from '../domain/layers';
-import type { ApplicationStore } from '../state/application-store';
-import { getIdOfClosedFolderUnderDraggedItem } from '../state/state-selectors';
+import { LAYERS, type Layer } from '../../domain/layers';
+import { getIdOfClosedFolderUnderDraggedItem } from '../../state/state-selectors';
+import type { StateFollowingServiceStarter } from '../kinds-of-service';
 
 /** How long a dragged item must stay over a closed folder before the folder opens. */
 export const DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_ITEM_IN_MILLISECONDS = 600;
 
-export function startFolderAutoOpeningService(store: ApplicationStore): void {
+/** Starts opening the closed folders that a dragged item rests on. */
+export const startFolderAutoOpeningService: StateFollowingServiceStarter = store => {
     // The timer that is running for each layer's tree, if any. (Only one tree can have a drag at a time,
     // but each tree's state is separate, so each is watched separately.)
     const runningTimerByLayer = new Map<Layer, ReturnType<typeof setTimeout>>();
@@ -44,4 +48,4 @@ export function startFolderAutoOpeningService(store: ApplicationStore): void {
             }
         }
     });
-}
+};

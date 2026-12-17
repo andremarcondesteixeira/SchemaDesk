@@ -22,7 +22,9 @@ to the rest of the code, and the rules it follows.
 | `src/state/` | The state of the application, the actions, and how each action changes the state. | [src/state/README.md](src/state/README.md) |
 | `src/state/updates/` | The functions that compute the next state, one file per part of the page. | [src/state/updates/README.md](src/state/updates/README.md) |
 | `src/views/` | Functions that describe the page for a given state. | [src/views/README.md](src/views/README.md) |
-| `src/services/` | What acts on the browser besides drawing: rendering, focus, timers, measuring. | [src/services/README.md](src/services/README.md) |
+| `src/services/` | What acts on the browser besides drawing: rendering, focus, timers, measuring. There are two kinds, each in its folder. | [src/services/README.md](src/services/README.md) |
+| `src/services/state-following/` | The services that a change of the state wakes up. They are given the store. | [src/services/state-following/README.md](src/services/state-following/README.md) |
+| `src/services/browser-listening/` | The services that the browser wakes up. They are given `dispatch` only, and never see the state. | [src/services/browser-listening/README.md](src/services/browser-listening/README.md) |
 | `src/dom/` | Building elements, and updating the page from them. Knows nothing about SchemaDesk. | [src/dom/README.md](src/dom/README.md) |
 | `styles/` | The stylesheets. | [styles/README.md](styles/README.md) |
 | `tests/` | The end-to-end tests, which use the page in a real browser. | [tests/README.md](tests/README.md) |
@@ -54,8 +56,13 @@ Everything the page shows is in **one object, the state**. Data goes one way onl
    "Where the rules are" below). These are pure functions: they never touch the page, so they are
    tested without a browser.
 4. **The store** (`src/state/store.ts`) holds the current state. `dispatch(action)` is the only way to
-   change it. After each change the store tells the **services** (`src/services/`), which bring the
-   browser up to date: the page is drawn again, the keyboard focus is moved, a timer is started.
+   change it. After each change the store tells the **state-following services**
+   (`src/services/state-following/`), which bring the browser up to date: the page is drawn again, the
+   keyboard focus is moved, a timer is started.
+
+Not everything that happens in the browser arrives through a view. The **browser-listening services**
+(`src/services/browser-listening/`) hear the rest (a panel got another size, the user left an input) and
+dispatch an action for it, which enters the loop at step 3 like any other.
 
 Drawing "the whole page again" would lose the keyboard focus and the text being typed. So the views only
 build a description, and **`updateElementInPage`** (`src/dom/update-element-in-page.ts`) changes only what
@@ -92,7 +99,7 @@ Both meet the browser, in two different ways.
 | What it is | A function: state in, description of a part of the page out. | Something started once, which keeps doing a job while the page is open. |
 | Does it remember anything? | No. Called twice with the same state, it returns the same thing. | It may: a running timer, whether a mouse button is down. |
 | Does it act on the browser? | No. It builds elements that are not in the page; a service puts them there. | Yes: that is what it is for. |
-| How it hears about the state | It is given the state as an argument. | It subscribes to the store. (One service watches the page instead.) |
+| How it hears about the state | It is given the state as an argument. | A state-following service subscribes to the store. A browser-listening service does not hear about the state at all (see below). |
 | How it changes the state | By dispatching an action from an event listener. | By dispatching an action. |
 | Named | `somethingView` | `startSomethingService` |
 
@@ -106,7 +113,33 @@ the listener can say at once with an action?** A click on a row does. The name i
 focus does not: whether the user gave up the name is only known once the click that took the focus away
 is over, and by looking at the page then. Waiting, remembering whether a mouse button is down, and
 looking at the page are what a service does, so that one is a service
-(`src/services/name-input-leaving-service.ts`), and the input's view has no listener for it.
+(`src/services/browser-listening/name-input-leaving-service.ts`), and the input's view has no listener
+for it.
+
+## The two kinds of service
+
+Services differ in **what wakes them up**: what makes them do their job again.
+
+| | A state-following service | A browser-listening service |
+| --- | --- | --- |
+| Woken by | A change of the state. | The browser: an event, or an observer of the page. |
+| Which way it carries news | From the state to the browser. | From the browser to the state. |
+| What it is given when started | The store. | The function `dispatch`, and not the store. |
+| Can it read the state? | Yes. | No. It has nothing to read it with. |
+| Does it matter when it is started? | Yes: the store tells its listeners in the order they subscribed. | No, as long as the page has been drawn. |
+| Examples | Drawing the page, moving the keyboard focus, opening the folder a dragged item rests on. | Measuring the panels when the window is resized, noticing that the user left a name input. |
+| Folder | `src/services/state-following/` | `src/services/browser-listening/` |
+
+No service is both. A job that must be done both when the state changes and when the browser says
+something is two services, one of each kind: measuring the panels is done that way.
+
+**The compiler keeps the two apart.** The store exists in one place, `startApplication`, which hands
+it to the state-following services and hands only `dispatch` to the browser-listening ones. A
+browser-listening service that reads the state can't be written: it has nothing to read it with. Each
+service declares its kind as the type of its start function (`StateFollowingServiceStarter` or
+`BrowserListeningServiceStarter`), and `startApplication` keeps one list per type, so a service can't
+be started as the other kind either. The details are in
+[src/services/README.md](src/services/README.md).
 
 ## Which folder may use which
 
@@ -124,6 +157,16 @@ looking at the page are what a service does, so that one is a service
      ▲
      │
   start-application.ts            Starts the store and the services.
+```
+
+Inside `services`:
+
+```
+   state-following        browser-listening        Neither imports anything from the other.
+          │                       │
+          └───────────┬───────────┘
+                      ▼
+        the files of src/services/ itself          The two types of service, and what two services share.
 ```
 
 - `domain` and `state` never touch the page. Nothing in them uses `document`, `window`, or a timer.
@@ -167,7 +210,8 @@ used. These are the words they are built from.
 - An **action** is named after what happened, in the past: `entryTabClosed`, `addItemButtonPressed`.
 - An **update function** is named after what it does to the state, as an order: `closeEntryTab`,
   `startNamingNewItem`. It always returns a new state.
-- A **view** ends in `View`; a **service** is started by `start…Service`.
+- A **view** ends in `View`; a **service** is started by `start…Service`, and the type of that function
+  says which kind of service it is.
 - A number says its unit: `MINIMUM_PANEL_WIDTH_IN_PIXELS`,
   `DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_ITEM_IN_MILLISECONDS`.
 - A value that stands for "nothing" in a particular sense has a name: `ROOT_FOLDER`, `POINTER_OUTSIDE_TREE`,
@@ -178,7 +222,7 @@ used. These are the words they are built from.
 | File | What it is |
 | --- | --- |
 | `src/main.ts` | The script that `prototype.html` loads. It finds the element the application is drawn into and calls `startApplication`. Nothing else. |
-| `src/start-application.ts` | `startApplication(applicationElement)`: creates the store and starts the six services, in the order that matters (the page rendering service first). Returns the store, which the tests use to look at the state. Its header has the diagram of the loop. |
+| `src/start-application.ts` | `startApplication(applicationElement)`: creates the store and starts the six services from two lists, one per kind: the state-following ones in the order that matters (the page rendering service first), then the browser-listening ones. Returns the store, which the tests use to look at the state. Its header has the diagram of the loop. |
 | `src/start-application.test.ts` | Tests of the whole loop on a simulated page (jsdom). See "Tests" below. |
 
 `prototype.html` is the page. It holds one empty element, which the application is drawn into, and the
@@ -198,8 +242,10 @@ drawings of the icons (as SVG `<symbol>`s, which the icon views refer to by name
   `src/state/state-selectors.ts`.
 - **A business rule** (names, order, what a new item is like, what can be moved where, what happens to
   what was not saved): `src/domain/item-tree.ts`, never an update function.
-- **Something that needs a timer, a measurement, or the browser outside of drawing.** A service, in
-  `src/services/`, started in `start-application.ts`.
+- **Something that needs a timer, a measurement, or the browser outside of drawing.** A service. If a
+  change of the state makes it do its job, it goes in `src/services/state-following/`; if the browser
+  does, in `src/services/browser-listening/`; if both do, it is two services. Add its start function to
+  the list of its kind in `start-application.ts`.
 - **A new kind of item, or a kind offered by another layer.** `src/domain/item-kinds.ts` and
   `src/domain/layers.ts`; its icon is a `<symbol>` in `prototype.html`.
 
@@ -226,6 +272,7 @@ drawings of the icons (as SVG `<symbol>`s, which the icon views refer to by name
 | `src/state/update-application-state.test.ts` | What every action does to the state, and the selectors. **Most behavior is tested here.** | Pure functions, no page. |
 | `src/state/store.test.ts` | The store. | With a number as the state. |
 | `src/dom/update-element-in-page.test.ts` | Building elements and updating the page. | On jsdom's simulated page. |
+| `src/services/kinds-of-service.test.ts` | That the two kinds of service stay two different types. | By the type check: nothing runs. |
 | `src/start-application.test.ts` | The whole loop: which actions the views dispatch, and that the page and the focus follow the state. | On jsdom's simulated page. |
 | `tests/*.spec.ts` | What only a real browser can show: layout, real dragging, screenshots. | Chromium, through Playwright. See [tests/README.md](tests/README.md). |
 

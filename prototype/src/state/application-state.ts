@@ -130,7 +130,7 @@ export interface ResizeHandleDrag {
  * A request to move the keyboard focus to an element of the page.
  *
  * The state can't move the focus itself: it is only data. It says where the focus should go, and the keyboard
- * focus service (src/services/keyboard-focus-service.ts) does it once the page is drawn.
+ * focus service (src/services/state-following/keyboard-focus-service.ts) does it once the page is drawn.
  *
  * A new object is created for every request. The service compares objects, not ids, so asking for the same
  * element twice in a row moves the focus twice, and an action that asks for nothing moves nothing.

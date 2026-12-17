@@ -1,0 +1,105 @@
+# `src/services/state-following/` — the services that a change of the state wakes up
+
+A **state-following service** asks the store to be told of every change of the state, looks at what
+changed, and brings the browser up to date: it draws the page, moves the keyboard focus, starts a timer,
+measures.
+
+What a service is, and how this kind differs from the other one, is in
+[src/services/README.md](../README.md).
+
+**Rules of this folder**
+
+- Every start function has the type `StateFollowingServiceStarter` (from `../kinds-of-service.ts`): it is
+  given **the store**, and the element that the application is drawn into.
+- A service of this folder does its job **when the state changes, and at no other moment**. It does not
+  listen to the browser: no `addEventListener`, no observer. A job that needs that is a
+  [browser-listening service](../browser-listening/README.md). The compiler does not check this rule.
+- A timer is allowed, when a change of the state starts it and a change of the state stops it.
+- It may dispatch an action to say what came of its job. The store handles that action once every
+  listener has been told about the current one (see [src/state/README.md](../../state/README.md)).
+- **The order in which these services are started matters.** The store tells its listeners in the order
+  they subscribed. The page rendering service is started first, so the page is already drawn for the new
+  state when the other services are told: they can focus an element of it, or measure it. The order is
+  the order of the list `STATE_FOLLOWING_SERVICE_STARTERS_IN_STARTING_ORDER`, in `src/start-application.ts`.
+
+| File | Its one job | Dispatches |
+| --- | --- | --- |
+| [`page-rendering-service.ts`](#page-rendering-servicets) | Keeps the page showing the current state. | nothing itself (it gives `dispatch` to the views) |
+| [`keyboard-focus-service.ts`](#keyboard-focus-servicets) | Moves the keyboard focus where the state asks. | nothing |
+| [`folder-auto-opening-service.ts`](#folder-auto-opening-servicets) | Opens a closed folder that a dragged item rests on. | `itemDragRestedOnClosedFolder` |
+| [`panel-width-measuring-after-width-request-service.ts`](#panel-width-measuring-after-width-request-servicets) | Measures the panels right after the user asked for another width. | `panelWidthsMeasured` |
+
+---
+
+## `page-rendering-service.ts`
+
+`startPageRenderingService(store, applicationElement)` draws the page once, and again after every
+action that changed the state.
+
+Drawing is two steps: `applicationView` (in `src/views/`) builds the elements that describe the whole
+page for the new state, and `updateElementInPage` (in `src/dom/`) changes the real page until it matches,
+touching only what differs.
+
+`applicationElement` must be the element that `applicationView` describes: the `<div id="app">` of
+`prototype.html`.
+
+Must be started first.
+
+---
+
+## `keyboard-focus-service.ts`
+
+`startKeyboardFocusService(store)` moves the keyboard focus to the element named by
+`ApplicationState.focusRequest`, each time an action makes a new request.
+
+Some actions need the focus to go somewhere: into the name input when a "+" button is pressed, to the
+next item when ArrowDown is pressed in a tree, to the neighboring tab when a tab is closed. The update
+functions can't move the focus, so they leave a request in the state, and this service carries it out.
+
+A request is a new object every time one is made. That is how the service tells "the last action asked
+for the focus" from "the last action asked for nothing, and the old request is still there".
+
+Must be started after the page rendering service: the element to focus often does not exist until the
+page has been drawn for the new state.
+
+---
+
+## `folder-auto-opening-service.ts`
+
+`startFolderAutoOpeningService(store)` opens a closed folder when a dragged item has rested on it for a
+moment, so that a folder inside a closed folder can be reached without dropping the item first.
+
+Waiting needs a timer, and update functions can't start one. So the service watches the state for
+"a dragged item is over a closed folder" (the selector `getIdOfClosedFolderUnderDraggedItem`), runs the
+timer, and dispatches `itemDragRestedOnClosedFolder` when the time is up. The update function then checks
+that the pointer is still on that folder. The timer starts over when the pointer moves to another folder,
+and is dropped when the drag ends or leaves the tree.
+
+The timer does not make it a browser-listening service: the state starts it, and the state stops it.
+
+| Export | What it is |
+| --- | --- |
+| `DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_ITEM_IN_MILLISECONDS` | How long the item must stay on the folder (600). |
+| `startFolderAutoOpeningService(store)` | Starts the service. |
+
+---
+
+## `panel-width-measuring-after-width-request-service.ts`
+
+`startPanelWidthMeasuringAfterWidthRequestService(store)` measures the two panels each time the state
+says that another width was asked for the navigation panel (`requestedNavigationPanelWidth` changed),
+and dispatches the result as `panelWidthsMeasured`.
+
+When the user drags the resize handle or presses a key on it, the state records the width asked for,
+the page is drawn again, and the stylesheet makes of that width what the window has room for. The next
+key press must start from the width the panel really has. The browser would report the new sizes by
+itself, but only a moment later, when it is about to show the page; a second key press could come
+before that. So this service measures at once.
+
+It is one of two services that measure the panels. The other one is browser-listening:
+[`panel-width-measuring-after-size-change-service.ts`](../browser-listening/README.md#panel-width-measuring-after-size-change-servicets).
+Why there are two, and what they share, is in
+[src/services/README.md](../README.md#panel-width-measurementts).
+
+Must be started after the page rendering service: it measures the page that was just drawn for the new
+state.

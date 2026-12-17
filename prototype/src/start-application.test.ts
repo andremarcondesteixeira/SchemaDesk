@@ -5,7 +5,7 @@
 // in the Playwright suite (tests/).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ItemKind } from './domain/item-kinds';
-import { DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_ITEM_IN_MILLISECONDS } from './services/folder-auto-opening-service';
+import { DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_ITEM_IN_MILLISECONDS } from './services/state-following/folder-auto-opening-service';
 import { startApplication } from './start-application';
 import type { ApplicationStore } from './state/application-store';
 import {

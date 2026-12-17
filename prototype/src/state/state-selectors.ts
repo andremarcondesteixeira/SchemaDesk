@@ -39,7 +39,7 @@ export function getOpenEntries(state: ApplicationState): Entry[] {
 /**
  * The id of the closed folder that a dragged item is resting on, or `null` when there is none.
  *
- * The folder auto-opening service (src/services/folder-auto-opening-service.ts) opens that folder after
+ * The folder auto-opening service (src/services/state-following/folder-auto-opening-service.ts) opens that folder after
  * a moment, so that the user can reach the folders inside it without dropping the item first.
  *
  * A folder that would refuse the dragged item still counts: the user may be on their way to a folder inside it.

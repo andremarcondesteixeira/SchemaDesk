@@ -161,7 +161,7 @@ export interface ApplicationState {
      */
     readonly requestedNavigationPanelWidth: number | null;
     /**
-     * The widths the panels really have on screen, read from the page by the panel width measuring service.
+     * The widths the panels really have on screen, read from the page by the panel width measuring services.
      * `null` until the page has been measured for the first time.
      *
      * The measured width of the navigation panel is not always the requested one: when the window is too narrow

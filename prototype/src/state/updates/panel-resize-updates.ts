@@ -11,7 +11,7 @@
  * narrower than requested. The requested width is kept, and is honored again when the window gets wider.
  *
  * So: the state says what is wanted, the stylesheet decides what is possible, and the panel width
- * measuring service reports the result back.
+ * measuring services report the result back.
  *
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
@@ -28,7 +28,7 @@ export const MINIMUM_PANEL_WIDTH_IN_PIXELS = 160;
 export const NAVIGATION_PANEL_WIDTH_KEY_STEP_IN_PIXELS = 16;
 
 /**
- * Records the widths that the panel width measuring service read from the page.
+ * Records the widths that a panel width measuring service read from the page.
  *
  * @param navigationPanelWidth the navigation panel's width on screen.
  * @param bothPanelsWidth      the navigation panel's width plus the main panel's.

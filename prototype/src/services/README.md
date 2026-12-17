@@ -14,8 +14,9 @@ function (it is pure, and never touches the page).
 - A service **follows the state**: it subscribes to the store, looks at what changed, and does its job.
   It does not decide anything about the application. If it has something to report (a timer ran out,
   the page was measured, the user left an input), it dispatches an action, and the update functions
-  decide what it means. One service does not follow the state but watches the page: the name input
-  leaving service, which has nothing to learn from the state and only reports.
+  decide what it means. Two services do not follow the state but listen to the browser: the name input
+  leaving service and the panel width measuring after size change service, which have nothing to learn
+  from the state and only report.
 - **Nothing outside this folder calls a service**, except `src/start-application.ts`, which starts them.
   A view that needs something only a service can do (waiting, remembering, looking at the page) does not
   call one: the job goes to a service, which listens to the page itself.
@@ -30,8 +31,12 @@ function (it is pure, and never touches the page).
 | [`page-rendering-service.ts`](#page-rendering-servicets) | Keeps the page showing the current state. | yes | nothing itself (it gives `dispatch` to the views) |
 | [`keyboard-focus-service.ts`](#keyboard-focus-servicets) | Moves the keyboard focus where the state asks. | yes | nothing |
 | [`folder-auto-opening-service.ts`](#folder-auto-opening-servicets) | Opens a closed folder that a dragged item rests on. | yes | `itemDragRestedOnClosedFolder` |
-| [`panel-width-measuring-service.ts`](#panel-width-measuring-servicets) | Tells the state how wide the panels really are. | yes | `panelWidthsMeasured` |
-| [`name-input-leaving-service.ts`](#name-input-leaving-servicets) | Gives up the naming of a new item when the user leaves the name input. | no: it watches the page | `newItemNamingCancelled` |
+| [`panel-width-measuring-after-width-request-service.ts`](#the-two-panel-width-measuring-services) | Measures the panels right after the user asked for another width. | yes | `panelWidthsMeasured` |
+| [`panel-width-measuring-after-size-change-service.ts`](#the-two-panel-width-measuring-services) | Measures the panels at the start, and when the browser gives one another size. | no: it listens to the browser | `panelWidthsMeasured` |
+| [`name-input-leaving-service.ts`](#name-input-leaving-servicets) | Gives up the naming of a new item when the user leaves the name input. | no: it listens to the browser | `newItemNamingCancelled` |
+
+One file of this folder is not a service: [`panel-width-measurement.ts`](#the-two-panel-width-measuring-services),
+which holds what the two panel width measuring services have in common.
 
 The services have no test file of their own. They are tested with everything else running, on a
 simulated page, in `src/start-application.test.ts`.
@@ -87,24 +92,36 @@ and is dropped when the drag ends or leaves the tree.
 
 ---
 
-## `panel-width-measuring-service.ts`
-
-`startPanelWidthMeasuringService(store)` reads the widths of the two panels from the page and dispatches
-them as `panelWidthsMeasured`.
+## The two panel width measuring services
 
 The stylesheet lays the panels out, and only the browser knows the result. The state needs it: resizing
 starts from the width the navigation panel really has, and the resize handle reports the navigation
 panel's share of the width to assistive technology.
 
-It measures:
+So the widths of the two panels are read from the page and dispatched as `panelWidthsMeasured`.
+Two services do it, because the moments to measure are heard about from two different places:
 
-- when the application starts;
-- right after the user asks for another width, so that the next key press on the resize handle already
-  starts from the new width;
-- whenever the browser gives a panel another size, whatever the reason (the window was resized, the
-  size of the text changed). A `ResizeObserver` on the two panels reports it.
+| File | Measures | Hears about it from |
+| --- | --- | --- |
+| `panel-width-measuring-after-width-request-service.ts` | Right after the user asks for another width, so that the next key press on the resize handle already starts from the new width. | The state: `requestedNavigationPanelWidth` changed. |
+| `panel-width-measuring-after-size-change-service.ts` | When the application starts, and whenever the browser gives a panel another size, whatever the reason (the window was resized, the size of the text changed). | The browser: a `ResizeObserver` on the two panels. |
 
-Must be started after the page rendering service: the panels must be in the page.
+`startPanelWidthMeasuringAfterWidthRequestService(store)` must be started after the page rendering
+service: it measures the page that was just drawn for the new state.
+
+`startPanelWidthMeasuringAfterSizeChangeService(dispatchAction)` is given `dispatchAction` and not the
+store: it never reads the state. It must be started once the page has been drawn, because the panels
+must be in the page.
+
+### `panel-width-measurement.ts`
+
+Not a service: the two functions that both services call, so that measuring is written once.
+
+| Export | What it is |
+| --- | --- |
+| `PanelElements` | The two panels, as the elements of the page that show them. |
+| `findPanelElementsInPage()` | Finds them by id. Throws when the page has not been drawn yet. |
+| `measurePanelWidthsAndReportThem(panelElements, dispatchAction)` | Reads the two widths from the page and dispatches `panelWidthsMeasured`. |
 
 ---
 
@@ -139,5 +156,4 @@ to every press and release on the page and keeps track.
 an event means. This takes waiting between events, remembering whether a button is down, and looking
 at the page afterwards: none of which a view does, and a view never calls a service to have it done.
 
-This is the one service that does not follow the state, so the order in which it is started makes no
-difference.
+This service does not follow the state, so the order in which it is started makes no difference.

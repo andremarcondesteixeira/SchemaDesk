@@ -102,7 +102,7 @@ The views report; the update functions decide.
 | `entryTabSelected` | an entry's tab is clicked | `selectEntryTab` |
 | `entryTabNavigationKeyPressed` | an arrow key, Home or End is pressed on an entry tab | `selectEntryTabReachedByNavigationKey` |
 | `entryTabClosed` | a tab's close button is clicked, or Delete or Backspace is pressed on the tab | `closeEntryTab` |
-| `panelWidthsMeasured` | the panel width measuring service has read the widths from the page | `recordMeasuredPanelWidths` |
+| `panelWidthsMeasured` | one of the two panel width measuring services has read the widths from the page | `recordMeasuredPanelWidths` |
 | `resizeHandleDragStarted` | the resize handle is pressed (with the mouse, a finger or a pen) | `startResizeHandleDrag` |
 | `resizeHandleDragged` | the pointer moves while the handle is dragged | `resizeNavigationPanelToFollowPointer` |
 | `resizeHandleDragEnded` | the press on the handle ends | `endResizeHandleDrag` |
@@ -164,7 +164,7 @@ Two things it guarantees:
 - **Listeners are called in the order they subscribed.** `start-application.ts` relies on it: the page
   rendering service subscribes first, so the page is already drawn when the other services are told.
 - **An action dispatched while another is being handled waits its turn.** A listener may dispatch
-  (drawing the page can fire an event, and the measuring service dispatches from its listener). The
+  (drawing the page can fire an event, and a panel width measuring service dispatches from its listener). The
   new action is handled once every listener has been told about the current one, so listeners always
   see the states in order.
 

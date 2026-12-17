@@ -97,7 +97,7 @@ The life of a drag, in order:
 
 Two widths are kept apart: the width the user **requested**, and the widths **measured** on the page.
 The stylesheet lays the panels out from the requested width, and may make the navigation panel narrower
-when the window is too narrow; the panel width measuring service reports the result.
+when the window is too narrow; the panel width measuring services report the result.
 
 | Export | For the action | What it is or does |
 | --- | --- | --- |

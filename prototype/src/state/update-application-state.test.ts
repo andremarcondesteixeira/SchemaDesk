@@ -172,7 +172,7 @@ function pressNavigationKeyOnEntryTab(
     return updateApplicationState(state, { type: 'entryTabNavigationKeyPressed', fromEntryId, direction });
 }
 
-/** The panel width measuring service reports these widths, in pixels. */
+/** A panel width measuring service reports these widths, in pixels. */
 function measurePanelWidths(state: ApplicationState, navigationPanelWidth: number, bothPanelsWidth: number): ApplicationState {
     return updateApplicationState(state, { type: 'panelWidthsMeasured', navigationPanelWidth, bothPanelsWidth });
 }

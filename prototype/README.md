@@ -178,7 +178,7 @@ used. These are the words they are built from.
 | File | What it is |
 | --- | --- |
 | `src/main.ts` | The script that `prototype.html` loads. It finds the element the application is drawn into and calls `startApplication`. Nothing else. |
-| `src/start-application.ts` | `startApplication(applicationElement)`: creates the store and starts the five services, in the order that matters (the page rendering service first). Returns the store, which the tests use to look at the state. Its header has the diagram of the loop. |
+| `src/start-application.ts` | `startApplication(applicationElement)`: creates the store and starts the six services, in the order that matters (the page rendering service first). Returns the store, which the tests use to look at the state. Its header has the diagram of the loop. |
 | `src/start-application.test.ts` | Tests of the whole loop on a simulated page (jsdom). See "Tests" below. |
 
 `prototype.html` is the page. It holds one empty element, which the application is drawn into, and the
@@ -213,7 +213,7 @@ drawings of the icons (as SVG `<symbol>`s, which the icon views refer to by name
 - What the page already knows stays in the page: the text in the name input is read when Enter is pressed.
 - When an update function wants the keyboard focus somewhere, it says so in the state (`focusRequest`),
   and the keyboard focus service moves it.
-- Sizes are the stylesheet's to decide. The panel width measuring service reads them into the state;
+- Sizes are the stylesheet's to decide. The two panel width measuring services read them into the state;
   nothing else measures the page.
 - An element that comes and goes among elements that stay has an `id`: that is how the page updater
   tells them apart (see [src/dom/README.md](src/dom/README.md)).

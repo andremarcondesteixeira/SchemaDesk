@@ -25,7 +25,8 @@ import { startFolderAutoOpeningService } from './services/folder-auto-opening-se
 import { startKeyboardFocusService } from './services/keyboard-focus-service';
 import { startNameInputLeavingService } from './services/name-input-leaving-service';
 import { startPageRenderingService } from './services/page-rendering-service';
-import { startPanelWidthMeasuringService } from './services/panel-width-measuring-service';
+import { startPanelWidthMeasuringAfterSizeChangeService } from './services/panel-width-measuring-after-size-change-service';
+import { startPanelWidthMeasuringAfterWidthRequestService } from './services/panel-width-measuring-after-width-request-service';
 import { createApplicationStore, type ApplicationStore } from './state/application-store';
 
 /**
@@ -43,10 +44,13 @@ export function startApplication(applicationElement: Element): ApplicationStore 
     startPageRenderingService(store, applicationElement);
     startKeyboardFocusService(store);
     startFolderAutoOpeningService(store);
-    startPanelWidthMeasuringService(store);
+    startPanelWidthMeasuringAfterWidthRequestService(store);
 
-    // This one does not follow the state: it watches the page, and dispatches an action when the user
-    // leaves a name input. So its place in the order makes no difference.
+    // These two do not follow the state: they listen to the browser, and dispatch an action to report what
+    // happened there (a panel has another size, the user left a name input). They are not among the store's
+    // listeners, so their place in the order makes no difference, as long as the page has been drawn:
+    // the first one measures panels that must be in the page.
+    startPanelWidthMeasuringAfterSizeChangeService(store.dispatch);
     startNameInputLeavingService(store, applicationElement);
 
     return store;

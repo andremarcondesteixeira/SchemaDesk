@@ -134,7 +134,7 @@ export type Action =
     // -----------------------------------------------------------------------------------------------------------------
 
     /**
-     * The panel width measuring service read the panels' real widths from the page, in pixels.
+     * One of the two panel width measuring services read the panels' real widths from the page, in pixels.
      * `bothPanelsWidth` is the navigation panel's width plus the main panel's.
      */
     | { readonly type: 'panelWidthsMeasured'; readonly navigationPanelWidth: number; readonly bothPanelsWidth: number }

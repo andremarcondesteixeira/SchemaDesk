@@ -15,6 +15,17 @@
   },
   "overrides": [
     {
+      // A `DrawnPage` is the proof that the page has been drawn, and only the page rendering service may create
+      // one (see src/services/drawn-page.ts). The exception for that service is the last of these overrides.
+      // (An override for a folder replaces this rule there, so the two below repeat it.)
+      "files": ["src/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "group": ["**/drawn-page"], "importNames": ["createDrawnPage"], "message": "Only the page rendering service creates a DrawnPage, after it has drawn the page. Every other service is handed one when it is started (see src/services/drawn-page.ts)." }
+        ] }]
+      }
+    },
+    {
       // A state-following service does its job when the state changes, and at no other moment: it does not
       // listen to the browser. The compiler can't check that (anything can call addEventListener), so the
       // linter does. See src/services/README.md.
@@ -30,7 +41,8 @@
           { "property": "addEventListener", "message": "A state-following service does not listen to the browser. That is the job of a browser-listening service (src/services/browser-listening/)." }
         ],
         "no-restricted-imports": ["error", { "patterns": [
-          { "group": ["**/browser-listening/**"], "message": "The two kinds of service do not import from each other. What two services share is in a file of src/services/ itself." }
+          { "group": ["**/browser-listening/**"], "message": "The two kinds of service do not import from each other. What two services share is in a file of src/services/ itself." },
+          { "group": ["**/drawn-page"], "importNames": ["createDrawnPage"], "message": "Only the page rendering service creates a DrawnPage, after it has drawn the page. Every other service is handed one when it is started (see src/services/drawn-page.ts)." }
         ] }]
       }
     },
@@ -41,7 +53,17 @@
       "rules": {
         "no-restricted-imports": ["error", { "patterns": [
           { "group": ["**/state-following/**"], "message": "The two kinds of service do not import from each other. What two services share is in a file of src/services/ itself." },
-          { "group": ["**/state/store", "**/state/application-store", "**/state/application-state", "**/state/state-selectors"], "message": "A browser-listening service never sees the state: it is given dispatch only. What follows the state is a state-following service (src/services/state-following/)." }
+          { "group": ["**/state/store", "**/state/application-store", "**/state/application-state", "**/state/state-selectors"], "message": "A browser-listening service never sees the state: it is given dispatch only. What follows the state is a state-following service (src/services/state-following/)." },
+          { "group": ["**/drawn-page"], "importNames": ["createDrawnPage"], "message": "Only the page rendering service creates a DrawnPage, after it has drawn the page. Every other service is handed one when it is started (see src/services/drawn-page.ts)." }
+        ] }]
+      }
+    },
+    {
+      // The one file that may import `createDrawnPage`: this repeats the rule of its folder, without that restriction.
+      "files": ["src/services/state-following/page-rendering-service.ts"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "group": ["**/browser-listening/**"], "message": "The two kinds of service do not import from each other. What two services share is in a file of src/services/ itself." }
         ] }]
       }
     }

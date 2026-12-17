@@ -14,16 +14,16 @@
  *
  * Why the panels are measured, and how, is in src/services/panel-width-measurement.ts.
  *
- * It must be started AFTER the page rendering service. The store calls its listeners in the order they
- * subscribed, and this one measures the page that the rendering service has just drawn for the new state.
+ * It must be told of a change of the state AFTER the page rendering service: it measures the page that
+ * the rendering service has just drawn for the new state. The store calls its listeners in the order they
+ * subscribed, and the page rendering service always subscribes first (the compiler sees to it: this
+ * service is started with a `DrawnPage`, which only the page rendering service gives).
  */
 import type { StateFollowingServiceStarter } from '../kinds-of-service';
-import { findPanelElementsInPage, measurePanelWidthsAndReportThem } from '../panel-width-measurement';
+import { measurePanelWidthsAndReportThem } from '../panel-width-measurement';
 
 /** Starts measuring the panels each time the state says that another width was asked for. */
-export const startPanelWidthMeasuringAfterWidthRequestService: StateFollowingServiceStarter = store => {
-    const panelElements = findPanelElementsInPage();
-
+export const startPanelWidthMeasuringAfterWidthRequestService: StateFollowingServiceStarter = (store, drawnPage) => {
     store.subscribeToStateChanges((newState, previousState) => {
         // By the time this listener is called, the page rendering service has already drawn the new state,
         // so the panels have their new widths.
@@ -31,7 +31,7 @@ export const startPanelWidthMeasuringAfterWidthRequestService: StateFollowingSer
         // Measuring dispatches an action from inside a listener: the store handles it once the listeners
         // of the current action are all done (see store.ts).
         if (newState.requestedNavigationPanelWidth !== previousState.requestedNavigationPanelWidth) {
-            measurePanelWidthsAndReportThem(panelElements, store.dispatch);
+            measurePanelWidthsAndReportThem(drawnPage.panelElements, store.dispatch);
         }
     });
 };

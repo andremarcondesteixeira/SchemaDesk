@@ -20,19 +20,27 @@
  * The two kinds are defined in src/services/kinds-of-service.ts.
  *
  * THIS SERVICE draws the page: once when it starts, and again after every action that changed the state.
+ *
+ * IT IS THE FIRST SERVICE TO BE STARTED, and the compiler sees to it. The other services work on the page
+ * that this one draws: they focus an element of it, measure it, listen inside it. So each of them is
+ * started with a `DrawnPage`, and this service is the only place to get one: it returns it when it starts.
+ * (See src/services/drawn-page.ts.) Being started first also makes it the first that the store tells of
+ * a change of the state, so the page is already drawn for the new state when the other services are told.
  */
 import { updateElementInPage } from '../../dom/update-element-in-page';
 import type { ApplicationState } from '../../state/application-state';
 import { applicationView } from '../../views/application-view';
-import type { StateFollowingServiceStarter } from '../kinds-of-service';
+import { createDrawnPage } from '../drawn-page';
+import type { PageRenderingServiceStarter } from '../kinds-of-service';
 
 /**
  * Starts drawing the page.
  *
  * @param applicationElement the element of the page that the application is drawn into.
  *                           It must be the element that `applicationView` describes: a <div> with the same id.
+ * @returns the page it has drawn. The other services are started with it.
  */
-export const startPageRenderingService: StateFollowingServiceStarter = (store, applicationElement) => {
+export const startPageRenderingService: PageRenderingServiceStarter = (store, applicationElement) => {
     const renderPage = (state: ApplicationState) => {
         // The views build a description of the whole page for this state...
         const wantedApplicationElement = applicationView(state, store.dispatch);
@@ -42,4 +50,7 @@ export const startPageRenderingService: StateFollowingServiceStarter = (store, a
 
     renderPage(store.getCurrentState());
     store.subscribeToStateChanges(renderPage);
+
+    // The page has been drawn, so its elements can be found and handed to the other services
+    return createDrawnPage(applicationElement);
 };

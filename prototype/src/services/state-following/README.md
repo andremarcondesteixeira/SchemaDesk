@@ -10,7 +10,9 @@ What a service is, and how this kind differs from the other one, is in
 **Rules of this folder**
 
 - Every start function has the type `StateFollowingServiceStarter` (from `../kinds-of-service.ts`): it is
-  given **the store**, and the element that the application is drawn into.
+  given **the store**, and the page that has been drawn (a `DrawnPage`, from `../drawn-page.ts`). The
+  page rendering service is the exception: its type is `PageRenderingServiceStarter`, because it is
+  given the bare element, and returns the `DrawnPage` that the others are started with.
 - A service of this folder does its job **when the state changes, and at no other moment**. It does not
   listen to the browser: no `addEventListener`, no observer. A job that needs that is a
   [browser-listening service](../browser-listening/README.md). The linter checks this rule (see
@@ -18,10 +20,12 @@ What a service is, and how this kind differs from the other one, is in
 - A timer is allowed, when a change of the state starts it and a change of the state stops it.
 - It may dispatch an action to say what came of its job. The store handles that action once every
   listener has been told about the current one (see [src/state/README.md](../../state/README.md)).
-- **The order in which these services are started matters.** The store tells its listeners in the order
-  they subscribed. The page rendering service is started first, so the page is already drawn for the new
-  state when the other services are told: they can focus an element of it, or measure it. The order is
-  the order of the list `STATE_FOLLOWING_SERVICE_STARTERS_IN_STARTING_ORDER`, in `src/start-application.ts`.
+- **The page rendering service is started first, and the compiler sees to it**: no other service can be
+  started without the `DrawnPage` that it returns. The store tells its listeners in the order they
+  subscribed, so the page is already drawn for the new state when the other services are told: they can
+  focus an element of it, or measure it. The others are started in the order of the list
+  `STATE_FOLLOWING_SERVICE_STARTERS_AFTER_PAGE_RENDERING`, in `src/start-application.ts`; none of them
+  depends on another of them.
 
 | File | Its one job | Dispatches |
 | --- | --- | --- |
@@ -44,7 +48,9 @@ touching only what differs.
 `applicationElement` must be the element that `applicationView` describes: the `<div id="app">` of
 `prototype.html`.
 
-Must be started first.
+It returns a `DrawnPage`: the page it has just drawn, with the elements that the other services work
+on. Every other service is started with it, which is what makes this service the first one. See
+[`drawn-page.ts`](../README.md#drawn-pagets).
 
 ---
 
@@ -60,8 +66,8 @@ functions can't move the focus, so they leave a request in the state, and this s
 A request is a new object every time one is made. That is how the service tells "the last action asked
 for the focus" from "the last action asked for nothing, and the old request is still there".
 
-Must be started after the page rendering service: the element to focus often does not exist until the
-page has been drawn for the new state.
+It is told of each change after the page rendering service, which it relies on: the element to focus
+often does not exist until the page has been drawn for the new state.
 
 ---
 
@@ -87,7 +93,7 @@ The timer does not make it a browser-listening service: the state starts it, and
 
 ## `panel-width-measuring-after-width-request-service.ts`
 
-`startPanelWidthMeasuringAfterWidthRequestService(store)` measures the two panels each time the state
+`startPanelWidthMeasuringAfterWidthRequestService(store, drawnPage)` measures the two panels each time the state
 says that another width was asked for the navigation panel (`requestedNavigationPanelWidth` changed),
 and dispatches the result as `panelWidthsMeasured`.
 
@@ -102,5 +108,5 @@ It is one of two services that measure the panels. The other one is browser-list
 Why there are two, and what they share, is in
 [src/services/README.md](../README.md#panel-width-measurementts).
 
-Must be started after the page rendering service: it measures the page that was just drawn for the new
-state.
+It is told of each change after the page rendering service, which it relies on: it measures the page
+that was just drawn for the new state. The panels it measures are the ones of `drawnPage.panelElements`.

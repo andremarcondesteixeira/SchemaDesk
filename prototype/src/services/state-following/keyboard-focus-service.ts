@@ -6,8 +6,10 @@
  * can't move the focus (they never touch the page), so they leave a request in the state
  * (`ApplicationState.focusRequest`), and this service carries it out.
  *
- * It must be started AFTER the page rendering service. The store calls its listeners in the order they
- * subscribed, and the element to focus often does not exist until the page has been drawn for the new state.
+ * It must be told of a change of the state AFTER the page rendering service: the element to focus often
+ * does not exist until the page has been drawn for the new state. The store calls its listeners in the
+ * order they subscribed, and the page rendering service always subscribes first (the compiler sees to it:
+ * see src/services/drawn-page.ts).
  */
 import type { StateFollowingServiceStarter } from '../kinds-of-service';
 

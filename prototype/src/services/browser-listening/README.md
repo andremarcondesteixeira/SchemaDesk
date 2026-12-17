@@ -14,14 +14,17 @@ What a service is, and how this kind differs from the other one, is in
 **Rules of this folder**
 
 - Every start function has the type `BrowserListeningServiceStarter` (from `../kinds-of-service.ts`): it
-  is given **the function `dispatch`**, and the element that the application is drawn into. It is not
-  given the store, so it has no way to read the state or to follow it. The compiler checks this rule:
+  is given **the function `dispatch`**, and the page that has been drawn (a `DrawnPage`, from
+  `../drawn-page.ts`). It is not given the store, so it has no way to read the state or to follow it. The compiler checks this rule:
   nothing in this folder can read the state, because nothing here has been handed it. The linter adds
   that no file of this folder imports the store, the state or the selectors.
 - A service of this folder may **look at the page** to work out what happened (which element has the
   focus, how wide a panel is). The page is not the state.
 - **The order in which these services are started does not matter**: they are not among the store's
-  listeners. They are started after the state-following services, so that the page has been drawn.
+  listeners. That the page has been drawn before they start is not a matter of order either: they are
+  started with a `DrawnPage`, which exists only once the page rendering service has drawn the page.
+- A service of this folder does not look in the page for the elements it listens to, hoping that they
+  are there: it takes them from the `DrawnPage`.
 - A job that also has to be done when the state changes is not done here. That half is a
   [state-following service](../state-following/README.md).
 
@@ -34,7 +37,7 @@ What a service is, and how this kind differs from the other one, is in
 
 ## `panel-width-measuring-after-size-change-service.ts`
 
-`startPanelWidthMeasuringAfterSizeChangeService(dispatchAction)` measures the two panels when the
+`startPanelWidthMeasuringAfterSizeChangeService(dispatchAction, drawnPage)` measures the two panels when the
 application starts, and again whenever the browser gives one of them another size, and dispatches the
 result as `panelWidthsMeasured`.
 
@@ -47,18 +50,19 @@ It is one of two services that measure the panels. The other one is state-follow
 Why there are two, and what they share, is in
 [src/services/README.md](../README.md#panel-width-measurementts).
 
-Must be started once the page has been drawn: the panels must be in the page.
+The panels it observes and measures are the ones of `drawnPage.panelElements`. It has no order to
+respect and no panel to look for: it can't be started before they are in the page.
 
 ---
 
 ## `name-input-leaving-service.ts`
 
-`startNameInputLeavingService(dispatchAction, applicationElement)` gives up the naming of a new item
+`startNameInputLeavingService(dispatchAction, drawnPage)` gives up the naming of a new item
 when the user leaves the name input of a tree by clicking or tabbing somewhere else: it dispatches
 `newItemNamingCancelled`. (Enter and Escape are key presses in the input, and the input's view handles
 them.)
 
-It listens for "focusout" on `applicationElement`, the element the application is drawn into. The name
+It listens for "focusout" on `drawnPage.applicationElement`, the element the application is drawn into. The name
 inputs come and go inside it; "focusout" is the "blur" that also reaches the elements around the one
 that lost the focus, so one listener on the element that stays hears about all of them. A name input
 is recognized by its id.

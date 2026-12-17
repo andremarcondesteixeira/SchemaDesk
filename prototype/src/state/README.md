@@ -162,7 +162,8 @@ A small, general store. It knows nothing about SchemaDesk: it works with any typ
 Two things it guarantees:
 
 - **Listeners are called in the order they subscribed.** `start-application.ts` relies on it: the page
-  rendering service subscribes first, so the page is already drawn when the other state-following
+  rendering service always subscribes first (see `DrawnPage` in
+  [src/services/README.md](../services/README.md#drawn-pagets)), so the page is already drawn when the other state-following
   services are told.
 - **An action dispatched while another is being handled waits its turn.** A listener may dispatch
   (drawing the page can fire an event, and the service that measures the panels after a width request

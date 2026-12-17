@@ -15,37 +15,14 @@
  *
  * Both measure in the same way and report with the same action, so measuring is written once, here.
  *
+ * Neither service looks for the panels in the page: each is handed them when it is started, in the
+ * `DrawnPage` that the page rendering service returns (see drawn-page.ts). So the panels are always there.
+ *
  * THIS FILE IS NOT A SERVICE: nothing in it is started, keeps running or remembers anything.
- * It is two functions that the two services call.
+ * It is one function that the two services call.
  */
 import type { DispatchAction } from '../state/actions';
-import { MAIN_PANEL_ID, NAVIGATION_PANEL_ID } from '../state/page-element-ids';
-
-/** The two panels, as the elements of the page that show them. */
-export interface PanelElements {
-    /** The left panel, with the layer tabs and the trees. */
-    readonly navigationPanelElement: HTMLElement;
-    /** The right panel, with one tab per open entry. */
-    readonly mainPanelElement: HTMLElement;
-}
-
-/**
- * Finds the two panels in the page.
- *
- * A service calls this once, when it starts, and keeps the result. That is safe because these two elements
- * stay in the page for as long as the application runs: each drawing of the page keeps the elements that
- * are already there (see src/dom/update-element-in-page.ts).
- *
- * @throws when the panels are not in the page, which means that the page has not been drawn yet.
- */
-export function findPanelElementsInPage(): PanelElements {
-    const navigationPanelElement = document.getElementById(NAVIGATION_PANEL_ID);
-    const mainPanelElement = document.getElementById(MAIN_PANEL_ID);
-    if (!navigationPanelElement || !mainPanelElement) {
-        throw new Error('The panels are not in the page yet. Start the page rendering service before this one.');
-    }
-    return { navigationPanelElement, mainPanelElement };
-}
+import type { PanelElements } from './drawn-page';
 
 /**
  * Reads the widths that the two panels have on screen right now, and reports them to the state with
@@ -53,6 +30,8 @@ export function findPanelElementsInPage(): PanelElements {
  *
  * (When the widths are the same as the last ones reported, the action changes nothing:
  * see `recordMeasuredPanelWidths` in src/state/updates/panel-resize-updates.ts.)
+ *
+ * @param panelElements the two panels, from `DrawnPage.panelElements`.
  */
 export function measurePanelWidthsAndReportThem(panelElements: PanelElements, dispatchAction: DispatchAction): void {
     // offsetWidth is an element's width on screen, in whole pixels, borders included

@@ -15,14 +15,16 @@
  * src/services/state-following/panel-width-measuring-after-width-request-service.ts, is the one that
  * follows the state.)
  *
- * It must be started once the page has been drawn: it measures elements that the page must already have.
+ * It measures elements that the page must already have. It does not look for them: it is handed them in
+ * the `DrawnPage` it is started with, which exists only once the page has been drawn
+ * (see src/services/drawn-page.ts).
  */
 import type { BrowserListeningServiceStarter } from '../kinds-of-service';
-import { findPanelElementsInPage, measurePanelWidthsAndReportThem } from '../panel-width-measurement';
+import { measurePanelWidthsAndReportThem } from '../panel-width-measurement';
 
 /** Starts measuring the panels: once now, and again each time the browser gives one of them another size. */
-export const startPanelWidthMeasuringAfterSizeChangeService: BrowserListeningServiceStarter = dispatchAction => {
-    const panelElements = findPanelElementsInPage();
+export const startPanelWidthMeasuringAfterSizeChangeService: BrowserListeningServiceStarter = (dispatchAction, drawnPage) => {
+    const panelElements = drawnPage.panelElements;
     const measurePanelWidths = () => measurePanelWidthsAndReportThem(panelElements, dispatchAction);
 
     // When the application starts, the state does not know any width yet

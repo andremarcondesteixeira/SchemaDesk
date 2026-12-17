@@ -71,17 +71,17 @@ const LISTEN_IN_CAPTURE_PHASE = true;
 /**
  * Starts watching for the user leaving a name input.
  *
- * @param applicationElement the element that the application is drawn into. The name inputs come and go
- *                           inside it, so the service listens on this element, which stays, and is told
- *                           about every input that loses the focus inside it.
+ * @param drawnPage the page. The service uses its `applicationElement`, the element that the application
+ *                  is drawn into: the name inputs come and go inside it, so the service listens on this
+ *                  element, which stays, and is told about every input that loses the focus inside it.
  */
-export const startNameInputLeavingService: BrowserListeningServiceStarter = (dispatchAction, applicationElement) => {
+export const startNameInputLeavingService: BrowserListeningServiceStarter = (dispatchAction, drawnPage) => {
     const runAfterCurrentPointerPressEnds = startKeepingTrackOfPointerPresses();
 
     // "focusout" is sent to an element when it loses the keyboard focus, like "blur". Unlike "blur",
     // it is then sent to every element around it too, which is what lets this one listener, on the
     // element around the whole application, hear about an input that was not in the page when the service started.
-    applicationElement.addEventListener('focusout', event => {
+    drawnPage.applicationElement.addEventListener('focusout', event => {
         const layer = getLayerOfNameInput(event.target);
         if (layer === undefined) {
             return; // what lost the focus is not a name input

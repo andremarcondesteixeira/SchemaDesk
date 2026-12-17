@@ -37,14 +37,15 @@ import { createApplicationStore, type ApplicationStore } from './state/applicati
 /**
  * The state-following services: the ones that are told of every change of the state, and are given the store.
  *
- * THE ORDER OF THIS LIST MATTERS. The services are started in this order, and after each action the store
- * tells them in the order they were started. The page rendering service must be first: the services after
- * it work on the page it has just drawn (they focus an element of it, or measure it).
+ * The page rendering service is one of them, and is not in this list: it is started before all the others,
+ * by itself, because the others are started with the page that it returns (see `startApplication` below).
+ *
+ * After each action, the store tells the services in the order they were started: the page rendering
+ * service first, then these, in the order of this list. None of these three depends on another of them.
  *
  * The type of the list is what keeps a browser-listening service out of it: see src/services/kinds-of-service.ts.
  */
-const STATE_FOLLOWING_SERVICE_STARTERS_IN_STARTING_ORDER: readonly StateFollowingServiceStarter[] = [
-    startPageRenderingService,
+const STATE_FOLLOWING_SERVICE_STARTERS_AFTER_PAGE_RENDERING: readonly StateFollowingServiceStarter[] = [
     startKeyboardFocusService,
     startFolderAutoOpeningService,
     startPanelWidthMeasuringAfterWidthRequestService,
@@ -70,14 +71,17 @@ const BROWSER_LISTENING_SERVICE_STARTERS: readonly BrowserListeningServiceStarte
 export function startApplication(applicationElement: Element): ApplicationStore {
     const store = createApplicationStore();
 
-    for (const startStateFollowingService of STATE_FOLLOWING_SERVICE_STARTERS_IN_STARTING_ORDER) {
-        startStateFollowingService(store, applicationElement);
+    // THE PAGE RENDERING SERVICE IS STARTED FIRST, and these lines can't be written in another order.
+    // Every other service works on the page that this one draws, so every other service is started with
+    // a `DrawnPage`, and this call is the only place to get one (see src/services/drawn-page.ts).
+    const drawnPage = startPageRenderingService(store, applicationElement);
+
+    for (const startStateFollowingService of STATE_FOLLOWING_SERVICE_STARTERS_AFTER_PAGE_RENDERING) {
+        startStateFollowingService(store, drawnPage);
     }
 
-    // These are started after the state-following services, so that the page has been drawn:
-    // one of them measures panels that must be in the page.
     for (const startBrowserListeningService of BROWSER_LISTENING_SERVICE_STARTERS) {
-        startBrowserListeningService(store.dispatch, applicationElement);
+        startBrowserListeningService(store.dispatch, drawnPage);
     }
 
     return store;

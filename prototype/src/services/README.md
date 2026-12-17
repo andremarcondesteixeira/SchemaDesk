@@ -16,11 +16,11 @@ What tells them apart is **what wakes the service up**: what makes it do its job
 | --- | --- | --- |
 | Woken by | A change of the state. | The browser: an event, or an observer of the page. |
 | Which way it carries news | From the state to the browser: it brings the browser up to date. | From the browser to the state: it reports what happened. |
-| What it is given when started | The store. | The function `dispatch`, and not the store. |
+| What it is given when started | The store, and the page that has been drawn. | The function `dispatch`, and not the store; and the page that has been drawn. |
 | Can it read the state? | Yes. | No. It has nothing to read it with. |
 | Can it dispatch an action? | Yes, to say what came of its job (a timer ran out, the page was measured). | Yes. That is all it can do to the application. |
-| Does it matter when it is started? | Yes: the store tells its listeners in the order they subscribed. | No, as long as the page has been drawn. |
-| The type of its start function | `StateFollowingServiceStarter` | `BrowserListeningServiceStarter` |
+| Does it matter when it is started? | Yes: the store tells its listeners in the order they subscribed. The page rendering service is first. | No. |
+| The type of its start function | `StateFollowingServiceStarter` (`PageRenderingServiceStarter` for the page rendering service) | `BrowserListeningServiceStarter` |
 | Where it is | [`state-following/`](state-following/README.md) | [`browser-listening/`](browser-listening/README.md) |
 
 **No service is both.** A job that must be done both when the state changes and when the browser says
@@ -47,7 +47,7 @@ no way to reach the state.
 
   ```ts
   export const startKeyboardFocusService: StateFollowingServiceStarter = store => { /* … */ };
-  export const startNameInputLeavingService: BrowserListeningServiceStarter = (dispatchAction, applicationElement) => { /* … */ };
+  export const startNameInputLeavingService: BrowserListeningServiceStarter = (dispatchAction, drawnPage) => { /* … */ };
   ```
 
 - `src/start-application.ts` keeps the start functions in two lists, one per type. The two types can't
@@ -63,15 +63,39 @@ listen to the browser. Any code can call `addEventListener`. **The linter checks
 | `state-following/` | an import from `browser-listening/` | The two kinds do not import from each other. |
 | `browser-listening/` | an import from `state-following/` | The same. |
 | `browser-listening/` | an import of the store, of the state or of the selectors | A browser-listening service never sees the state. The compiler already keeps it from reading the state; this keeps it from naming it at all. |
+| everywhere but `page-rendering-service.ts` | an import of `createDrawnPage` | Only the page rendering service says that the page has been drawn (see the next section). |
 
 `npm run check` runs the compiler and then the linter, so both halves are checked together.
+
+### How the compiler keeps the page rendering service first
+
+The services work on elements that the views draw: they measure the panels, focus an element, listen
+inside the application's element. None of those is in the page until it has been drawn once.
+
+So "the page has been drawn" is a value, a [`DrawnPage`](#drawn-pagets), and:
+
+- the page rendering service **returns** one when it is started, after its first drawing;
+- every other service **is started with** one.
+
+```ts
+const drawnPage = startPageRenderingService(store, applicationElement);
+startKeyboardFocusService(store, drawnPage);
+startNameInputLeavingService(store.dispatch, drawnPage);
+```
+
+These lines can't be put in another order: a service started before the page rendering service would
+have nothing to be started with. And a service that needs the panels does not look for them in the page
+and throw if they are missing: it reads `drawnPage.panelElements`, which is always there.
+
+Being started first, the page rendering service is also the first that the store tells of each change.
+That is what lets the other state-following services work on a page that is already drawn for the new
+state.
 
 ### Which kind is a new service?
 
 Ask what makes it do its job again.
 
-- "Something in the state changed" → state-following. It goes in `state-following/`, takes the store,
-  and its place in the starting order has to be chosen.
+- "Something in the state changed" → state-following. It goes in `state-following/` and takes the store.
 - "Something happened in the browser that no view's listener can report" → browser-listening. It goes
   in `browser-listening/`, takes `dispatch`, and reports with an action.
 - "Both" → two services, and a file in this folder for what they share.
@@ -105,12 +129,13 @@ simulated page, in `src/start-application.test.ts`.
 
 ## The files of this folder itself
 
-Neither of them is a service.
+None of them is a service.
 
 | File | What it is |
 | --- | --- |
-| [`kinds-of-service.ts`](#kinds-of-servicets) | The two kinds of service, as two types. |
-| `kinds-of-service.test.ts` | Checks that the two types stay different. |
+| [`kinds-of-service.ts`](#kinds-of-servicets) | The two kinds of service, as the types of their start functions. |
+| [`drawn-page.ts`](#drawn-pagets) | `DrawnPage`: the page once it has been drawn, which every service but the page rendering service is started with. |
+| `kinds-of-service.test.ts` | Checks that the types stay different, and that a `DrawnPage` can't be written by hand. |
 | [`panel-width-measurement.ts`](#panel-width-measurementts) | What the two panel width measuring services have in common. |
 
 ---
@@ -119,15 +144,43 @@ Neither of them is a service.
 
 | Export | What it is |
 | --- | --- |
-| `StateFollowingServiceStarter` | The type of a function that starts a state-following service: `(store, applicationElement) => void`. |
-| `BrowserListeningServiceStarter` | The type of a function that starts a browser-listening service: `(dispatchAction, applicationElement) => void`. |
+| `PageRenderingServiceStarter` | The type of the function that starts the page rendering service: `(store, applicationElement) => DrawnPage`. The only start function that takes the bare element. |
+| `StateFollowingServiceStarter` | The type of a function that starts any other state-following service: `(store, drawnPage) => void`. |
+| `BrowserListeningServiceStarter` | The type of a function that starts a browser-listening service: `(dispatchAction, drawnPage) => void`. |
 
-A service that has no use for `applicationElement` leaves that parameter out; TypeScript allows a
-function to take fewer parameters than its type offers.
+A service that has no use for `drawnPage` leaves that parameter out; TypeScript allows a function to
+take fewer parameters than its type offers.
 
 `kinds-of-service.test.ts` holds no behavior to run: its assertions are about types, and it is the type
-check (`npm run check`) that verifies them. It is there so that making the two types alike, by mistake,
+check (`npm run check`) that verifies them. It is there so that making the types alike, by mistake,
 fails with a sentence that says which rule was broken.
+
+---
+
+## `drawn-page.ts`
+
+| Export | What it is |
+| --- | --- |
+| `DrawnPage` | The page, once it has been drawn for the first time: `applicationElement` (the element the application is drawn into) and `panelElements`. Having one is the proof that those elements exist. |
+| `PanelElements` | The two panels, as the elements of the page that show them: `navigationPanelElement`, `mainPanelElement`. |
+| `createDrawnPage(applicationElement)` | Finds the panels in the page that was just drawn, and returns the `DrawnPage`. **For the page rendering service only.** |
+
+**Why a `DrawnPage` can't be written by hand.** TypeScript compares objects by their properties, so any
+object with those two properties would pass for one. A `DrawnPage` therefore has a third property,
+whose key is a symbol that the file does not export. Nothing outside the file can write that key, so
+the only way to get a `DrawnPage` is `createDrawnPage`; and the linter refuses the import of
+`createDrawnPage` in every file but `state-following/page-rendering-service.ts`.
+
+What this keeps out is the mistake, not the determined: a cast (`as DrawnPage`) still compiles.
+
+**What `createDrawnPage` still checks when the application starts.** That the two panels are in the page.
+Looking for an element by its id can always find nothing, so one check remains. It is made once, here,
+and if it fails it no longer means "the services were started in the wrong order" (which can't happen)
+but "the views do not draw the panels with the ids of `src/state/page-element-ids.ts`".
+
+**What the elements of a `DrawnPage` rely on.** That they stay in the page. `updateElementInPage` keeps
+the elements that are already there from one drawing to the next (see
+[src/dom/README.md](../dom/README.md)), so a service may keep them for as long as it runs.
 
 ---
 
@@ -149,8 +202,9 @@ services, one of each kind:
 Both measure in the same way, so measuring is written once, in this file. It is not a service: nothing
 in it is started, keeps running or remembers anything.
 
+Neither service looks for the panels in the page: each is handed them in the `DrawnPage` it is started
+with.
+
 | Export | What it is |
 | --- | --- |
-| `PanelElements` | The two panels, as the elements of the page that show them. |
-| `findPanelElementsInPage()` | Finds them by id. Throws when the page has not been drawn yet. |
-| `measurePanelWidthsAndReportThem(panelElements, dispatchAction)` | Reads the two widths from the page and dispatches `panelWidthsMeasured`. |
+| `measurePanelWidthsAndReportThem(panelElements, dispatchAction)` | Reads the two widths from the page and dispatches `panelWidthsMeasured`. `panelElements` comes from `DrawnPage.panelElements`. |

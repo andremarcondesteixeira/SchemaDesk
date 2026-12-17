@@ -124,9 +124,9 @@ Services differ in **what wakes them up**: what makes them do their job again.
 | --- | --- | --- |
 | Woken by | A change of the state. | The browser: an event, or an observer of the page. |
 | Which way it carries news | From the state to the browser. | From the browser to the state. |
-| What it is given when started | The store. | The function `dispatch`, and not the store. |
+| What it is given when started | The store, and the page that has been drawn. | The function `dispatch`, and not the store; and the page that has been drawn. |
 | Can it read the state? | Yes. | No. It has nothing to read it with. |
-| Does it matter when it is started? | Yes: the store tells its listeners in the order they subscribed. | No, as long as the page has been drawn. |
+| Does it matter when it is started? | Yes: the store tells its listeners in the order they subscribed. The page rendering service is first. | No. |
 | Examples | Drawing the page, moving the keyboard focus, opening the folder a dragged item rests on. | Measuring the panels when the window is resized, noticing that the user left a name input. |
 | Folder | `src/services/state-following/` | `src/services/browser-listening/` |
 
@@ -142,7 +142,14 @@ be started as the other kind either.
 
 The opposite mistake, a state-following service that listens to the browser, is one the compiler can't
 see. The linter refuses it: `addEventListener` and the observers are not allowed in
-`src/services/state-following/`. The details are in [src/services/README.md](src/services/README.md).
+`src/services/state-following/`.
+
+**The compiler also keeps the page rendering service first.** The services work on elements that are
+only in the page once it has been drawn. So the page rendering service returns a `DrawnPage` when it is
+started, and every other service is started with one: there is no way to start a service before the
+page is drawn, and a service that needs the panels is handed them and never has to look for them.
+
+The details of all three are in [src/services/README.md](src/services/README.md).
 
 ## Which folder may use which
 
@@ -225,7 +232,7 @@ used. These are the words they are built from.
 | File | What it is |
 | --- | --- |
 | `src/main.ts` | The script that `prototype.html` loads. It finds the element the application is drawn into and calls `startApplication`. Nothing else. |
-| `src/start-application.ts` | `startApplication(applicationElement)`: creates the store and starts the six services from two lists, one per kind: the state-following ones in the order that matters (the page rendering service first), then the browser-listening ones. Returns the store, which the tests use to look at the state. Its header has the diagram of the loop. |
+| `src/start-application.ts` | `startApplication(applicationElement)`: creates the store and starts the six services. The page rendering service is first, and returns the `DrawnPage` that the others are started with, from two lists, one per kind. Returns the store, which the tests use to look at the state. Its header has the diagram of the loop. |
 | `src/start-application.test.ts` | Tests of the whole loop on a simulated page (jsdom). See "Tests" below. |
 
 `prototype.html` is the page. It holds one empty element, which the application is drawn into, and the
@@ -275,7 +282,7 @@ drawings of the icons (as SVG `<symbol>`s, which the icon views refer to by name
 | `src/state/update-application-state.test.ts` | What every action does to the state, and the selectors. **Most behavior is tested here.** | Pure functions, no page. |
 | `src/state/store.test.ts` | The store. | With a number as the state. |
 | `src/dom/update-element-in-page.test.ts` | Building elements and updating the page. | On jsdom's simulated page. |
-| `src/services/kinds-of-service.test.ts` | That the two kinds of service stay two different types. | By the type check: nothing runs. |
+| `src/services/kinds-of-service.test.ts` | That the two kinds of service stay two different types, and that a `DrawnPage` can't be written by hand. | By the type check: nothing runs. |
 | `src/start-application.test.ts` | The whole loop: which actions the views dispatch, and that the page and the focus follow the state. | On jsdom's simulated page. |
 | `tests/*.spec.ts` | What only a real browser can show: layout, real dragging, screenshots. | Chromium, through Playwright. See [tests/README.md](tests/README.md). |
 
@@ -289,6 +296,6 @@ about what the browser does.
 | --- | --- |
 | `package.json` | The commands above. There are development dependencies only. |
 | `tsconfig.json` | TypeScript, with the strict options on. |
-| `.oxlintrc.json` | The linter (oxlint). It also holds the rules that keep the two kinds of service apart where the compiler can't. |
+| `.oxlintrc.json` | The linter (oxlint). It also holds the rules about services that the compiler can't check: what each kind may use, and who may create a `DrawnPage`. |
 | `vite.config.ts` | The dev server and the build (Vite), and where the unit tests are (Vitest). |
 | `playwright.config.ts` | The end-to-end tests: one browser, the dev server they run against, how screenshots are compared. |

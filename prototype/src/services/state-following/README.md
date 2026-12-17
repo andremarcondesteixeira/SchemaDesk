@@ -13,7 +13,8 @@ What a service is, and how this kind differs from the other one, is in
   given **the store**, and the element that the application is drawn into.
 - A service of this folder does its job **when the state changes, and at no other moment**. It does not
   listen to the browser: no `addEventListener`, no observer. A job that needs that is a
-  [browser-listening service](../browser-listening/README.md). The compiler does not check this rule.
+  [browser-listening service](../browser-listening/README.md). The linter checks this rule (see
+  `.oxlintrc.json`), because the compiler can't.
 - A timer is allowed, when a change of the state starts it and a change of the state stops it.
 - It may dispatch an action to say what came of its job. The store handles that action once every
   listener has been told about the current one (see [src/state/README.md](../../state/README.md)).

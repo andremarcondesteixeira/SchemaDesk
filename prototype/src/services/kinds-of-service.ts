@@ -38,7 +38,9 @@
  * be put in the list of the other kind. kinds-of-service.test.ts checks that this stays true.
  *
  * What the compiler can't check is the other direction: that a state-following service does not listen
- * to the browser. Anything can call `addEventListener`.
+ * to the browser. Anything can call `addEventListener`. The linter checks that one (`npm run check` runs
+ * both): in src/services/state-following/, .oxlintrc.json refuses `addEventListener` and the observers.
+ * It also refuses, in each of the two folders, an import from the other.
  */
 import type { DispatchAction } from '../state/actions';
 import type { ApplicationStore } from '../state/application-store';

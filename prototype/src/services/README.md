@@ -54,7 +54,17 @@ no way to reach the state.
   be used one for the other, so a service can't be put in the list of the other kind.
 
 What the compiler **can't** check is the other direction: that a state-following service does not
-listen to the browser. Any code can call `addEventListener`. That half is this README's rule to keep.
+listen to the browser. Any code can call `addEventListener`. **The linter checks that half.**
+`.oxlintrc.json` has rules for each of the two folders:
+
+| In | The linter refuses | Because |
+| --- | --- | --- |
+| `state-following/` | `addEventListener` (on anything), `ResizeObserver`, `MutationObserver`, `IntersectionObserver` | A state-following service does not listen to the browser. |
+| `state-following/` | an import from `browser-listening/` | The two kinds do not import from each other. |
+| `browser-listening/` | an import from `state-following/` | The same. |
+| `browser-listening/` | an import of the store, of the state or of the selectors | A browser-listening service never sees the state. The compiler already keeps it from reading the state; this keeps it from naming it at all. |
+
+`npm run check` runs the compiler and then the linter, so both halves are checked together.
 
 ### Which kind is a new service?
 

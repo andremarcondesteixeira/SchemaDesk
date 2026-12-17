@@ -16,7 +16,8 @@ What a service is, and how this kind differs from the other one, is in
 - Every start function has the type `BrowserListeningServiceStarter` (from `../kinds-of-service.ts`): it
   is given **the function `dispatch`**, and the element that the application is drawn into. It is not
   given the store, so it has no way to read the state or to follow it. The compiler checks this rule:
-  nothing in this folder can name the state, because nothing here has been handed it.
+  nothing in this folder can read the state, because nothing here has been handed it. The linter adds
+  that no file of this folder imports the store, the state or the selectors.
 - A service of this folder may **look at the page** to work out what happened (which element has the
   focus, how wide a panel is). The page is not the state.
 - **The order in which these services are started does not matter**: they are not among the store's

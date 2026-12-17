@@ -138,8 +138,11 @@ it to the state-following services and hands only `dispatch` to the browser-list
 browser-listening service that reads the state can't be written: it has nothing to read it with. Each
 service declares its kind as the type of its start function (`StateFollowingServiceStarter` or
 `BrowserListeningServiceStarter`), and `startApplication` keeps one list per type, so a service can't
-be started as the other kind either. The details are in
-[src/services/README.md](src/services/README.md).
+be started as the other kind either.
+
+The opposite mistake, a state-following service that listens to the browser, is one the compiler can't
+see. The linter refuses it: `addEventListener` and the observers are not allowed in
+`src/services/state-following/`. The details are in [src/services/README.md](src/services/README.md).
 
 ## Which folder may use which
 
@@ -286,6 +289,6 @@ about what the browser does.
 | --- | --- |
 | `package.json` | The commands above. There are development dependencies only. |
 | `tsconfig.json` | TypeScript, with the strict options on. |
-| `.oxlintrc.json` | The linter (oxlint). |
+| `.oxlintrc.json` | The linter (oxlint). It also holds the rules that keep the two kinds of service apart where the compiler can't. |
 | `vite.config.ts` | The dev server and the build (Vite), and where the unit tests are (Vitest). |
 | `playwright.config.ts` | The end-to-end tests: one browser, the dev server they run against, how screenshots are compared. |

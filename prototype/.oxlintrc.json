@@ -13,5 +13,38 @@
     // The tests only ask whether a mock was called
     "vitest/require-mock-type-parameters": "off"
   },
+  "overrides": [
+    {
+      // A state-following service does its job when the state changes, and at no other moment: it does not
+      // listen to the browser. The compiler can't check that (anything can call addEventListener), so the
+      // linter does. See src/services/README.md.
+      "files": ["src/services/state-following/**"],
+      "rules": {
+        "no-restricted-globals": ["error",
+          { "name": "addEventListener", "message": "A state-following service does not listen to the browser. That is the job of a browser-listening service (src/services/browser-listening/)." },
+          { "name": "ResizeObserver", "message": "A state-following service does not listen to the browser. That is the job of a browser-listening service (src/services/browser-listening/)." },
+          { "name": "MutationObserver", "message": "A state-following service does not listen to the browser. That is the job of a browser-listening service (src/services/browser-listening/)." },
+          { "name": "IntersectionObserver", "message": "A state-following service does not listen to the browser. That is the job of a browser-listening service (src/services/browser-listening/)." }
+        ],
+        "no-restricted-properties": ["error",
+          { "property": "addEventListener", "message": "A state-following service does not listen to the browser. That is the job of a browser-listening service (src/services/browser-listening/)." }
+        ],
+        "no-restricted-imports": ["error", { "patterns": [
+          { "group": ["**/browser-listening/**"], "message": "The two kinds of service do not import from each other. What two services share is in a file of src/services/ itself." }
+        ] }]
+      }
+    },
+    {
+      // A browser-listening service never sees the state. It is not handed the store (the compiler checks that);
+      // this keeps it from even naming the store or the state, and from importing a service of the other kind.
+      "files": ["src/services/browser-listening/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "group": ["**/state-following/**"], "message": "The two kinds of service do not import from each other. What two services share is in a file of src/services/ itself." },
+          { "group": ["**/state/store", "**/state/application-store", "**/state/application-state", "**/state/state-selectors"], "message": "A browser-listening service never sees the state: it is given dispatch only. What follows the state is a state-following service (src/services/state-following/)." }
+        ] }]
+      }
+    }
+  ],
   "ignorePatterns": ["dist", "test-results", "playwright-report"]
 }

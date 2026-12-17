@@ -1,6 +1,6 @@
 # SchemaDesk prototype
 
-A wireframe of the SchemaDesk interface, in plain TypeScript: no framework, no runtime dependency.
+A prototype of the SchemaDesk GUI interface, in plain TypeScript: no framework, no runtime dependency.
 
 ```
 npm install

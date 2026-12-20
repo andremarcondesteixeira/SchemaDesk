@@ -90,7 +90,8 @@ export type Action =
 
     // -----------------------------------------------------------------------------------------------------------------
     // Dragging a tree item to another folder of the same tree.
-    // The types of these six actions are also listed in TREE_ITEM_DRAG_ACTION_TYPES (update-application-state.ts).
+    // The types of these six actions are also listed in TYPES_OF_ACTION_THAT_ARE_STEPS_OF_DRAGGING_A_TREE_ITEM
+    // (updates/tree-item-drag-updates.ts): an action added here must be added there.
     // -----------------------------------------------------------------------------------------------------------------
 
     /** The user started dragging a tree item's row. */

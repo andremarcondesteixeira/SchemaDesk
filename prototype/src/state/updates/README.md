@@ -79,7 +79,30 @@ The life of a drag, in order:
 | `moveTreeItemDragOutOfTree(state, layer)` | `treeItemDraggedOutOfTree` | Records that the pointer left the tree. |
 | `dropDraggedTreeItemIntoFolder(state, layer, destinationFolderId)` | `treeItemDroppedOnFolder` | Moves the tree item, opens the destination folder, makes the item current and asks for the focus on it. The drag is over. A drop where the item can't go changes nothing. |
 | `endTreeItemDrag(state, layer, endedInsideTree)` | `treeItemDragEnded` | Ends the drag, however it ended. An explanation stays on screen if the tree item was released inside the tree, and goes away if it was released outside. |
-| `clearRefusedDropExplanations(state)` | (called by `updateApplicationState` before most actions) | Removes the explanation of a refused drop from every tree. |
+
+### When the explanation of a refused drop goes away
+
+When a folder refuses a tree item because it already has one of that name, the tree says so under the
+folder: `"Order" already exists in this folder.` The sentence is still there after the drag is over,
+because that is when the user reads it. So the end of the drag does not take it away, and something
+else must: otherwise it would stay for good, under a folder the user is no longer concerned with, and
+could end up false (the entry that was in the way is removed when its tab is closed, if it was never saved).
+
+**The rule: the explanation stays until the user does something else than dragging.**
+
+| Function | Called | What it does |
+| --- | --- | --- |
+| `removeExplanationOfRefusedDropWhenUserDoesSomethingElse(state, action)` | by `updateApplicationState`, for every action, before the action is handled | Removes the explanation from both trees if the action is the user doing something else. Otherwise returns the state as it is. |
+
+"The user does something else" is every action, except those of two lists, which are in the file:
+
+| List | The actions in it | Why they leave the explanation alone |
+| --- | --- | --- |
+| `TYPES_OF_ACTION_THAT_ARE_STEPS_OF_DRAGGING_A_TREE_ITEM` | The six actions of the table above. | The user is not doing something else: they are dragging. The functions of the table above decide what happens to the explanation at each step. |
+| `TYPES_OF_ACTION_THAT_ARRIVE_WITHOUT_THE_USER_DOING_ANYTHING_NEW` | `panelWidthsMeasured`, `newTreeItemNamingCancelled` | They have nothing to do with dragging, but a service can dispatch either right after a drop was refused, and the explanation would be gone before the user has read it. The panels are measured whenever the browser gives them another size. And a name being typed is given up when the drag that took the focus away from its input is over. |
+
+It is one function called for every action, and not a line in each update function, so that a new update
+function can't forget it.
 
 ---
 

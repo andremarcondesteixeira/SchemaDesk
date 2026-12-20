@@ -118,11 +118,11 @@ It is the only function that decides what the state becomes.
 It is a `switch` with one line per action, each naming the function of `updates/` that handles it:
 the table of contents of everything the application does. TypeScript checks that no action is missing.
 
-It applies one rule itself, before handing the action over: **the explanation of a refused drop goes
-away as soon as the user does something else.** Every action removes it, except the steps of the drag
-itself and two things that happen without the user doing anything new (the panels being measured, and
-the name input giving up a name once the drag that took its focus is over). Those are listed by name in
-`ACTION_TYPES_THAT_KEEP_REFUSED_DROP_EXPLANATION`.
+One thing is done before the `switch`, because it is not about one action but about nearly all of them.
+When a folder has refused a dropped tree item, the tree shows a sentence that explains why, and **the
+sentence stays until the user does something else**, whatever that is. So for every action,
+`updateApplicationState` first calls `removeExplanationOfRefusedDropWhenUserDoesSomethingElse`, which
+holds the rule (see [updates/README.md](updates/README.md#when-the-explanation-of-a-refused-drop-goes-away)).
 
 Used by: `application-store.ts`, which gives it to the store; and the tests, which call it directly.
 

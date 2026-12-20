@@ -18,8 +18,8 @@ import type { Action } from './actions';
 import type { ApplicationState } from './application-state';
 import { closeEntryTab, selectEntryTab, selectEntryTabReachedByNavigationKey } from './updates/entry-tab-updates';
 import {
-    clearRefusedDropExplanations, dropDraggedTreeItemIntoFolder, endTreeItemDrag, expandFolderUnderDraggedTreeItem,
-    moveTreeItemDragOutOfTree, moveTreeItemDragOverFolder, startTreeItemDrag,
+    dropDraggedTreeItemIntoFolder, endTreeItemDrag, expandFolderUnderDraggedTreeItem, moveTreeItemDragOutOfTree,
+    moveTreeItemDragOverFolder, removeExplanationOfRefusedDropWhenUserDoesSomethingElse, startTreeItemDrag,
 } from './updates/tree-item-drag-updates';
 import { selectLayer, selectLayerReachedByNavigationKey } from './updates/layer-tab-updates';
 import {
@@ -34,49 +34,28 @@ import {
 } from './updates/tree-item-updates';
 
 /**
- * The types of the actions that leave the explanation of a refused drop on screen.
+ * Returns the state that follows `stateBeforeAction` when `action` happens. See the top of this file.
  *
- * The rule is: the explanation stays through the whole drag, and then until the user does something else.
- * Every action removes it, except the ones listed here, which are of two sorts:
+ * It is a `switch` with one `case` per action. TypeScript checks that none is missing: with an action
+ * left out, the function could end without returning a state, which is an error.
  *
- *   - the steps of dragging a tree item. Each decides for itself what happens to the explanation
- *     (see updates/tree-item-drag-updates.ts).
- *   - what happens without the user doing something new, and may well happen right after a drop was refused:
- *     the browser laid the panels out again, or the name input gave up a name because the drag that
- *     has just ended took the keyboard focus away from it.
+ * @param stateBeforeAction the current state. It is left as it is.
  */
-const ACTION_TYPES_THAT_KEEP_REFUSED_DROP_EXPLANATION: ReadonlySet<Action['type']> = new Set([
-    'treeItemDragStarted',
-    'treeItemDraggedOverFolder',
-    'treeItemDraggedOutOfTree',
-    'treeItemDragRestedOnClosedFolder',
-    'treeItemDroppedOnFolder',
-    'treeItemDragEnded',
+export function updateApplicationState(stateBeforeAction: ApplicationState, action: Action): ApplicationState {
+    // ONE THING IS DONE BEFORE THE SWITCH, because it is not about one action but about nearly all of them.
+    // When a folder has refused a dropped tree item, the tree shows a sentence that explains why. The sentence
+    // stays until the user does something else, whatever that is: so whichever action that turns out to be,
+    // the sentence is removed here first. The rule, and the actions that it leaves out, are with the function.
+    const state = removeExplanationOfRefusedDropWhenUserDoesSomethingElse(stateBeforeAction, action);
 
-    'panelWidthsMeasured',
-    'newTreeItemNamingCancelled',
-]);
-
-/** Returns the state that follows `state` when `action` happens. See the top of this file. */
-export function updateApplicationState(state: ApplicationState, action: Action): ApplicationState {
-    const keepsRefusedDropExplanation = ACTION_TYPES_THAT_KEEP_REFUSED_DROP_EXPLANATION.has(action.type);
-    const stateBeforeAction = keepsRefusedDropExplanation ? state : clearRefusedDropExplanations(state);
-    return handleAction(stateBeforeAction, action);
-}
-
-/**
- * One `case` per action. TypeScript checks that none is missing: with an action left out,
- * the function could end without returning a state, which is an error.
- */
-function handleAction(state: ApplicationState, action: Action): ApplicationState {
     switch (action.type) {
-        // Selecting the layer tabs (updates/layer-tab-updates.ts) -----
+        // Selecting the layer tabs (updates/layer-tab-updates.ts)
         case 'layerTabSelected':
             return selectLayer(state, action.layer);
         case 'layerTabNavigationKeyPressed':
             return selectLayerReachedByNavigationKey(state, action.direction);
 
-        // Naming a new tree item (updates/new-tree-item-naming-updates.ts) -----
+        // Naming a new tree item (updates/new-tree-item-naming-updates.ts)
         case 'addTreeItemButtonPressed':
             return startNamingNewTreeItem(state, action.layer, action.treeItemKind);
         case 'newTreeItemNameEdited':
@@ -86,7 +65,7 @@ function handleAction(state: ApplicationState, action: Action): ApplicationState
         case 'newTreeItemNamingCancelled':
             return cancelNamingNewTreeItem(state, action.layer, action.returnFocusToAddTreeItemButton);
 
-        // Focusing the items of a tree (updates/tree-item-updates.ts) -----
+        // Focusing the items of a tree (updates/tree-item-updates.ts)
         case 'treeItemFocused':
             return makeTreeItemCurrent(state, action.layer, action.treeItemId);
         case 'treeItemActivated':
@@ -96,7 +75,7 @@ function handleAction(state: ApplicationState, action: Action): ApplicationState
         case 'treeEmptySpaceClicked':
             return clearCurrentAndHighlightedTreeItems(state, action.layer);
 
-        // Dragging a tree item (updates/tree-item-drag-updates.ts) -----
+        // Dragging a tree item (updates/tree-item-drag-updates.ts)
         case 'treeItemDragStarted':
             return startTreeItemDrag(state, action.layer, action.treeItemId);
         case 'treeItemDraggedOverFolder':
@@ -110,7 +89,7 @@ function handleAction(state: ApplicationState, action: Action): ApplicationState
         case 'treeItemDragEnded':
             return endTreeItemDrag(state, action.layer, action.endedInsideTree);
 
-        // Navigating the entry tabs (updates/entry-tab-updates.ts) -----
+        // Navigating the entry tabs (updates/entry-tab-updates.ts)
         case 'entryTabSelected':
             return selectEntryTab(state, action.entryId);
         case 'entryTabNavigationKeyPressed':
@@ -118,7 +97,7 @@ function handleAction(state: ApplicationState, action: Action): ApplicationState
         case 'entryTabClosed':
             return closeEntryTab(state, action.entryId);
 
-        // Resizing the panels (updates/panel-resize-updates.ts) -----
+        // Resizing the panels (updates/panel-resize-updates.ts)
         case 'panelWidthsMeasured':
             return recordMeasuredPanelWidths(state, action.navigationPanelWidth, action.bothPanelsWidth);
         case 'resizeHandleDragStarted':

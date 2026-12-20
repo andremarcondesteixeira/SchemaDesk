@@ -70,13 +70,13 @@ export function updateApplicationState(state: ApplicationState, action: Action):
  */
 function handleAction(state: ApplicationState, action: Action): ApplicationState {
     switch (action.type) {
-        // ----- The layer tabs (updates/layer-tab-updates.ts) -----
+        // Selecting the layer tabs (updates/layer-tab-updates.ts) -----
         case 'layerTabSelected':
             return selectLayer(state, action.layer);
         case 'layerTabNavigationKeyPressed':
             return selectLayerReachedByNavigationKey(state, action.direction);
 
-        // ----- Naming a new tree item (updates/new-tree-item-naming-updates.ts) -----
+        // Naming a new tree item (updates/new-tree-item-naming-updates.ts) -----
         case 'addTreeItemButtonPressed':
             return startNamingNewTreeItem(state, action.layer, action.treeItemKind);
         case 'newTreeItemNameEdited':
@@ -86,7 +86,7 @@ function handleAction(state: ApplicationState, action: Action): ApplicationState
         case 'newTreeItemNamingCancelled':
             return cancelNamingNewTreeItem(state, action.layer, action.returnFocusToAddTreeItemButton);
 
-        // ----- The tree items of a tree (updates/tree-item-updates.ts) -----
+        // Focusing the items of a tree (updates/tree-item-updates.ts) -----
         case 'treeItemFocused':
             return makeTreeItemCurrent(state, action.layer, action.treeItemId);
         case 'treeItemActivated':
@@ -96,7 +96,7 @@ function handleAction(state: ApplicationState, action: Action): ApplicationState
         case 'treeEmptySpaceClicked':
             return clearCurrentAndHighlightedTreeItems(state, action.layer);
 
-        // ----- Dragging a tree item (updates/tree-item-drag-updates.ts) -----
+        // Dragging a tree item (updates/tree-item-drag-updates.ts) -----
         case 'treeItemDragStarted':
             return startTreeItemDrag(state, action.layer, action.treeItemId);
         case 'treeItemDraggedOverFolder':
@@ -110,7 +110,7 @@ function handleAction(state: ApplicationState, action: Action): ApplicationState
         case 'treeItemDragEnded':
             return endTreeItemDrag(state, action.layer, action.endedInsideTree);
 
-        // ----- The entry tabs (updates/entry-tab-updates.ts) -----
+        // Navigating the entry tabs (updates/entry-tab-updates.ts) -----
         case 'entryTabSelected':
             return selectEntryTab(state, action.entryId);
         case 'entryTabNavigationKeyPressed':
@@ -118,7 +118,7 @@ function handleAction(state: ApplicationState, action: Action): ApplicationState
         case 'entryTabClosed':
             return closeEntryTab(state, action.entryId);
 
-        // ----- The width of the panels (updates/panel-resize-updates.ts) -----
+        // Resizing the panels (updates/panel-resize-updates.ts) -----
         case 'panelWidthsMeasured':
             return recordMeasuredPanelWidths(state, action.navigationPanelWidth, action.bothPanelsWidth);
         case 'resizeHandleDragStarted':

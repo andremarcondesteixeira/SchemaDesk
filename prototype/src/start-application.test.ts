@@ -19,31 +19,48 @@ import { NAVIGATION_PANEL_ID } from './views/navigation-panel-view';
 /** Shorter to read in the tests about the timer */
 const DELAY = DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS;
 
+/** The store of the application started for the current test. Each test gets a new one. */
 let store: ApplicationStore;
 
 /**
- * jsdom lays nothing out, so it has no ResizeObserver. This one stands in for it: it does nothing by itself,
- * and lets a test say "the browser gave the observed elements another size" (`tellObserversThatSizesChanged`).
+ * Says "the browser gave the observed elements another size" to the application started for the current test.
+ * Each test gets a new one, from `createResizeObserverControlledByTheTest`.
  */
-class ResizeObserverControlledByTheTest {
-    static readonly callbacksOfAllObservers: Array<() => void> = [];
+let tellObserversThatSizesChanged: () => void;
 
-    constructor(callback: () => void) {
-        ResizeObserverControlledByTheTest.callbacksOfAllObservers.push(callback);
+/**
+ * jsdom lays nothing out, so it has no ResizeObserver. This makes one that stands in for it: a class that
+ * does nothing by itself, and a function with which the test plays the browser's part.
+ *
+ * Each call returns a new class with its own list of observers. A test that gets its own class can only
+ * reach the observers that were created during that test: nothing is shared between two tests, so there is
+ * nothing to empty between them.
+ */
+function createResizeObserverControlledByTheTest() {
+    /** What each observer created from the class below asked to be called with, when a size changes. */
+    const callbacksOfObserversCreatedFromThisClass: Array<() => void> = [];
+
+    class ResizeObserverControlledByTheTest {
+        constructor(callback: () => void) {
+            callbacksOfObserversCreatedFromThisClass.push(callback);
+        }
+
+        // The real ones say which elements to watch. The test decides when sizes change, whatever the element.
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
     }
 
-    observe(): void {}
-    unobserve(): void {}
-    disconnect(): void {}
-}
-
-function tellObserversThatSizesChanged(): void {
-    ResizeObserverControlledByTheTest.callbacksOfAllObservers.forEach(callback => callback());
+    return {
+        ResizeObserverControlledByTheTest,
+        tellObserversThatSizesChanged: () => callbacksOfObserversCreatedFromThisClass.forEach(callback => callback()),
+    };
 }
 
 beforeEach(() => {
-    ResizeObserverControlledByTheTest.callbacksOfAllObservers.length = 0;
-    vi.stubGlobal('ResizeObserver', ResizeObserverControlledByTheTest);
+    const resizeObserverOfThisTest = createResizeObserverControlledByTheTest();
+    tellObserversThatSizesChanged = resizeObserverOfThisTest.tellObserversThatSizesChanged;
+    vi.stubGlobal('ResizeObserver', resizeObserverOfThisTest.ResizeObserverControlledByTheTest);
 
     document.body.innerHTML = `<div id="${APPLICATION_ELEMENT_ID}"></div>`;
     store = startApplication(document.getElementById(APPLICATION_ELEMENT_ID)!);

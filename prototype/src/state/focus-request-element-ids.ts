@@ -19,6 +19,13 @@
  *
  * THE RULE: an id is in this file only if an update function asks for the focus on its element.
  * Every other id is in the file of the view that draws its element.
+ *
+ * THE TREE ITEMS HAVE NOTHING HERE, ALTHOUGH THEY GET THE FOCUS
+ *
+ * The element of a tree item has the item's own id as its id ("tree-item-3"), which is unique across both
+ * layers. There is nothing to build, so there is no function for it: the update function that asks for
+ * the focus on a tree item passes the item's id as it is, and the folder tree view gives the same id to
+ * the item's element. (A function for it could only return what it was given.)
  */
 import type { TreeItemKind } from '../domain/tree-item-kinds';
 import type { Layer } from '../domain/layers';
@@ -48,14 +55,6 @@ export function getAddTreeItemButtonId(layer: Layer, treeItemKind: TreeItemKind)
  */
 export function getNewTreeItemNameInputId(layer: Layer): string {
     return `${layer}-Tree-new-tree-item`;
-}
-
-/**
- * The element of a tree item in its tree. It is the item's own id, which is unique across both layers.
- * It gets the focus when it is clicked, when an arrow key leads to it, and when it is dropped into a folder.
- */
-export function getTreeItemElementId(treeItemId: string): string {
-    return treeItemId;
 }
 
 /**

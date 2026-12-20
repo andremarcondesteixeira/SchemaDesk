@@ -216,8 +216,12 @@ file, so they can't disagree; and the file is here because the state folder impo
 | `getLayerTabId(layer)` | A layer's tab. | `Schema-Tab` | a key selects it |
 | `getAddTreeItemButtonId(layer, treeItemKind)` | A "+" button. | `Schema-Add-composite` | the tree item it added has its name, or the user gives up with Escape |
 | `getNewTreeItemNameInputId(layer)` | The input where a new tree item is named. | `Schema-Tree-new-tree-item` | a "+" button is pressed |
-| `getTreeItemElementId(treeItemId)` | A tree item. It is the item's own id. | `tree-item-3` | it is clicked, an arrow key leads to it, or it is dropped into a folder |
 | `getEntryTabId(entryId)` | An entry's tab. | `tree-item-3-Tab` | a key selects it, or the tab next to it is closed |
+
+**The tree items have nothing here, although they get the focus** (when one is clicked, when an arrow key
+leads to it, and when it is dropped into a folder). The element of a tree item has the item's own id as
+its id (`tree-item-3`), so there is nothing to build: the update function passes the item's id as it is,
+and the folder tree view gives the same id to the item's element.
 
 Used by: the update functions (to ask for the focus), the views (to give the element its id), and the
 name input leaving service (to recognize a name input).

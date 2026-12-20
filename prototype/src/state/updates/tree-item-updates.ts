@@ -16,7 +16,6 @@ import {
 import type { Layer } from '../../domain/layers';
 import type { TreeNavigationDirection } from '../actions';
 import type { ApplicationState } from '../application-state';
-import { getTreeItemElementId } from '../focus-request-element-ids';
 import { selectEntryTab } from './entry-tab-updates';
 import { changeTreeState, requestFocusOnElement } from './shared-update-helpers';
 
@@ -52,7 +51,8 @@ export function activateTreeItem(state: ApplicationState, layer: Layer, treeItem
         highlightedTreeItemId: treeItem.id,
         currentTreeItemId: treeItem.id,
     });
-    const stateWithFocusOnTreeItem = requestFocusOnElement(stateWithTreeItemHighlighted, getTreeItemElementId(treeItem.id));
+    // The element of a tree item has the item's own id as its id (see focus-request-element-ids.ts)
+    const stateWithFocusOnTreeItem = requestFocusOnElement(stateWithTreeItemHighlighted, treeItem.id);
 
     return isFolder(treeItem) ? stateWithFocusOnTreeItem : selectEntryTab(stateWithFocusOnTreeItem, treeItem.id);
 }
@@ -138,7 +138,8 @@ function moveKeyboardToTreeItem(state: ApplicationState, layer: Layer, treeItem:
         return state;
     }
     const stateWithCurrentTreeItem = changeTreeState(state, layer, { currentTreeItemId: treeItem.id });
-    return requestFocusOnElement(stateWithCurrentTreeItem, getTreeItemElementId(treeItem.id));
+    // The element of a tree item has the item's own id as its id (see focus-request-element-ids.ts)
+    return requestFocusOnElement(stateWithCurrentTreeItem, treeItem.id);
 }
 
 /** Opens or closes one folder of a layer's tree. */

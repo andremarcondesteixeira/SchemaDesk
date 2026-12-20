@@ -34,7 +34,7 @@ import {
 import { LAYER_DEFINITIONS, type Layer } from '../domain/layers';
 import type { DispatchAction, TreeNavigationDirection } from '../state/actions';
 import type { NewTreeItemBeingNamed, RefusedDrop, TreeState } from '../state/application-state';
-import { getNewTreeItemNameInputId, getTreeItemElementId } from '../state/focus-request-element-ids';
+import { getNewTreeItemNameInputId } from '../state/focus-request-element-ids';
 import {
     getDropTargetFolderId, getIdOfTreeItemReachableWithTabKey, getRefusedDropToShow, type NO_DROP_TARGET,
 } from '../state/state-selectors';
@@ -43,8 +43,9 @@ import { iconView, unsavedChangesIndicatorView } from './icon-views';
 // ---------------------------------------------------------------------------------------------------------------------
 // The ids of the elements that this file draws.
 //
-// (The ids of the tree items and of the name input are not here but in src/state/focus-request-element-ids.ts,
-// because the update functions ask for the keyboard focus on those elements. That file says why.)
+// (Two ids are not here, because the update functions ask for the keyboard focus on their elements:
+// the id of the name input is in src/state/focus-request-element-ids.ts, and the id of a tree item's element
+// is the tree item's own id, with no function to build it. That file says why.)
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
@@ -225,7 +226,9 @@ function treeItemView(treeItem: TreeItem, context: FolderTreeViewContext): HTMLE
 
     const treeItemElement = htmlElement('li', {
         role: 'treeitem',
-        id: getTreeItemElementId(treeItem.id),
+        // The tree item's own id, as it is: the update functions ask for the keyboard focus on a tree item
+        // by that id (see src/state/focus-request-element-ids.ts)
+        id: treeItem.id,
         // The outline goes around the whole <li>: for a folder, that is its row AND what it contains
         class: joinClassNames(
             isDropTarget && 'folder-tree--drop-target',

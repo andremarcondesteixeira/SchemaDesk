@@ -26,7 +26,6 @@ import {
 import { LAYERS, type Layer } from '../../domain/layers';
 import type { Action } from '../actions';
 import { POINTER_OUTSIDE_TREE, type ApplicationState } from '../application-state';
-import { getTreeItemElementId } from '../focus-request-element-ids';
 import { changeTreeState, requestFocusOnElement } from './shared-update-helpers';
 
 /** Starts a drag: remembers which tree item is being dragged. The pointer is not over a destination yet. */
@@ -135,7 +134,8 @@ export function dropDraggedTreeItemIntoFolder(
         treeItemDrag: null,
         refusedDrop: null,
     });
-    return requestFocusOnElement(stateAfterDrop, getTreeItemElementId(treeItemDrag.draggedTreeItemId));
+    // The element of a tree item has the item's own id as its id (see focus-request-element-ids.ts)
+    return requestFocusOnElement(stateAfterDrop, treeItemDrag.draggedTreeItemId);
 }
 
 /**

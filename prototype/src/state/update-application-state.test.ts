@@ -27,8 +27,7 @@ import type { Layer } from '../domain/layers';
 import type { Action, NavigationPanelWidthChange, TabNavigationDirection, TreeNavigationDirection } from './actions';
 import { INITIAL_APPLICATION_STATE, POINTER_OUTSIDE_TREE, type ApplicationState } from './application-state';
 import {
-    getAddTreeItemButtonId, getEntryTabId, getLayerTabId, getNewTreeItemNameInputId, getTreeItemElementId,
-    NO_ENTRY_OPEN_MESSAGE_ID,
+    getAddTreeItemButtonId, getEntryTabId, getLayerTabId, getNewTreeItemNameInputId, NO_ENTRY_OPEN_MESSAGE_ID,
 } from './focus-request-element-ids';
 import {
     getDropTargetFolderId, getIdOfClosedFolderUnderDraggedTreeItem, getIdOfTreeItemReachableWithTabKey, getOpenEntries,
@@ -414,7 +413,7 @@ describe('the current tree item of a tree', () => {
         expect(getVisibleTreeItemNames(tree)).toEqual(['Box', 'Inner', 'Item', 'Alpha', 'Beta']);
         const down = pressTreeNavigationKey(tree, 'Item', 'next');
         expect(getCurrentTreeItemName(down, 'Schema')).toBe('Alpha');
-        expect(down.focusRequest).toEqual({ elementId: getTreeItemElementId(getTreeItemIdByName(tree, 'Schema', 'Alpha')) });
+        expect(down.focusRequest).toEqual({ elementId: getTreeItemIdByName(tree, 'Schema', 'Alpha') });
         expect(getCurrentTreeItemName(pressTreeNavigationKey(tree, 'Item', 'previous'), 'Schema')).toBe('Inner');
     });
 
@@ -476,7 +475,7 @@ describe('activating a tree item (a click, Enter or Space)', () => {
     it('gives it the cursor and the focus', () => {
         const state = activateTreeItemNamed(tree, 'Schema', 'Order');
         expect(getCurrentTreeItemName(state, 'Schema')).toBe('Order');
-        expect(state.focusRequest).toEqual({ elementId: getTreeItemElementId(getTreeItemIdByName(tree, 'Schema', 'Order')) });
+        expect(state.focusRequest).toEqual({ elementId: getTreeItemIdByName(tree, 'Schema', 'Order') });
     });
 
     it('selects the tab of an entry that is open, and never gives it a second tab', () => {
@@ -676,7 +675,7 @@ describe('drag and drop', () => {
         const state = dropOn(startDragging('Root item'), 'Other');
         expect(getVisibleTreeItemNames(state)).toEqual(['Other', 'deep item', 'Root item', 'Outer', 'Inner', 'Deep item']);
         expect(getCurrentTreeItemName(state, 'Schema')).toBe('Root item');
-        expect(state.focusRequest).toEqual({ elementId: getTreeItemElementId(getTreeItemId('Root item')) });
+        expect(state.focusRequest).toEqual({ elementId: getTreeItemId('Root item') });
         expect(getTreeItemDrag(state)).toBeNull();
     });
 

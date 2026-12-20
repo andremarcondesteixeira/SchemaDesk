@@ -18,11 +18,11 @@
  *
  * WHAT THE USER CAN DO HERE, and the action each thing dispatches:
  *
- *   - click a row, or press Enter or Space on a tree item        -> treeItemActivated
- *   - move with the arrow keys, Home and End                 -> treeNavigationKeyPressed
- *   - click the empty space of the tree                      -> treeEmptySpaceClicked
- *   - type the name of a new tree item (after a "+" button)       -> newTreeItemNameSubmitted, newTreeItemNamingCancelled, ...
- *   - drag a row to another folder                           -> treeItemDragStarted, treeItemDraggedOverFolder, ...
+ *   - click a row, or press Enter or Space on a tree item    -> activateTreeItem
+ *   - move with the arrow keys, Home and End                 -> navigateTreeWithKey
+ *   - click the empty space of the tree                      -> clearCurrentAndHighlightedTreeItems
+ *   - type the name of a new tree item (after a "+" button)  -> addTreeItemWithSubmittedName, cancelNamingNewTreeItem, ...
+ *   - drag a row to another folder                           -> startTreeItemDrag, moveTreeItemDragOverFolder, ...
  */
 import { htmlElement, joinClassNames, withEventListeners, type ElementChild } from '../dom/build-elements';
 import { getKeyPressedWithoutModifiers } from '../dom/keyboard-events';
@@ -156,7 +156,7 @@ export function folderTreeView(treeState: TreeState, layer: Layer, dispatchActio
             // text of a folder, and those are handled where they happen, or mean nothing.
             const wasClickInsideAListItem = (event.target as Element).closest('li') !== null;
             if (!wasClickInsideAListItem) {
-                dispatchAction({ type: 'treeEmptySpaceClicked', layer });
+                dispatchAction({ type: 'clearCurrentAndHighlightedTreeItems', layer });
             }
         },
 
@@ -171,7 +171,7 @@ export function folderTreeView(treeState: TreeState, layer: Layer, dispatchActio
             const elementPointerWentTo = event.relatedTarget as Node | null;
             const isPointerStillInsideTree = (event.currentTarget as Element).contains(elementPointerWentTo);
             if (!isPointerStillInsideTree) {
-                dispatchAction({ type: 'treeItemDraggedOutOfTree', layer });
+                dispatchAction({ type: 'moveTreeItemDragOutOfTree', layer });
             }
         },
     });
@@ -253,7 +253,7 @@ function treeItemView(treeItem: TreeItem, context: FolderTreeViewContext): HTMLE
     const destinationFolderIdOfDropHere = getDestinationFolderId(treeState.treeItemsById, treeItem.id);
 
     return withEventListeners(treeItemElement, {
-        focus: () => dispatchAction({ type: 'treeItemFocused', layer, treeItemId: treeItem.id }),
+        focus: () => dispatchAction({ type: 'makeTreeItemCurrent', layer, treeItemId: treeItem.id }),
 
         keydown: event => {
             // Key presses travel up from the focused element through every element around it. A key pressed
@@ -267,13 +267,13 @@ function treeItemView(treeItem: TreeItem, context: FolderTreeViewContext): HTMLE
 
             if (direction) {
                 event.preventDefault(); // the key did its job here: the browser must not also scroll the page with it
-                dispatchAction({ type: 'treeNavigationKeyPressed', layer, fromTreeItemId: treeItem.id, direction });
+                dispatchAction({ type: 'navigateTreeWithKey', layer, fromTreeItemId: treeItem.id, direction });
             } else if (key === 'Enter' || key === ' ') {
                 event.preventDefault(); // Space would scroll the page
                 // Only on the press itself, not on the repeats that the keyboard sends while the key is held:
                 // each repeat would open and close the folder again
                 if (!event.repeat) {
-                    dispatchAction({ type: 'treeItemActivated', layer, treeItemId: treeItem.id });
+                    dispatchAction({ type: 'activateTreeItem', layer, treeItemId: treeItem.id });
                 }
             }
         },
@@ -300,7 +300,7 @@ function treeItemRowView(treeItem: TreeItem, { layer, dispatchAction }: FolderTr
         hasUnsavedChanges(treeItem) && unsavedChangesIndicatorView());
 
     return withEventListeners(rowElement, {
-        click: () => dispatchAction({ type: 'treeItemActivated', layer, treeItemId: treeItem.id }),
+        click: () => dispatchAction({ type: 'activateTreeItem', layer, treeItemId: treeItem.id }),
 
         dragstart: event => {
             // "dragstart" also arrives here when the user drags a piece of text they selected inside the row.
@@ -313,7 +313,7 @@ function treeItemRowView(treeItem: TreeItem, { layer, dispatchAction }: FolderTr
             // A drag must carry some data, or some browsers do not start it. The data is not read anywhere:
             // the state knows which tree item is being dragged.
             event.dataTransfer.setData('text/plain', treeItem.name);
-            dispatchAction({ type: 'treeItemDragStarted', layer, treeItemId: treeItem.id });
+            dispatchAction({ type: 'startTreeItemDrag', layer, treeItemId: treeItem.id });
         },
 
         // The browser sends "dragend" to the element that was dragged, however the drag ended: with a drop,
@@ -329,7 +329,7 @@ function treeItemRowView(treeItem: TreeItem, { layer, dispatchAction }: FolderTr
             const endedInsideTree = treeBox !== undefined
                 && event.clientX >= treeBox.left && event.clientX <= treeBox.right
                 && event.clientY >= treeBox.top && event.clientY <= treeBox.bottom;
-            dispatchAction({ type: 'treeItemDragEnded', layer, endedInsideTree });
+            dispatchAction({ type: 'endTreeItemDrag', layer, endedInsideTree });
         },
     });
 }
@@ -407,15 +407,15 @@ function newTreeItemNameInputView(
                     return;
                 }
                 const typedName = (event.currentTarget as HTMLInputElement).value;
-                dispatchAction({ type: 'newTreeItemNameSubmitted', layer, name: typedName });
+                dispatchAction({ type: 'addTreeItemWithSubmittedName', layer, name: typedName });
             } else if (event.key === 'Escape') {
                 event.preventDefault();
-                dispatchAction({ type: 'newTreeItemNamingCancelled', layer, returnFocusToAddTreeItemButton: true });
+                dispatchAction({ type: 'cancelNamingNewTreeItem', layer, returnFocusToAddTreeItemButton: true });
             }
         },
 
         // The user changed the text
-        input: () => dispatchAction({ type: 'newTreeItemNameEdited', layer }),
+        input: () => dispatchAction({ type: 'clearNewTreeItemNameError', layer }),
 
         // There is no listener for the input losing the keyboard focus: see the comment above this function
     });
@@ -459,7 +459,7 @@ function handleDragOverDestination(event: DragEvent, destinationFolderId: Parent
             event.dataTransfer.dropEffect = 'move'; // the cursor shows a move, not a copy
         }
     }
-    dispatchAction({ type: 'treeItemDraggedOverFolder', layer, destinationFolderId });
+    dispatchAction({ type: 'moveTreeItemDragOverFolder', layer, destinationFolderId });
 }
 
 /**
@@ -476,5 +476,5 @@ function handleDropOnDestination(event: DragEvent, destinationFolderId: ParentFo
     }
     event.preventDefault(); // otherwise some browsers act on the dragged data themselves, such as opening it as a link
     event.stopPropagation(); // as for "dragover": the innermost element is the destination, not the ones around it
-    dispatchAction({ type: 'treeItemDroppedOnFolder', layer, destinationFolderId });
+    dispatchAction({ type: 'dropDraggedTreeItemIntoFolder', layer, destinationFolderId });
 }

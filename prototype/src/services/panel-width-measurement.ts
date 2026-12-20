@@ -26,7 +26,7 @@ import type { PanelElements } from './drawn-page';
 
 /**
  * Reads the widths that the two panels have on screen right now, and reports them to the state with
- * the action `panelWidthsMeasured`.
+ * the action `recordMeasuredPanelWidths`.
  *
  * (When the widths are the same as the last ones reported, the action changes nothing:
  * see `recordMeasuredPanelWidths` in src/state/updates/panel-resize-updates.ts.)
@@ -38,7 +38,7 @@ export function measurePanelWidthsAndReportThem(panelElements: PanelElements, di
     const navigationPanelWidth = panelElements.navigationPanelElement.offsetWidth;
     const mainPanelWidth = panelElements.mainPanelElement.offsetWidth;
     dispatchAction({
-        type: 'panelWidthsMeasured',
+        type: 'recordMeasuredPanelWidths',
         navigationPanelWidth,
         bothPanelsWidth: navigationPanelWidth + mainPanelWidth,
     });

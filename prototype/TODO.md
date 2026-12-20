@@ -47,7 +47,3 @@ The `svelte-prototype` branch has an implementation of most of these, for refere
 - **Most end-to-end tests of the trees run twice,** once per layer, though both layers are drawn by the same code
   and the rules are unit-tested. One layer plus a few checks of the other would be faster.
 - **ESLint.** oxlint is used because typescript-eslint doesn't support TypeScript 7 yet.
-
-# Item identified during manual code review
-
-- In update-application-state.ts, action types seem to be in the past, yet the thing the actions represent are still going to happen, so it is wrong using the past form in the action type. Example: newTreeItemNamingCancelled implies that naming a new tree item was already canceled, then it proceeds to cancel the new tree item naming. One might think the thing is happening twice when it is not.

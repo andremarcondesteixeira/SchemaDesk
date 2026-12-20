@@ -49,9 +49,11 @@ Everything the page shows is in **one object, the state**. Data goes one way onl
    are open, which tabs are open, what is being dragged. Nothing in it is ever changed in place.
 2. **The views** (`src/views/`) are functions that take the state and build a description of the whole
    page. They decide nothing. When the user clicks, types or drags, a view dispatches an **action**:
-   a small object that says what happened, like `{ type: 'entryTabClosed', entryId: 'tree-item-3' }`.
+   a small object that asks for something to be done to the state, like
+   `{ type: 'closeEntryTab', entryId: 'tree-item-3' }`.
 3. **`updateApplicationState`** (`src/state/update-application-state.ts`) takes the state and an action,
-   and returns the next state. It hands each action to a function of `src/state/updates/`, which decides
+   and returns the next state. It hands each action to the function of `src/state/updates/` that has
+   the action's name (`closeEntryTab`), which decides
    how the page behaves, and which asks `src/domain/` whenever a business rule is involved (see
    "Where the rules are" below). These are pure functions: they never touch the page, so they are
    tested without a browser.
@@ -72,7 +74,8 @@ This is the idea behind Redux and Elm, without the library: one state, one funct
 and actions as the only way in.
 
 **To start reading the code, open `src/state/update-application-state.ts`.** Its `switch` has one line
-per thing that can happen in the application, and each line names the function that handles it.
+per action, which is everything that can be asked of the state, and each line calls the function that
+carries the action out.
 
 ## Where the rules are
 
@@ -208,7 +211,7 @@ used. These are the words they are built from.
 | **refused drop** | A drop that a folder does not accept because it already has a tree item with that name, and the sentence that explains it. |
 | **requested width** / **measured width** | The width the user asked for the navigation panel, and the width it really has on screen. They differ when the window is too narrow. |
 | **focus request** | The state's way of asking for the keyboard focus to go to an element. |
-| **action** | A small object that says what happened: `{ type: 'layerTabSelected', layer: 'Data' }`. |
+| **action** | A small object that asks for something to be done to the state: `{ type: 'selectLayer', layer: 'Data' }`. |
 | **update function** | A pure function that returns the next state: `selectLayer(state, layer)`. |
 | **selector** | A pure function that works a value out from the state: `getOpenEntries(state)`. |
 | **element in page** / **wanted element** | In `src/dom/`: an element that is really in the page, and a freshly built one that describes what it should become. |
@@ -217,9 +220,11 @@ used. These are the words they are built from.
 
 - A function is named after what it does or returns: `getFolderContents`, `isFolder`, `hasUnsavedChanges`,
   `canTreeItemMoveToFolder`, `moveTreeItemToFolder`.
-- An **action** is named after what happened, in the past: `entryTabClosed`, `addTreeItemButtonPressed`.
 - An **update function** is named after what it does to the state, as an order: `closeEntryTab`,
   `startNamingNewTreeItem`. It always returns a new state.
+- An **action** has the name of the update function that carries it out, so it is an order too:
+  `closeEntryTab`, never `entryTabClosed`. When an action is dispatched nothing has been done yet,
+  and a name in the past would say that it has.
 - A **view** ends in `View`; a **service** is started by `start…Service`, and the type of that function
   says which kind of service it is.
 - A number says its unit: `MINIMUM_PANEL_WIDTH_IN_PIXELS`,
@@ -241,11 +246,13 @@ drawings of the icons (as SVG `<symbol>`s, which the icon views refer to by name
 ## To change something
 
 - **A new thing the user can do.**
-  1. Add an action to the `Action` type, in `src/state/actions.ts`.
-  2. TypeScript now reports that `updateApplicationState` does not handle it. Add its `case`, and write
-     the update function it calls in the file of `src/state/updates/` for that part of the page.
-  3. Dispatch the action from a view, in an event listener.
-  4. Test the update function in `src/state/update-application-state.test.ts`.
+  1. Write the update function, in the file of `src/state/updates/` for that part of the page, and name
+     it after what it does to the state.
+  2. Add an action with the same name to the `Action` type, in `src/state/actions.ts`.
+  3. TypeScript now reports that `updateApplicationState` does not handle it. Add its `case`, which
+     calls the update function.
+  4. Dispatch the action from a view, in an event listener.
+  5. Test the update function in `src/state/update-application-state.test.ts`.
 - **A new thing to show.** Add it to the state (`application-state.ts`), set it in an update function,
   draw it in a view.
 - **A value that can be worked out from the state.** Don't store it: write a selector in

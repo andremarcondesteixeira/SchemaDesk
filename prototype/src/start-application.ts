@@ -12,7 +12,8 @@
  *
  *   1. The STORE holds the state (src/state/).
  *   2. The page rendering service draws the page from the state, using the VIEWS (src/views/).
- *   3. When the user does something, a view dispatches an ACTION: a small object saying what happened.
+ *   3. When the user does something, a view dispatches an ACTION: a small object that asks for something
+ *      to be done to the state ("close this entry's tab").
  *   4. The store computes the next state from the current one and the action (`updateApplicationState`),
  *      and tells the STATE-FOLLOWING SERVICES (src/services/state-following/), which bring the browser
  *      up to date: the page is drawn again, the keyboard focus is moved, a timer is started.

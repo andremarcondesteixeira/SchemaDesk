@@ -2,8 +2,8 @@
  * The store: the one place that holds the current state.
  *
  * Nothing can write to the state directly. The only way to change it is to DISPATCH AN ACTION: a small object
- * that says what happened. The store hands the current state and the action to a function that computes
- * the next state, keeps the result, and then tells everyone who asked to be told.
+ * that says what is asked of the state. The store hands the current state and the action to a function that
+ * computes the next state, keeps the result, and then tells everyone who asked to be told.
  *
  *     dispatch(action)  ->  nextState = computeNextState(currentState, action)  ->  listeners are called
  *
@@ -17,7 +17,7 @@ export type StateChangeListener<State> = (newState: State, previousState: State)
 export interface Store<State, Action> {
     /** The state as it is right now. */
     getCurrentState(): State;
-    /** Says that something happened. This is the only way to change the state. */
+    /** Asks for something to be done to the state. This is the only way to change the state. */
     dispatch(action: Action): void;
     /**
      * Asks to be called after every action that changed the state.

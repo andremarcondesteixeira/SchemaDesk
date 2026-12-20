@@ -48,24 +48,24 @@ export function resizeHandleView(state: ApplicationState, dispatchAction: Dispat
             // is released, even when the pointer moves off the handle, which it does as soon as the drag
             // is faster than the page can follow
             (event.currentTarget as Element).setPointerCapture(event.pointerId);
-            dispatchAction({ type: 'resizeHandleDragStarted', pointerX: event.clientX });
+            dispatchAction({ type: 'startResizeHandleDrag', pointerX: event.clientX });
         },
         pointermove: event => {
             // The pointer also moves over the handle when it is only passing by: that is not a drag
             if (isBeingDragged) {
-                dispatchAction({ type: 'resizeHandleDragged', pointerX: event.clientX });
+                dispatchAction({ type: 'resizeNavigationPanelToFollowPointer', pointerX: event.clientX });
             }
         },
         // The browser sends this when the capture ends, whatever ended it: the button was released (pointerup),
         // or the browser interrupted the gesture (pointercancel). One event to listen to instead of two.
-        lostpointercapture: () => dispatchAction({ type: 'resizeHandleDragEnded' }),
+        lostpointercapture: () => dispatchAction({ type: 'endResizeHandleDrag' }),
 
         keydown: event => {
             const key = getKeyPressedWithoutModifiers(event);
             const widthChange = key === undefined ? undefined : NAVIGATION_PANEL_WIDTH_CHANGE_BY_KEY[key];
             if (widthChange) {
                 event.preventDefault(); // the key did its job here: the browser must not also scroll the page with it
-                dispatchAction({ type: 'resizeHandleKeyPressed', widthChange });
+                dispatchAction({ type: 'resizeNavigationPanelWithKey', widthChange });
             }
         },
     });

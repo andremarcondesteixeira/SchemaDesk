@@ -71,7 +71,7 @@ function noEntryOpenMessageView(): HTMLElement {
  */
 function entryTabWithCloseButtonView(entry: Entry, isSelected: boolean, dispatchAction: DispatchAction): HTMLElement {
     const accessibleEntryName = getAccessibleTreeItemName(entry);
-    const closeTab = () => dispatchAction({ type: 'entryTabClosed', entryId: entry.id });
+    const closeTab = () => dispatchAction({ type: 'closeEntryTab', entryId: entry.id });
 
     const entryTabView = tabView({
         tabId: getEntryTabId(entry.id),
@@ -79,9 +79,9 @@ function entryTabWithCloseButtonView(entry: Entry, isSelected: boolean, dispatch
         // "Order, Composite, unsaved": the same name as the entry's row in the tree, so that the icon
         // and the unsaved dot, which are only pictures, are said in words too
         accessibleName: accessibleEntryName,
-        onSelected: () => dispatchAction({ type: 'entryTabSelected', entryId: entry.id }),
+        onSelected: () => dispatchAction({ type: 'selectEntryTab', entryId: entry.id }),
         onNavigationKeyPressed: direction =>
-            dispatchAction({ type: 'entryTabNavigationKeyPressed', fromEntryId: entry.id, direction }),
+            dispatchAction({ type: 'selectEntryTabReachedByNavigationKey', fromEntryId: entry.id, direction }),
         onCloseKeyPressed: closeTab,
     },
         iconView(entry.kind),

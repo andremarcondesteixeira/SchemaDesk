@@ -41,7 +41,7 @@ export const startFolderAutoOpeningService: StateFollowingServiceStarter = store
 
             if (folderIdNow !== null) {
                 const timer = setTimeout(
-                    () => store.dispatch({ type: 'treeItemDragRestedOnClosedFolder', layer, folderId: folderIdNow }),
+                    () => store.dispatch({ type: 'expandFolderUnderDraggedTreeItem', layer, folderId: folderIdNow }),
                     DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS,
                 );
                 runningTimerByLayer.set(layer, timer);

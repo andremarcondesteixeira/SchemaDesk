@@ -31,8 +31,8 @@ What a service is, and how this kind differs from the other one, is in
 | --- | --- | --- |
 | [`page-rendering-service.ts`](#page-rendering-servicets) | Keeps the page showing the current state. | nothing itself (it gives `dispatch` to the views) |
 | [`keyboard-focus-service.ts`](#keyboard-focus-servicets) | Moves the keyboard focus where the state asks. | nothing |
-| [`folder-auto-opening-service.ts`](#folder-auto-opening-servicets) | Opens a closed folder that a dragged tree item rests on. | `treeItemDragRestedOnClosedFolder` |
-| [`panel-width-measuring-after-width-request-service.ts`](#panel-width-measuring-after-width-request-servicets) | Measures the panels right after the user asked for another width. | `panelWidthsMeasured` |
+| [`folder-auto-opening-service.ts`](#folder-auto-opening-servicets) | Opens a closed folder that a dragged tree item rests on. | `expandFolderUnderDraggedTreeItem` |
+| [`panel-width-measuring-after-width-request-service.ts`](#panel-width-measuring-after-width-request-servicets) | Measures the panels right after the user asked for another width. | `recordMeasuredPanelWidths` |
 
 ---
 
@@ -78,7 +78,7 @@ moment, so that a folder inside a closed folder can be reached without dropping 
 
 Waiting needs a timer, and update functions can't start one. So the service watches the state for
 "a dragged tree item is over a closed folder" (the selector `getIdOfClosedFolderUnderDraggedTreeItem`), runs the
-timer, and dispatches `treeItemDragRestedOnClosedFolder` when the time is up. The update function then checks
+timer, and dispatches `expandFolderUnderDraggedTreeItem` when the time is up. The update function then checks
 that the pointer is still on that folder. The timer starts over when the pointer moves to another folder,
 and is dropped when the drag ends or leaves the tree.
 
@@ -95,7 +95,7 @@ The timer does not make it a browser-listening service: the state starts it, and
 
 `startPanelWidthMeasuringAfterWidthRequestService(store, drawnPage)` measures the two panels each time the state
 says that another width was asked for the navigation panel (`requestedNavigationPanelWidth` changed),
-and dispatches the result as `panelWidthsMeasured`.
+and dispatches the result as `recordMeasuredPanelWidths`.
 
 When the user drags the resize handle or presses a key on it, the state records the width asked for,
 the page is drawn again, and the stylesheet makes of that width what the window has room for. The next

@@ -65,48 +65,62 @@ Types only, and the starting value. No logic.
 
 ## `actions.ts`
 
-An **action** is a small object that says what happened. It has a `type`, and whatever else is needed
-to know what happened: `{ type: 'entryTabClosed', entryId: 'tree-item-3' }`.
+An **action** is a small object that asks for something to be done to the state. It has a `type`, which
+names what is asked for, and whatever else is needed to do it:
+`{ type: 'closeEntryTab', entryId: 'tree-item-3' }`.
 
-An action says **what happened, not what to do about it**: `addTreeItemButtonPressed`, not `showNameInput`.
-The views report; the update functions decide.
+**An action is named as an order, never in the past**: `closeEntryTab`, not `entryTabClosed`. When an
+action is dispatched nothing has been done yet: the action is what gets it done. A name in the past
+would say that the tab is closed already, when closing it is what comes next.
+
+**The type of an action is the name of the update function that carries it out.** The action
+`closeEntryTab` is carried out by the function `closeEntryTab`, in `updates/`. One name, for the
+request and for what answers it.
+
+**An action asks; the update function decides.** It may do nothing at all (`dropDraggedTreeItemIntoFolder`
+leaves the state as it is when the tree item can't go into that folder), and it does everything that goes
+with what was asked (`closeEntryTab` also selects the tab next to the closed one, throws away what was
+not saved, and asks for the keyboard focus).
 
 | Export | What it is |
 | --- | --- |
 | `Action` | The union of every type of action. The whole list is below. |
-| `DispatchAction` | The type of the function that views are given to send an action: `(action: Action) => void`. |
+| `DispatchAction` | The type of the function that views and services are given to dispatch an action: `(action: Action) => void`. |
 | `TabNavigationDirection` | Where a key moves in a row of tabs: `'next' \| 'previous' \| 'first' \| 'last'`. |
 | `TreeNavigationDirection` | Where a key moves in a tree: the same four, plus `'into-folder'` and `'out-of-folder'`. |
 | `NavigationPanelWidthChange` | What a key on the resize handle asks for: `'narrower' \| 'wider' \| 'narrowest' \| 'widest'`. |
 
 ### Every action
 
-| Action | It is dispatched when... | Handled by (in `updates/`) |
-| --- | --- | --- |
-| `layerTabSelected` | a layer's tab is clicked | `selectLayer` |
-| `layerTabNavigationKeyPressed` | an arrow key, Home or End is pressed on a layer tab | `selectLayerReachedByNavigationKey` |
-| `addTreeItemButtonPressed` | a "+" button is pressed | `startNamingNewTreeItem` |
-| `newTreeItemNameEdited` | the text in the name input changes | `clearNewTreeItemNameError` |
-| `newTreeItemNameSubmitted` | Enter is pressed in the name input | `addTreeItemWithSubmittedName` |
-| `newTreeItemNamingCancelled` | Escape is pressed in the name input, or the user leaves the input (reported by the name input leaving service) | `cancelNamingNewTreeItem` |
-| `treeItemFocused` | a tree item gets the keyboard focus | `makeTreeItemCurrent` |
-| `treeItemActivated` | a tree item's row is clicked, or Enter or Space is pressed on the item | `activateTreeItem` |
-| `treeNavigationKeyPressed` | an arrow key, Home or End is pressed on a tree item | `navigateTreeWithKey` |
-| `treeEmptySpaceClicked` | the tree is clicked where there is no tree item | `clearCurrentAndHighlightedTreeItems` |
-| `treeItemDragStarted` | the user starts dragging a tree item's row | `startTreeItemDrag` |
-| `treeItemDraggedOverFolder` | the dragged tree item is over a place of the tree | `moveTreeItemDragOverFolder` |
-| `treeItemDraggedOutOfTree` | the dragged tree item leaves the tree | `moveTreeItemDragOutOfTree` |
-| `treeItemDragRestedOnClosedFolder` | the dragged tree item has stayed on a closed folder for a moment (from a service's timer) | `expandFolderUnderDraggedTreeItem` |
-| `treeItemDroppedOnFolder` | the dragged tree item is released where a drop is allowed | `dropDraggedTreeItemIntoFolder` |
-| `treeItemDragEnded` | the drag is over, however it ended | `endTreeItemDrag` |
-| `entryTabSelected` | an entry's tab is clicked | `selectEntryTab` |
-| `entryTabNavigationKeyPressed` | an arrow key, Home or End is pressed on an entry tab | `selectEntryTabReachedByNavigationKey` |
-| `entryTabClosed` | a tab's close button is clicked, or Delete or Backspace is pressed on the tab | `closeEntryTab` |
-| `panelWidthsMeasured` | one of the two panel width measuring services has read the widths from the page | `recordMeasuredPanelWidths` |
-| `resizeHandleDragStarted` | the resize handle is pressed (with the mouse, a finger or a pen) | `startResizeHandleDrag` |
-| `resizeHandleDragged` | the pointer moves while the handle is dragged | `resizeNavigationPanelToFollowPointer` |
-| `resizeHandleDragEnded` | the press on the handle ends | `endResizeHandleDrag` |
-| `resizeHandleKeyPressed` | an arrow key, Home or End is pressed on the resize handle | `resizeNavigationPanelWithKey` |
+Each is carried out by the function of the same name, in [`updates/`](updates/README.md), which says
+what the action does to the state.
+
+| Action | It is dispatched when... |
+| --- | --- |
+| `selectLayer` | a layer's tab is clicked |
+| `selectLayerReachedByNavigationKey` | an arrow key, Home or End is pressed on a layer tab |
+| `startNamingNewTreeItem` | a "+" button is pressed |
+| `clearNewTreeItemNameError` | the text in the name input changes |
+| `addTreeItemWithSubmittedName` | Enter is pressed in the name input |
+| `cancelNamingNewTreeItem` | Escape is pressed in the name input, or the user leaves the input (reported by the name input leaving service) |
+| `makeTreeItemCurrent` | a tree item gets the keyboard focus |
+| `activateTreeItem` | a tree item's row is clicked, or Enter or Space is pressed on the item |
+| `navigateTreeWithKey` | an arrow key, Home or End is pressed on a tree item |
+| `clearCurrentAndHighlightedTreeItems` | the tree is clicked where there is no tree item |
+| `startTreeItemDrag` | the user starts dragging a tree item's row |
+| `moveTreeItemDragOverFolder` | the dragged tree item is over a place of the tree |
+| `moveTreeItemDragOutOfTree` | the dragged tree item leaves the tree |
+| `expandFolderUnderDraggedTreeItem` | the dragged tree item has stayed on a closed folder for a moment (from a service's timer) |
+| `dropDraggedTreeItemIntoFolder` | the dragged tree item is released where a drop is allowed |
+| `endTreeItemDrag` | the drag is over, however it ended |
+| `selectEntryTab` | an entry's tab is clicked |
+| `selectEntryTabReachedByNavigationKey` | an arrow key, Home or End is pressed on an entry tab |
+| `closeEntryTab` | a tab's close button is clicked, or Delete or Backspace is pressed on the tab |
+| `recordMeasuredPanelWidths` | one of the two panel width measuring services has read the widths from the page |
+| `startResizeHandleDrag` | the resize handle is pressed (with the mouse, a finger or a pen) |
+| `resizeNavigationPanelToFollowPointer` | the pointer moves while the handle is dragged |
+| `endResizeHandleDrag` | the press on the handle ends |
+| `resizeNavigationPanelWithKey` | an arrow key, Home or End is pressed on the resize handle |
 
 ---
 
@@ -115,8 +129,9 @@ The views report; the update functions decide.
 `updateApplicationState(state, action)` returns the state that follows `state` when `action` happens.
 It is the only function that decides what the state becomes.
 
-It is a `switch` with one line per action, each naming the function of `updates/` that handles it:
-the table of contents of everything the application does. TypeScript checks that no action is missing.
+It is a `switch` with one line per action, each calling the function of `updates/` that carries the
+action out, which has the action's name: the table of contents of everything the application does.
+TypeScript checks that no action is missing.
 
 One thing is done before the `switch`, because it is not about one action but about nearly all of them.
 When a folder has refused a dropped tree item, the tree shows a sentence that explains why, and **the

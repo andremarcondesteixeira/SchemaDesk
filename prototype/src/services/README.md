@@ -119,10 +119,10 @@ Ask what makes it do its job again.
 | --- | --- | --- | --- |
 | [`page-rendering-service.ts`](state-following/README.md#page-rendering-servicets) | state-following | Keeps the page showing the current state. | nothing itself (it gives `dispatch` to the views) |
 | [`keyboard-focus-service.ts`](state-following/README.md#keyboard-focus-servicets) | state-following | Moves the keyboard focus where the state asks. | nothing |
-| [`folder-auto-opening-service.ts`](state-following/README.md#folder-auto-opening-servicets) | state-following | Opens a closed folder that a dragged tree item rests on. | `treeItemDragRestedOnClosedFolder` |
-| [`panel-width-measuring-after-width-request-service.ts`](state-following/README.md#panel-width-measuring-after-width-request-servicets) | state-following | Measures the panels right after the user asked for another width. | `panelWidthsMeasured` |
-| [`panel-width-measuring-after-size-change-service.ts`](browser-listening/README.md#panel-width-measuring-after-size-change-servicets) | browser-listening | Measures the panels at the start, and when the browser gives one another size. | `panelWidthsMeasured` |
-| [`name-input-leaving-service.ts`](browser-listening/README.md#name-input-leaving-servicets) | browser-listening | Gives up the naming of a new tree item when the user leaves the name input. | `newTreeItemNamingCancelled` |
+| [`folder-auto-opening-service.ts`](state-following/README.md#folder-auto-opening-servicets) | state-following | Opens a closed folder that a dragged tree item rests on. | `expandFolderUnderDraggedTreeItem` |
+| [`panel-width-measuring-after-width-request-service.ts`](state-following/README.md#panel-width-measuring-after-width-request-servicets) | state-following | Measures the panels right after the user asked for another width. | `recordMeasuredPanelWidths` |
+| [`panel-width-measuring-after-size-change-service.ts`](browser-listening/README.md#panel-width-measuring-after-size-change-servicets) | browser-listening | Measures the panels at the start, and when the browser gives one another size. | `recordMeasuredPanelWidths` |
+| [`name-input-leaving-service.ts`](browser-listening/README.md#name-input-leaving-servicets) | browser-listening | Gives up the naming of a new tree item when the user leaves the name input. | `cancelNamingNewTreeItem` |
 
 The services have no test file of their own. They are tested with everything else running, on a
 simulated page, in `src/start-application.test.ts`.
@@ -190,7 +190,7 @@ the elements that are already there from one drawing to the next (see
 The stylesheet lays the panels out, and only the browser knows the result. The state needs it: resizing
 starts from the width the navigation panel really has, and the resize handle reports the navigation
 panel's share of the width to assistive technology. So the widths of the two panels are read from the
-page and dispatched as `panelWidthsMeasured`.
+page and dispatched as `recordMeasuredPanelWidths`.
 
 There are two moments to measure, and they are heard about from two different places. That makes two
 services, one of each kind:
@@ -208,4 +208,4 @@ with.
 
 | Export | What it is |
 | --- | --- |
-| `measurePanelWidthsAndReportThem(panelElements, dispatchAction)` | Reads the two widths from the page and dispatches `panelWidthsMeasured`. `panelElements` comes from `DrawnPage.panelElements`. |
+| `measurePanelWidthsAndReportThem(panelElements, dispatchAction)` | Reads the two widths from the page and dispatches `recordMeasuredPanelWidths`. `panelElements` comes from `DrawnPage.panelElements`. |

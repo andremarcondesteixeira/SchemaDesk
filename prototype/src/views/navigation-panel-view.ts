@@ -43,8 +43,8 @@ function layerTabListItemView(state: ApplicationState, layer: Layer, dispatchAct
         tabView({
             tabId: getLayerTabId(layer),
             isSelected: layer === state.selectedLayer,
-            onSelected: () => dispatchAction({ type: 'layerTabSelected', layer }),
-            onNavigationKeyPressed: direction => dispatchAction({ type: 'layerTabNavigationKeyPressed', direction }),
+            onSelected: () => dispatchAction({ type: 'selectLayer', layer }),
+            onNavigationKeyPressed: direction => dispatchAction({ type: 'selectLayerReachedByNavigationKey', direction }),
         }, layer)); // the tab's text is the layer's name
 }
 
@@ -69,7 +69,7 @@ function addTreeItemButtonView(layer: Layer, treeItemKind: TreeItemKind, dispatc
 
     return withEventListeners(buttonElement, {
         // "click" is also what the browser sends when the button is pressed with Enter or Space
-        click: () => dispatchAction({ type: 'addTreeItemButtonPressed', layer, treeItemKind }),
+        click: () => dispatchAction({ type: 'startNamingNewTreeItem', layer, treeItemKind }),
         keydown: event => {
             // When the user presses Enter in the name input, the tree item is created and the keyboard focus comes
             // back to this button. If they are still holding Enter at that moment, the keyboard keeps sending

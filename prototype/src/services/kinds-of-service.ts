@@ -10,7 +10,7 @@
  *     They are in src/services/state-following/.
  *
  *   - A BROWSER-LISTENING service is woken by the browser: an event, or an observer of the page. It knows
- *     nothing about the state. It only reports what happened in the browser, by dispatching an action.
+ *     nothing about the state. It only dispatches the action that what happened in the browser calls for.
  *     They are in src/services/browser-listening/.
  *
  * No service is both. A job that has to be done both when the state changes and when the browser says
@@ -80,7 +80,7 @@ export type StateFollowingServiceStarter = (store: ApplicationStore, drawnPage: 
  * The type of a function that starts a browser-listening service.
  *
  * @param dispatchAction the store's `dispatch`: the service's only tie to the rest of the application.
- *                       With it the service says what happened in the browser, and can do nothing else.
+ *                       With it the service dispatches an action, and can do nothing else.
  * @param drawnPage      the page, which has been drawn. A service that has no use for it leaves the
  *                       parameter out.
  */

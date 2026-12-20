@@ -21,8 +21,9 @@ applicationView
   the page rendering service does, by comparing them with what the page already shows.
 - **A view remembers nothing.** It has no variable that outlives the call. The same state always gives
   the same elements.
-- **A view decides nothing.** When the user does something, the view's event listener says so by
-  dispatching an action, and the update functions decide what it means. A view does not work out
+- **A view decides nothing.** When the user does something, the view's event listener dispatches the
+  action that asks for it (a click on a tab's close button: `closeEntryTab`), and the update function of
+  that name decides what becomes of the state. A view does not work out
   widths, positions in a list, or what can be dropped where: it asks a selector or the domain.
 - A view's event listeners are the one place where a view reads the page: the event that arrived, and
   now and then the element it arrived on (the text typed in an input, where the pointer is).
@@ -91,9 +92,9 @@ that measure it.
 
 | The user... | Action dispatched |
 | --- | --- |
-| clicks a layer's tab | `layerTabSelected` |
-| presses an arrow key, Home or End on a layer tab | `layerTabNavigationKeyPressed` |
-| presses a "+" button | `addTreeItemButtonPressed` |
+| clicks a layer's tab | `selectLayer` |
+| presses an arrow key, Home or End on a layer tab | `selectLayerReachedByNavigationKey` |
+| presses a "+" button | `startNamingNewTreeItem` |
 
 A "+" button ignores the repeats of a held Enter key: after a name is accepted the focus comes back to
 the button, and a key still held would press it again and again.
@@ -123,19 +124,19 @@ one tree item only that the Tab key stops on, the others being reached with the 
 
 | The user... | Action dispatched |
 | --- | --- |
-| puts the keyboard focus on a tree item | `treeItemFocused` |
-| clicks a row, or presses Enter or Space on a tree item | `treeItemActivated` |
-| presses an arrow key, Home or End on a tree item | `treeNavigationKeyPressed` |
-| clicks the tree where there is no tree item | `treeEmptySpaceClicked` |
-| edits the text of the name input | `newTreeItemNameEdited` |
-| presses Enter in the name input | `newTreeItemNameSubmitted` |
-| presses Escape in the name input | `newTreeItemNamingCancelled` |
-| leaves the name input by clicking or tabbing elsewhere | `newTreeItemNamingCancelled`, dispatched by the name input leaving service, not by this view |
-| starts dragging a row | `treeItemDragStarted` |
-| drags over a tree item, or over the tree's empty space | `treeItemDraggedOverFolder` |
-| drags out of the tree | `treeItemDraggedOutOfTree` |
-| releases the tree item where a drop is allowed | `treeItemDroppedOnFolder` |
-| ends the drag, in any way | `treeItemDragEnded` |
+| puts the keyboard focus on a tree item | `makeTreeItemCurrent` |
+| clicks a row, or presses Enter or Space on a tree item | `activateTreeItem` |
+| presses an arrow key, Home or End on a tree item | `navigateTreeWithKey` |
+| clicks the tree where there is no tree item | `clearCurrentAndHighlightedTreeItems` |
+| edits the text of the name input | `clearNewTreeItemNameError` |
+| presses Enter in the name input | `addTreeItemWithSubmittedName` |
+| presses Escape in the name input | `cancelNamingNewTreeItem` |
+| leaves the name input by clicking or tabbing elsewhere | `cancelNamingNewTreeItem`, dispatched by the name input leaving service, not by this view |
+| starts dragging a row | `startTreeItemDrag` |
+| drags over a tree item, or over the tree's empty space | `moveTreeItemDragOverFolder` |
+| drags out of the tree | `moveTreeItemDragOutOfTree` |
+| releases the tree item where a drop is allowed | `dropDraggedTreeItemIntoFolder` |
+| ends the drag, in any way | `endTreeItemDrag` |
 
 Things in this file that are not obvious, each explained where it is written:
 
@@ -179,9 +180,9 @@ panel by it, for the services that measure it. The `<li>` of a tab has an id too
 
 | The user... | Action dispatched |
 | --- | --- |
-| clicks an entry's tab | `entryTabSelected` |
-| presses an arrow key, Home or End on an entry tab | `entryTabNavigationKeyPressed` |
-| clicks a tab's close button, or presses Delete or Backspace on the tab | `entryTabClosed` |
+| clicks an entry's tab | `selectEntryTab` |
+| presses an arrow key, Home or End on an entry tab | `selectEntryTabReachedByNavigationKey` |
+| clicks a tab's close button, or presses Delete or Backspace on the tab | `closeEntryTab` |
 
 ---
 
@@ -198,10 +199,10 @@ functions work the width out.
 
 | The user... | Action dispatched |
 | --- | --- |
-| presses the handle (mouse, finger or pen) | `resizeHandleDragStarted` |
-| moves the pointer while pressing | `resizeHandleDragged` |
-| releases | `resizeHandleDragEnded` |
-| presses ArrowLeft, ArrowRight, Home or End on the handle | `resizeHandleKeyPressed` |
+| presses the handle (mouse, finger or pen) | `startResizeHandleDrag` |
+| moves the pointer while pressing | `resizeNavigationPanelToFollowPointer` |
+| releases | `endResizeHandleDrag` |
+| presses ArrowLeft, ArrowRight, Home or End on the handle | `resizeNavigationPanelWithKey` |
 
 ---
 

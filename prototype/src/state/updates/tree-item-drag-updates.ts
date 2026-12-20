@@ -170,12 +170,12 @@ export function endTreeItemDrag(state: ApplicationState, layer: Layer, endedInsi
  * and stays after the tree item is released.
  */
 const TYPES_OF_ACTION_THAT_ARE_STEPS_OF_DRAGGING_A_TREE_ITEM: ReadonlySet<Action['type']> = new Set([
-    'treeItemDragStarted',
-    'treeItemDraggedOverFolder',
-    'treeItemDraggedOutOfTree',
-    'treeItemDragRestedOnClosedFolder',
-    'treeItemDroppedOnFolder',
-    'treeItemDragEnded',
+    'startTreeItemDrag',
+    'moveTreeItemDragOverFolder',
+    'moveTreeItemDragOutOfTree',
+    'expandFolderUnderDraggedTreeItem',
+    'dropDraggedTreeItemIntoFolder',
+    'endTreeItemDrag',
 ]);
 
 /**
@@ -184,11 +184,11 @@ const TYPES_OF_ACTION_THAT_ARE_STEPS_OF_DRAGGING_A_TREE_ITEM: ReadonlySet<Action
  * These two have nothing to do with dragging. They are named in this file for one reason: each of them
  * can arrive right after a drop was refused, and it would take the explanation away before the user has read it.
  *
- *   - 'panelWidthsMeasured' is dispatched by a service whenever the browser gives the panels another size:
+ *   - 'recordMeasuredPanelWidths' is dispatched by a service whenever the browser gives the panels another size:
  *     the window was resized, for example. That can happen at any moment, and the user may have nothing
  *     to do with it.
  *
- *   - 'newTreeItemNamingCancelled' is dispatched by a service when the user has left a name input.
+ *   - 'cancelNamingNewTreeItem' is dispatched by a service when the user has left a name input.
  *     A press on a row to drag it is what takes the keyboard focus away from the input, and the service
  *     waits for the drag to be over before it gives up the name. So when a drag starts while a name is
  *     being typed, this action arrives just after the drag has ended: it belongs to the drag,
@@ -197,8 +197,8 @@ const TYPES_OF_ACTION_THAT_ARE_STEPS_OF_DRAGGING_A_TREE_ITEM: ReadonlySet<Action
  *     then: the press on the "+" button that opened the input has removed it.)
  */
 const TYPES_OF_ACTION_THAT_ARRIVE_WITHOUT_THE_USER_DOING_ANYTHING_NEW: ReadonlySet<Action['type']> = new Set([
-    'panelWidthsMeasured',
-    'newTreeItemNamingCancelled',
+    'recordMeasuredPanelWidths',
+    'cancelNamingNewTreeItem',
 ]);
 
 /**

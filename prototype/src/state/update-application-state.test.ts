@@ -52,8 +52,8 @@ function applyActions(state: ApplicationState, ...actions: Action[]): Applicatio
 /** Adds a tree item the way a user does: a "+" button, then a name and Enter. It goes where the current item says. */
 function addTreeItem(state: ApplicationState, layer: Layer, treeItemKind: TreeItemKind, name: string): ApplicationState {
     return applyActions(state,
-        { type: 'addTreeItemButtonPressed', layer, treeItemKind },
-        { type: 'newTreeItemNameSubmitted', layer, name });
+        { type: 'startNamingNewTreeItem', layer, treeItemKind },
+        { type: 'addTreeItemWithSubmittedName', layer, name });
 }
 
 function getTreeItemIdByName(state: ApplicationState, layer: Layer, name: string): string {
@@ -70,16 +70,16 @@ function getTreeItemByName(state: ApplicationState, layer: Layer, name: string) 
 
 /** The keyboard focus arrives on the tree item with this name. */
 function focusTreeItemNamed(state: ApplicationState, layer: Layer, name: string): ApplicationState {
-    return updateApplicationState(state, { type: 'treeItemFocused', layer, treeItemId: getTreeItemIdByName(state, layer, name) });
+    return updateApplicationState(state, { type: 'makeTreeItemCurrent', layer, treeItemId: getTreeItemIdByName(state, layer, name) });
 }
 
 /** The user clicks the tree item with this name (or presses Enter or Space on it). */
 function activateTreeItemNamed(state: ApplicationState, layer: Layer, name: string): ApplicationState {
-    return updateApplicationState(state, { type: 'treeItemActivated', layer, treeItemId: getTreeItemIdByName(state, layer, name) });
+    return updateApplicationState(state, { type: 'activateTreeItem', layer, treeItemId: getTreeItemIdByName(state, layer, name) });
 }
 
 function clickEmptySpaceOfTree(state: ApplicationState, layer: Layer): ApplicationState {
-    return updateApplicationState(state, { type: 'treeEmptySpaceClicked', layer });
+    return updateApplicationState(state, { type: 'clearCurrentAndHighlightedTreeItems', layer });
 }
 
 /** Saving doesn't exist yet, so the tests that need a saved or modified entry write it into the state. */
@@ -127,41 +127,41 @@ function getSelectedTabName(state: ApplicationState): string | null {
 // Each of the functions below is one thing the user does. They only build the action and apply it.
 
 function clickLayerTab(state: ApplicationState, layer: Layer): ApplicationState {
-    return updateApplicationState(state, { type: 'layerTabSelected', layer });
+    return updateApplicationState(state, { type: 'selectLayer', layer });
 }
 
 function pressNavigationKeyOnLayerTab(state: ApplicationState, direction: TabNavigationDirection): ApplicationState {
-    return updateApplicationState(state, { type: 'layerTabNavigationKeyPressed', direction });
+    return updateApplicationState(state, { type: 'selectLayerReachedByNavigationKey', direction });
 }
 
 function pressAddTreeItemButton(state: ApplicationState, layer: Layer, treeItemKind: TreeItemKind): ApplicationState {
-    return updateApplicationState(state, { type: 'addTreeItemButtonPressed', layer, treeItemKind });
+    return updateApplicationState(state, { type: 'startNamingNewTreeItem', layer, treeItemKind });
 }
 
 function editNewTreeItemName(state: ApplicationState, layer: Layer): ApplicationState {
-    return updateApplicationState(state, { type: 'newTreeItemNameEdited', layer });
+    return updateApplicationState(state, { type: 'clearNewTreeItemNameError', layer });
 }
 
 /** The user presses Enter in the name input, with this text in it. */
 function submitNewTreeItemName(state: ApplicationState, layer: Layer, name: string): ApplicationState {
-    return updateApplicationState(state, { type: 'newTreeItemNameSubmitted', layer, name });
+    return updateApplicationState(state, { type: 'addTreeItemWithSubmittedName', layer, name });
 }
 
 function cancelNamingWithEscapeKey(state: ApplicationState, layer: Layer): ApplicationState {
-    return updateApplicationState(state, { type: 'newTreeItemNamingCancelled', layer, returnFocusToAddTreeItemButton: true });
+    return updateApplicationState(state, { type: 'cancelNamingNewTreeItem', layer, returnFocusToAddTreeItemButton: true });
 }
 
 /** The user clicks or tabs out of the name input. */
 function cancelNamingByLeavingNameInput(state: ApplicationState, layer: Layer): ApplicationState {
-    return updateApplicationState(state, { type: 'newTreeItemNamingCancelled', layer, returnFocusToAddTreeItemButton: false });
+    return updateApplicationState(state, { type: 'cancelNamingNewTreeItem', layer, returnFocusToAddTreeItemButton: false });
 }
 
 function clickEntryTab(state: ApplicationState, entryId: string): ApplicationState {
-    return updateApplicationState(state, { type: 'entryTabSelected', entryId });
+    return updateApplicationState(state, { type: 'selectEntryTab', entryId });
 }
 
 function closeEntryTab(state: ApplicationState, entryId: string): ApplicationState {
-    return updateApplicationState(state, { type: 'entryTabClosed', entryId });
+    return updateApplicationState(state, { type: 'closeEntryTab', entryId });
 }
 
 function pressNavigationKeyOnEntryTab(
@@ -169,16 +169,16 @@ function pressNavigationKeyOnEntryTab(
     fromEntryId: string,
     direction: TabNavigationDirection,
 ): ApplicationState {
-    return updateApplicationState(state, { type: 'entryTabNavigationKeyPressed', fromEntryId, direction });
+    return updateApplicationState(state, { type: 'selectEntryTabReachedByNavigationKey', fromEntryId, direction });
 }
 
 /** A panel width measuring service reports these widths, in pixels. */
 function measurePanelWidths(state: ApplicationState, navigationPanelWidth: number, bothPanelsWidth: number): ApplicationState {
-    return updateApplicationState(state, { type: 'panelWidthsMeasured', navigationPanelWidth, bothPanelsWidth });
+    return updateApplicationState(state, { type: 'recordMeasuredPanelWidths', navigationPanelWidth, bothPanelsWidth });
 }
 
 function startDraggingResizeHandle(state: ApplicationState, pointerX: number): ApplicationState {
-    return updateApplicationState(state, { type: 'resizeHandleDragStarted', pointerX });
+    return updateApplicationState(state, { type: 'startResizeHandleDrag', pointerX });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -244,8 +244,8 @@ describe('naming a new tree item', () => {
 
     it('refuses a name already used in the folder, by a tree item of any kind', () => {
         const state = applyActions(addTreeItem(INITIAL_APPLICATION_STATE, 'Schema', 'folder', 'Order'),
-            { type: 'addTreeItemButtonPressed', layer: 'Schema', treeItemKind: 'composite' },
-            { type: 'newTreeItemNameSubmitted', layer: 'Schema', name: 'order' });
+            { type: 'startNamingNewTreeItem', layer: 'Schema', treeItemKind: 'composite' },
+            { type: 'addTreeItemWithSubmittedName', layer: 'Schema', name: 'order' });
         expect(state.treeByLayer.Schema.newTreeItemBeingNamed?.errorMessage).toBe('"order" already exists in this folder.');
         expect(getVisibleTreeItemNames(state)).toEqual(['Order']);
     });
@@ -382,7 +382,7 @@ describe('the current tree item of a tree', () => {
 
     const pressTreeNavigationKey = (state: ApplicationState, fromTreeItemName: string, direction: TreeNavigationDirection) =>
         updateApplicationState(state, {
-            type: 'treeNavigationKeyPressed',
+            type: 'navigateTreeWithKey',
             layer: 'Schema',
             fromTreeItemId: getTreeItemIdByName(state, 'Schema', fromTreeItemName),
             direction,
@@ -633,18 +633,18 @@ describe('drag and drop', () => {
 
     // The steps of a drag, each as the action the page sends for it
     const startDraggingFrom = (state: ApplicationState, treeItemName: string) =>
-        updateApplicationState(state, { type: 'treeItemDragStarted', layer: 'Schema', treeItemId: getTreeItemId(treeItemName) });
+        updateApplicationState(state, { type: 'startTreeItemDrag', layer: 'Schema', treeItemId: getTreeItemId(treeItemName) });
     const startDragging = (treeItemName: string) => startDraggingFrom(tree, treeItemName);
     const dragOver = (state: ApplicationState, folderName: string | null) => updateApplicationState(state,
-        { type: 'treeItemDraggedOverFolder', layer: 'Schema', destinationFolderId: getFolderId(folderName) });
+        { type: 'moveTreeItemDragOverFolder', layer: 'Schema', destinationFolderId: getFolderId(folderName) });
     const restOnClosedFolder = (state: ApplicationState, folderName: string) => updateApplicationState(state,
-        { type: 'treeItemDragRestedOnClosedFolder', layer: 'Schema', folderId: getTreeItemId(folderName) });
+        { type: 'expandFolderUnderDraggedTreeItem', layer: 'Schema', folderId: getTreeItemId(folderName) });
     const dropOn = (state: ApplicationState, folderName: string | null) => updateApplicationState(state,
-        { type: 'treeItemDroppedOnFolder', layer: 'Schema', destinationFolderId: getFolderId(folderName) });
+        { type: 'dropDraggedTreeItemIntoFolder', layer: 'Schema', destinationFolderId: getFolderId(folderName) });
     const dragOutOfTree = (state: ApplicationState) =>
-        updateApplicationState(state, { type: 'treeItemDraggedOutOfTree', layer: 'Schema' });
+        updateApplicationState(state, { type: 'moveTreeItemDragOutOfTree', layer: 'Schema' });
     const endDrag = (state: ApplicationState, endedInsideTree: boolean) =>
-        updateApplicationState(state, { type: 'treeItemDragEnded', layer: 'Schema', endedInsideTree });
+        updateApplicationState(state, { type: 'endTreeItemDrag', layer: 'Schema', endedInsideTree });
 
     // What the tests look at: the Schema tree's drag, its refused drop, and the folder that is due to open
     const getTreeItemDrag = (state: ApplicationState) => state.treeByLayer.Schema.treeItemDrag;
@@ -821,9 +821,9 @@ describe('resizing the navigation panel', () => {
     // A 1000px window where the stylesheet gave the navigation panel its default 384px
     const measured = measurePanelWidths(INITIAL_APPLICATION_STATE, 384, 1000);
     const pressKeyOnResizeHandle = (state: ApplicationState, widthChange: NavigationPanelWidthChange) =>
-        updateApplicationState(state, { type: 'resizeHandleKeyPressed', widthChange });
+        updateApplicationState(state, { type: 'resizeNavigationPanelWithKey', widthChange });
     const dragResizeHandleTo = (state: ApplicationState, pointerX: number) =>
-        updateApplicationState(state, { type: 'resizeHandleDragged', pointerX });
+        updateApplicationState(state, { type: 'resizeNavigationPanelToFollowPointer', pointerX });
     const MINIMUM_WIDTH = MINIMUM_PANEL_WIDTH_IN_PIXELS;
     const KEY_STEP = NAVIGATION_PANEL_WIDTH_KEY_STEP_IN_PIXELS;
 
@@ -846,7 +846,7 @@ describe('resizing the navigation panel', () => {
 
     it('stops following when the drag ends', () => {
         const dragged = dragResizeHandleTo(startDraggingResizeHandle(measured, 390), 490);
-        const ended = updateApplicationState(dragged, { type: 'resizeHandleDragEnded' });
+        const ended = updateApplicationState(dragged, { type: 'endResizeHandleDrag' });
         expect(ended.resizeHandleDrag).toBeNull();
         expect(dragResizeHandleTo(ended, 600)).toBe(ended);
     });
@@ -888,8 +888,8 @@ describe('update', () => {
         activateTreeItemNamed(state, 'Schema', 'Box');
         closeEntryTab(state, getTreeItemIdByName(state, 'Schema', 'Order'));
         applyActions(state,
-            { type: 'treeItemDragStarted', layer: 'Schema', treeItemId: getTreeItemIdByName(state, 'Schema', 'Order') },
-            { type: 'treeItemDroppedOnFolder', layer: 'Schema', destinationFolderId: getTreeItemIdByName(state, 'Schema', 'Box') });
+            { type: 'startTreeItemDrag', layer: 'Schema', treeItemId: getTreeItemIdByName(state, 'Schema', 'Order') },
+            { type: 'dropDraggedTreeItemIntoFolder', layer: 'Schema', destinationFolderId: getTreeItemIdByName(state, 'Schema', 'Box') });
         expect(state).toEqual(before);
     });
 });

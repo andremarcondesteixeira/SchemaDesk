@@ -513,8 +513,8 @@ describe('dragging', () => {
             sendDragEvent('dragstart', getRowOfOrderInsideBox());
             sendDragEvent('dragover', getSchemaTreeElement());
             releaseDraggedRowInsideTree(getRowOfOrderInsideBox());
-            store.dispatch({ type: 'newTreeItemNamingCancelled', layer: 'Schema', returnFocusToAddTreeItemButton: false });
-            store.dispatch({ type: 'panelWidthsMeasured', navigationPanelWidth: 300, bothPanelsWidth: 1000 });
+            store.dispatch({ type: 'cancelNamingNewTreeItem', layer: 'Schema', returnFocusToAddTreeItemButton: false });
+            store.dispatch({ type: 'recordMeasuredPanelWidths', navigationPanelWidth: 300, bothPanelsWidth: 1000 });
             expect(getRefusedDropExplanation()?.textContent).toBe('"Order" already exists in this folder.');
         });
     });
@@ -535,7 +535,7 @@ describe('dragging', () => {
         sendDragEvent('dragover', getTreeItemRow('Box'));
         vi.advanceTimersByTime(DELAY - 1);
         sendDragEvent('dragover', getTreeItemRow('Box')); // the browser repeats the event
-        store.dispatch({ type: 'panelWidthsMeasured', navigationPanelWidth: 300, bothPanelsWidth: 1000 }); // e.g. the window was resized
+        store.dispatch({ type: 'recordMeasuredPanelWidths', navigationPanelWidth: 300, bothPanelsWidth: 1000 }); // e.g. the window was resized
         vi.advanceTimersByTime(1);
         expect(getTreeItem('Box').getAttribute('aria-expanded')).toBe('true');
     });

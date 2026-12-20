@@ -10,8 +10,9 @@
  *     the page rendering service does that, by comparing them with what the page shows already.
  *   - A view REMEMBERS NOTHING. It has no variable that outlives the call. The same state always gives
  *     the same elements.
- *   - A view DECIDES NOTHING. When the user does something, the view's event listener says so by dispatching
- *     an action, and `updateApplicationState` decides what it means.
+ *   - A view DECIDES NOTHING. When the user does something, the view's event listener dispatches the action
+ *     that asks for it (a click on a tab's close button: `closeEntryTab`), and the update function of
+ *     that name decides what becomes of the state.
  *
  * A view's event listeners are the one place where a view reads the page: the event that arrived,
  * and now and then the element it arrived on (the text typed in an input, for example).

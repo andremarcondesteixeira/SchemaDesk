@@ -23,7 +23,7 @@ export function changeTreeState(state: ApplicationState, layer: Layer, changedPr
  * The state, asking for the keyboard focus to be moved to the element with this id.
  * Nothing moves here: the keyboard focus service does it after the page is drawn (see `FocusRequest`).
  *
- * @param elementId built with one of the functions of page-element-ids.ts.
+ * @param elementId built with one of the functions of focus-request-element-ids.ts.
  */
 export function requestFocusOnElement(state: ApplicationState, elementId: string): ApplicationState {
     return { ...state, focusRequest: { elementId } };

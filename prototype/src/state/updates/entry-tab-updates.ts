@@ -11,7 +11,7 @@ import { discardUnsavedChangesOfEntry, expandFoldersAroundTreeItem } from '../..
 import { LAYERS } from '../../domain/layers';
 import type { TabNavigationDirection } from '../actions';
 import type { ApplicationState, TreeState } from '../application-state';
-import { getEntryTabId, NO_ENTRY_OPEN_MESSAGE_ID } from '../page-element-ids';
+import { getEntryTabId, NO_ENTRY_OPEN_MESSAGE_ID } from '../focus-request-element-ids';
 import { changeTreeState, getTabReachedByNavigation, requestFocusOnElement } from './shared-update-helpers';
 
 /**

@@ -16,7 +16,7 @@ import {
 import type { Layer } from '../../domain/layers';
 import type { TreeNavigationDirection } from '../actions';
 import type { ApplicationState } from '../application-state';
-import { getTreeItemElementId } from '../page-element-ids';
+import { getTreeItemElementId } from '../focus-request-element-ids';
 import { selectEntryTab } from './entry-tab-updates';
 import { changeTreeState, requestFocusOnElement } from './shared-update-helpers';
 

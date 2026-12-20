@@ -36,6 +36,11 @@ applicationView
   can do something in it.
 - An element that comes and goes among elements that stay is given an `id`
   (see [src/dom/README.md](../dom/README.md#update-element-in-pagets)).
+- **The id of an element is defined in the file of the view that draws it**, next to that view. It is
+  exported only when another file refers to the element. The one exception is the ids of the elements
+  that an update function asks the keyboard focus for: the state folder needs those, and can't import
+  from here, so they are in
+  [src/state/focus-request-element-ids.ts](../state/README.md#focus-request-element-idsts).
 
 | File | The part of the page it draws |
 | --- | --- |
@@ -64,6 +69,9 @@ It also hands two things to the stylesheet, on the element itself:
 - the class `is-resizing` while the resize handle is dragged, which keeps the resize cursor over the
   whole page.
 
+`APPLICATION_ELEMENT_ID` (`app`) is the id of that element. `prototype.html` holds an empty element with
+this id, and `src/main.ts` looks for it there when the page loads.
+
 Used by: the page rendering service, which calls it after every change of the state.
 
 ---
@@ -76,6 +84,10 @@ panel is visible.
 
 When the user has resized the panel, the view sets the CSS variable `--navigation-panel-width` on it;
 until then the stylesheet's default applies.
+
+`NAVIGATION_PANEL_ID` (`Navigation-Panel`) is the id of the panel's element. The resize handle names it
+as the element it resizes, and `src/services/drawn-page.ts` finds the panel by it, for the services
+that measure it.
 
 | The user... | Action dispatched |
 | --- | --- |
@@ -138,6 +150,15 @@ Things in this file that are not obvious, each explained where it is written:
 Private views of this file: `folderContentsViews`, `treeItemView`, `treeItemRowView`,
 `refusedDropExplanationView`, `newTreeItemNameInputView`.
 
+The ids defined in this file:
+
+| Id | The element | Example |
+| --- | --- | --- |
+| `getFolderTreeId(layer)` (exported: the tests find the tree by it) | The element around a layer's tree. | `Schema-Tree` |
+| `getNewTreeItemNameErrorId(layer)` | The message under the name input. | `Schema-Tree-new-tree-item-error` |
+| `getNewTreeItemNameInputRowId(layer, treeItemKind)` | The row that holds the name input. The kind is in the id so that pressing another "+" button gives a new row, with an empty input. | `Schema-Tree-new-tree-item-composite-row` |
+| `getRefusedDropExplanationId(layer)` | The explanation of a refused drop. | `Schema-Refused-Drop-Explanation` |
+
 ---
 
 ## `main-panel-view.ts`
@@ -151,6 +172,10 @@ a placeholder with the entry's kind and name.
 An entry's tab and its close button sit side by side in one `<li>`, which draws the border around both,
 so that together they look like one tab. The close button is not inside the tab: a button can't be
 inside another one.
+
+`MAIN_PANEL_ID` (`Main-Panel`) is the id of the panel's element: `src/services/drawn-page.ts` finds the
+panel by it, for the services that measure it. The `<li>` of a tab has an id too
+(`tree-item-3-Tab-With-Close-Button`), which nothing outside this file refers to.
 
 | The user... | Action dispatched |
 | --- | --- |
@@ -187,6 +212,10 @@ main panel for the entry tabs, so both sets look and behave the same. They follo
 
 These views know nothing about layers or entries, and dispatch no action themselves: whoever uses them
 says what happens, by passing functions.
+
+A tab's panel gets its id from the tab's: `Schema-Tab` shows `Schema-Tab-Content`. The two elements
+refer to each other by id (`aria-controls`, `aria-labelledby`), and both are drawn here, so that id
+is private to this file.
 
 | Export | What it is |
 | --- | --- |

@@ -176,7 +176,8 @@ What this keeps out is the mistake, not the determined: a cast (`as DrawnPage`) 
 **What `createDrawnPage` still checks when the application starts.** That the two panels are in the page.
 Looking for an element by its id can always find nothing, so one check remains. It is made once, here,
 and if it fails it no longer means "the services were started in the wrong order" (which can't happen)
-but "the views do not draw the panels with the ids of `src/state/page-element-ids.ts`".
+but "the views do not draw the panels with the ids that `drawn-page.ts` looks for" (`NAVIGATION_PANEL_ID`
+and `MAIN_PANEL_ID`, each defined in the view that draws the panel).
 
 **What the elements of a `DrawnPage` rely on.** That they stay in the page. `updateElementInPage` keeps
 the elements that are already there from one drawing to the next (see

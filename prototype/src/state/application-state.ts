@@ -136,7 +136,7 @@ export interface ResizeHandleDrag {
  * element twice in a row moves the focus twice, and an action that asks for nothing moves nothing.
  */
 export interface FocusRequest {
-    /** The id of the element to focus. The ids are built by the functions of page-element-ids.ts. */
+    /** The id of the element to focus. The ids are built by the functions of focus-request-element-ids.ts. */
     readonly elementId: string;
 }
 

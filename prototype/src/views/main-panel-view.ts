@@ -10,10 +10,28 @@ import { TREE_ITEM_KIND_LABELS } from '../domain/tree-item-kinds';
 import { getAccessibleTreeItemName, hasUnsavedChanges, type Entry } from '../domain/tree-items';
 import type { DispatchAction } from '../state/actions';
 import type { ApplicationState } from '../state/application-state';
-import { getEntryTabId, getEntryTabWithCloseButtonId, MAIN_PANEL_ID, NO_ENTRY_OPEN_MESSAGE_ID } from '../state/page-element-ids';
+import { getEntryTabId, NO_ENTRY_OPEN_MESSAGE_ID } from '../state/focus-request-element-ids';
 import { getOpenEntries } from '../state/state-selectors';
 import { iconView, unsavedChangesIndicatorView } from './icon-views';
 import { tabListView, tabPanelView, tabView } from './tab-views';
+
+/**
+ * The id of the main panel's element. The services refer to the panel by it: they find it in the page
+ * to measure it (src/services/drawn-page.ts).
+ */
+export const MAIN_PANEL_ID = 'Main-Panel';
+
+/**
+ * The id of the element that holds an entry's tab together with the tab's close button:
+ * "tree-item-3-Tab-With-Close-Button".
+ *
+ * Nothing else refers to it. The element has an id so that the page updater recognizes it from one drawing
+ * to the next, and keeps it while other tabs open, close and change places
+ * (see the rule at the top of src/dom/update-element-in-page.ts).
+ */
+function getEntryTabWithCloseButtonId(entryId: string): string {
+    return `${getEntryTabId(entryId)}-With-Close-Button`;
+}
 
 export function mainPanelView(state: ApplicationState, dispatchAction: DispatchAction): HTMLElement {
     const openEntries = getOpenEntries(state);

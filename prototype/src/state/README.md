@@ -19,7 +19,7 @@ happen, and the function that says what each of those things does to the state.
 | [`state-selectors.ts`](#state-selectorsts) | Values worked out from the state. |
 | [`store.ts`](#storets) | A store: holds a state, takes actions, tells its listeners. Knows nothing about SchemaDesk. |
 | [`application-store.ts`](#application-storets) | The store of this application. |
-| [`page-element-ids.ts`](#page-element-idsts) | The ids of the page's elements that some other part of the code refers to. |
+| [`focus-request-element-ids.ts`](#focus-request-element-idsts) | The ids of the elements that the state can ask the keyboard focus for. |
 | `*.test.ts` | The tests of the update function and the selectors, and of the store. |
 
 ---
@@ -181,29 +181,28 @@ Two things it guarantees:
 
 ---
 
-## `page-element-ids.ts`
+## `focus-request-element-ids.ts`
 
-The ids of the elements that something else refers to. An id is a promise between two parts of the code
-that never talk to each other: an update function asks for the focus on an id, and a view gives that id
-to the element it builds. Both build the id with the same function from this file, so they can't disagree.
+The ids of the elements that the state can ask the keyboard focus for, and of no other element.
 
-| Export | The element | Example |
-| --- | --- | --- |
-| `APPLICATION_ELEMENT_ID` | The element the application is drawn into. | `app` |
-| `NAVIGATION_PANEL_ID` | The navigation panel. | `Navigation-Panel` |
-| `MAIN_PANEL_ID` | The main panel. | `Main-Panel` |
-| `NO_ENTRY_OPEN_MESSAGE_ID` | The message shown in the main panel when no entry is open. | `No-Entry-Open` |
-| `getLayerTabId(layer)` | A layer's tab. | `Schema-Tab` |
-| `getFolderTreeId(layer)` | The element around a layer's tree. | `Schema-Tree` |
-| `getAddTreeItemButtonId(layer, treeItemKind)` | A "+" button. | `Schema-Add-composite` |
-| `getNewTreeItemNameInputId(layer)` | The input where a new tree item is named. | `Schema-Tree-new-tree-item` |
-| `getNewTreeItemNameErrorId(layer)` | The message under that input. | `Schema-Tree-new-tree-item-error` |
-| `getNewTreeItemNameInputRowId(layer, treeItemKind)` | The row that holds the input. The kind is in the id so that pressing another "+" button gives a new row, with an empty input. | `Schema-Tree-new-tree-item-composite-row` |
-| `getRefusedDropExplanationId(layer)` | The explanation of a refused drop. | `Schema-Refused-Drop-Explanation` |
-| `getTreeItemElementId(treeItemId)` | A tree item. It is the item's own id. | `tree-item-3` |
-| `getEntryTabId(entryId)` | An entry's tab. | `tree-item-3-Tab` |
-| `getEntryTabWithCloseButtonId(entryId)` | The element that holds an entry's tab and its close button. | `tree-item-3-Tab-With-Close-Button` |
-| `getTabPanelId(tabId)` | The panel that a tab shows. | `Schema-Tab-Content` |
+**Why these ids are in the state folder.** An id belongs to the page, so the id of an element is defined
+in the view that draws the element (see [src/views/README.md](../views/README.md)). These are the one
+exception, and the keyboard focus is the reason. Where the focus goes after an action is decided by an
+update function, which can't touch the page: it names the element in the state, by its id
+(`FocusRequest.elementId`), and the keyboard focus service moves the focus there. So the update function
+and the view that draws the element must agree on the id. Both build it with the same function from this
+file, so they can't disagree; and the file is here because the state folder imports nothing from the views.
 
-The ids are also how the page updater recognizes an element from one drawing to the next
-(see [src/dom/README.md](../dom/README.md)).
+**The rule:** an id is in this file only if an update function asks for the focus on its element.
+
+| Export | The element | Example | It gets the focus when... |
+| --- | --- | --- | --- |
+| `NO_ENTRY_OPEN_MESSAGE_ID` | The message shown in the main panel when no entry is open. | `No-Entry-Open` | the last tab is closed |
+| `getLayerTabId(layer)` | A layer's tab. | `Schema-Tab` | a key selects it |
+| `getAddTreeItemButtonId(layer, treeItemKind)` | A "+" button. | `Schema-Add-composite` | the tree item it added has its name, or the user gives up with Escape |
+| `getNewTreeItemNameInputId(layer)` | The input where a new tree item is named. | `Schema-Tree-new-tree-item` | a "+" button is pressed |
+| `getTreeItemElementId(treeItemId)` | A tree item. It is the item's own id. | `tree-item-3` | it is clicked, an arrow key leads to it, or it is dropped into a folder |
+| `getEntryTabId(entryId)` | An entry's tab. | `tree-item-3-Tab` | a key selects it, or the tab next to it is closed |
+
+Used by: the update functions (to ask for the focus), the views (to give the element its id), and the
+name input leaving service (to recognize a name input).

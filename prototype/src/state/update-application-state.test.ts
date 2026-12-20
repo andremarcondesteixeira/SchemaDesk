@@ -29,7 +29,7 @@ import { INITIAL_APPLICATION_STATE, POINTER_OUTSIDE_TREE, type ApplicationState 
 import {
     getAddTreeItemButtonId, getEntryTabId, getLayerTabId, getNewTreeItemNameInputId, getTreeItemElementId,
     NO_ENTRY_OPEN_MESSAGE_ID,
-} from './page-element-ids';
+} from './focus-request-element-ids';
 import {
     getDropTargetFolderId, getIdOfClosedFolderUnderDraggedTreeItem, getIdOfTreeItemReachableWithTabKey, getOpenEntries,
     getRefusedDropToShow, NO_DROP_TARGET,

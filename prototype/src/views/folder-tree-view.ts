@@ -26,7 +26,7 @@
  */
 import { htmlElement, joinClassNames, withEventListeners, type ElementChild } from '../dom/build-elements';
 import { getKeyPressedWithoutModifiers } from '../dom/keyboard-events';
-import { TREE_ITEM_KIND_LABELS } from '../domain/tree-item-kinds';
+import { TREE_ITEM_KIND_LABELS, type TreeItemKind } from '../domain/tree-item-kinds';
 import {
     canTreeItemMoveToFolder, getAccessibleTreeItemName, getDestinationFolderId, getFolderContents, hasUnsavedChanges,
     isFolder, ROOT_FOLDER, type TreeItem, type ParentFolderId,
@@ -34,14 +34,54 @@ import {
 import { LAYER_DEFINITIONS, type Layer } from '../domain/layers';
 import type { DispatchAction, TreeNavigationDirection } from '../state/actions';
 import type { NewTreeItemBeingNamed, RefusedDrop, TreeState } from '../state/application-state';
-import {
-    getFolderTreeId, getNewTreeItemNameErrorId, getNewTreeItemNameInputId, getNewTreeItemNameInputRowId,
-    getRefusedDropExplanationId, getTreeItemElementId,
-} from '../state/page-element-ids';
+import { getNewTreeItemNameInputId, getTreeItemElementId } from '../state/focus-request-element-ids';
 import {
     getDropTargetFolderId, getIdOfTreeItemReachableWithTabKey, getRefusedDropToShow, type NO_DROP_TARGET,
 } from '../state/state-selectors';
 import { iconView, unsavedChangesIndicatorView } from './icon-views';
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The ids of the elements that this file draws.
+//
+// (The ids of the tree items and of the name input are not here but in src/state/focus-request-element-ids.ts,
+// because the update functions ask for the keyboard focus on those elements. That file says why.)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * The id of the element around a layer's tree, which also holds the tree's messages: "Schema-Tree".
+ * A row uses it to find the tree in the page when a drag ends, to know whether the pointer is over the tree.
+ */
+export function getFolderTreeId(layer: Layer): string {
+    return `${layer}-Tree`;
+}
+
+/**
+ * The id of the message under the name input, saying what is wrong with the name: "Schema-Tree-new-tree-item-error".
+ * The input refers to the message by it (`aria-describedby`), so that a screen reader reads the message
+ * as the input's description.
+ */
+function getNewTreeItemNameErrorId(layer: Layer): string {
+    return `${getNewTreeItemNameInputId(layer)}-error`;
+}
+
+/**
+ * The id of the row that holds the name input: "Schema-Tree-new-tree-item-composite-row".
+ *
+ * The kind of tree item is part of the id on purpose. An element that keeps its id from one drawing to the next
+ * is kept in the page, with whatever was typed in it. When the user presses another "+" button while naming,
+ * the row gets another id, so it is a new element, and its input starts empty.
+ */
+function getNewTreeItemNameInputRowId(layer: Layer, treeItemKind: TreeItemKind): string {
+    return `${getNewTreeItemNameInputId(layer)}-${treeItemKind}-row`;
+}
+
+/**
+ * The id of the explanation of a refused drop, in a layer's tree: "Schema-Refused-Drop-Explanation".
+ * A tree shows one at most. See `refusedDropExplanationView` for why it needs an id.
+ */
+function getRefusedDropExplanationId(layer: Layer): string {
+    return `${layer}-Refused-Drop-Explanation`;
+}
 
 /** The key that leads to each direction, when pressed on a tree item. */
 const TREE_NAVIGATION_DIRECTION_BY_KEY: Record<string, TreeNavigationDirection> = {

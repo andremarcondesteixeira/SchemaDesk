@@ -11,7 +11,18 @@
 import { htmlElement, withEventListeners, type ElementChild } from '../dom/build-elements';
 import { getKeyPressedWithoutModifiers } from '../dom/keyboard-events';
 import type { TabNavigationDirection } from '../state/actions';
-import { getTabPanelId } from '../state/page-element-ids';
+
+/**
+ * The id of the panel that a tab shows when it is selected, made from the tab's id: "Schema-Tab-Content".
+ * It works for layer tabs and entry tabs alike.
+ *
+ * A tab and its panel refer to each other by id, which is how assistive technology knows that they go
+ * together: the tab says which panel it controls (`aria-controls`), and the panel says which tab
+ * names it (`aria-labelledby`). Both are drawn by the views of this file, so nothing else needs this id.
+ */
+function getTabPanelId(tabId: string): string {
+    return `${tabId}-Content`;
+}
 
 /** The key that leads to each direction, when pressed on a tab. */
 const TAB_NAVIGATION_DIRECTION_BY_KEY: Record<string, TabNavigationDirection> = {

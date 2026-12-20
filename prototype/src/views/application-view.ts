@@ -19,11 +19,16 @@
 import { htmlElement } from '../dom/build-elements';
 import type { DispatchAction } from '../state/actions';
 import type { ApplicationState } from '../state/application-state';
-import { APPLICATION_ELEMENT_ID } from '../state/page-element-ids';
 import { MINIMUM_PANEL_WIDTH_IN_PIXELS } from '../state/updates/panel-resize-updates';
 import { mainPanelView } from './main-panel-view';
 import { navigationPanelView } from './navigation-panel-view';
 import { resizeHandleView } from './resize-handle-view';
+
+/**
+ * The id of the element that the whole application is drawn into. It is the only element written in
+ * prototype.html, which must give it this same id: src/main.ts looks for it there when the page loads.
+ */
+export const APPLICATION_ELEMENT_ID = 'app';
 
 /**
  * The whole page: the navigation panel on the left, the main panel on the right,

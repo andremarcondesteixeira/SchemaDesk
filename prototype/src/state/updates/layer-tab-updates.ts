@@ -7,7 +7,7 @@
 import { LAYERS, type Layer } from '../../domain/layers';
 import type { TabNavigationDirection } from '../actions';
 import type { ApplicationState } from '../application-state';
-import { getLayerTabId } from '../page-element-ids';
+import { getLayerTabId } from '../focus-request-element-ids';
 import { getTabReachedByNavigation, requestFocusOnElement } from './shared-update-helpers';
 
 /**

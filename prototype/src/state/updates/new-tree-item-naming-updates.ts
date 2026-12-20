@@ -19,7 +19,7 @@ import {
 } from '../../domain/tree-items';
 import { LAYER_DEFINITIONS, type Layer } from '../../domain/layers';
 import type { ApplicationState } from '../application-state';
-import { getAddTreeItemButtonId, getNewTreeItemNameInputId } from '../page-element-ids';
+import { getAddTreeItemButtonId, getNewTreeItemNameInputId } from '../focus-request-element-ids';
 import { selectEntryTab } from './entry-tab-updates';
 import { changeTreeState, requestFocusOnElement } from './shared-update-helpers';
 

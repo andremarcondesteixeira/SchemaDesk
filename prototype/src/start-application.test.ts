@@ -10,9 +10,11 @@ import {
 } from './services/state-following/folder-auto-opening-service';
 import { startApplication } from './start-application';
 import type { ApplicationStore } from './state/application-store';
-import {
-    APPLICATION_ELEMENT_ID, getAddTreeItemButtonId, getFolderTreeId, getNewTreeItemNameInputId, MAIN_PANEL_ID, NAVIGATION_PANEL_ID,
-} from './state/page-element-ids';
+import { getAddTreeItemButtonId, getNewTreeItemNameInputId } from './state/focus-request-element-ids';
+import { APPLICATION_ELEMENT_ID } from './views/application-view';
+import { getFolderTreeId } from './views/folder-tree-view';
+import { MAIN_PANEL_ID } from './views/main-panel-view';
+import { NAVIGATION_PANEL_ID } from './views/navigation-panel-view';
 
 /** Shorter to read in the tests about the timer */
 const DELAY = DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS;

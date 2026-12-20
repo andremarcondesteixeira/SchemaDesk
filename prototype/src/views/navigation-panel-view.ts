@@ -9,9 +9,16 @@ import { TREE_ITEM_KIND_LABELS, type TreeItemKind } from '../domain/tree-item-ki
 import { LAYER_DEFINITIONS, LAYERS, type Layer } from '../domain/layers';
 import type { DispatchAction } from '../state/actions';
 import type { ApplicationState } from '../state/application-state';
-import { getAddTreeItemButtonId, getLayerTabId, NAVIGATION_PANEL_ID } from '../state/page-element-ids';
+import { getAddTreeItemButtonId, getLayerTabId } from '../state/focus-request-element-ids';
 import { folderTreeView } from './folder-tree-view';
 import { tabListView, tabPanelView, tabView } from './tab-views';
+
+/**
+ * The id of the navigation panel's element. Two others refer to the panel by it: the resize handle, which
+ * tells assistive technology that this is the element it resizes (resize-handle-view.ts), and the services,
+ * which find the panel in the page to measure it (src/services/drawn-page.ts).
+ */
+export const NAVIGATION_PANEL_ID = 'Navigation-Panel';
 
 export function navigationPanelView(state: ApplicationState, dispatchAction: DispatchAction): HTMLElement {
     return htmlElement('section', {

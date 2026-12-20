@@ -39,7 +39,7 @@
  * (The two kinds of service are defined in src/services/kinds-of-service.ts.)
  */
 import { LAYERS, type Layer } from '../../domain/layers';
-import { getNewTreeItemNameInputId } from '../../state/page-element-ids';
+import { getNewTreeItemNameInputId } from '../../state/focus-request-element-ids';
 import type { BrowserListeningServiceStarter } from '../kinds-of-service';
 
 /**

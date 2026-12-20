@@ -34,7 +34,8 @@
  *
  * This file is not a service: nothing in it is started or keeps running.
  */
-import { MAIN_PANEL_ID, NAVIGATION_PANEL_ID } from '../state/page-element-ids';
+import { MAIN_PANEL_ID } from '../views/main-panel-view';
+import { NAVIGATION_PANEL_ID } from '../views/navigation-panel-view';
 
 /** The key of the property that only this file can write. See the header of this file. */
 const PROOF_THAT_THE_PAGE_WAS_DRAWN: unique symbol = Symbol('proof that the page was drawn');
@@ -70,7 +71,7 @@ export interface DrawnPage {
  *
  * @param applicationElement the element that the application was drawn into.
  * @throws when the panels are not in the page. Since the page has been drawn, that can only mean that
- *         the views no longer draw them with the ids of src/state/page-element-ids.ts.
+ *         the views no longer draw them with the ids that are imported at the top of this file.
  */
 export function createDrawnPage(applicationElement: Element): DrawnPage {
     const navigationPanelElement = document.getElementById(NAVIGATION_PANEL_ID);

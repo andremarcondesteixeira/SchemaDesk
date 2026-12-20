@@ -5,7 +5,7 @@
  * Everything else is explained in prototype/README.md and at the top of start-application.ts.
  */
 import { startApplication } from './start-application';
-import { APPLICATION_ELEMENT_ID } from './state/page-element-ids';
+import { APPLICATION_ELEMENT_ID } from './views/application-view';
 
 const applicationElement = document.getElementById(APPLICATION_ELEMENT_ID);
 if (!applicationElement) {

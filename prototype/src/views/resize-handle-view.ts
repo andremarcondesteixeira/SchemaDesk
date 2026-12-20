@@ -14,8 +14,8 @@ import { htmlElement, svgElement, withEventListeners } from '../dom/build-elemen
 import { getKeyPressedWithoutModifiers } from '../dom/keyboard-events';
 import type { DispatchAction, NavigationPanelWidthChange } from '../state/actions';
 import type { ApplicationState } from '../state/application-state';
-import { NAVIGATION_PANEL_ID } from '../state/page-element-ids';
 import { MINIMUM_PANEL_WIDTH_IN_PIXELS } from '../state/updates/panel-resize-updates';
+import { NAVIGATION_PANEL_ID } from './navigation-panel-view';
 
 /** What each key does to the navigation panel's width, when pressed on the handle. */
 const NAVIGATION_PANEL_WIDTH_CHANGE_BY_KEY: Record<string, NavigationPanelWidthChange> = {

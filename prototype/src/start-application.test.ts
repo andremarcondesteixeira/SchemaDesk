@@ -58,9 +58,9 @@ function createResizeObserverControlledByTheTest() {
 }
 
 beforeEach(() => {
-    const resizeObserverOfThisTest = createResizeObserverControlledByTheTest();
-    tellObserversThatSizesChanged = resizeObserverOfThisTest.tellObserversThatSizesChanged;
-    vi.stubGlobal('ResizeObserver', resizeObserverOfThisTest.ResizeObserverControlledByTheTest);
+    const resizeObserver = createResizeObserverControlledByTheTest();
+    tellObserversThatSizesChanged = resizeObserver.tellObserversThatSizesChanged;
+    vi.stubGlobal('ResizeObserver', resizeObserver.ResizeObserverControlledByTheTest);
 
     document.body.innerHTML = `<div id="${APPLICATION_ELEMENT_ID}"></div>`;
     store = startApplication(document.getElementById(APPLICATION_ELEMENT_ID)!);

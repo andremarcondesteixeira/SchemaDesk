@@ -104,7 +104,8 @@ other is expected: the position of the pointer given as the width of a panel. So
 | `subtractPixelWidths(width, widthToTakeAway)` | The width that is left. Below zero when there is more to take away than there is. |
 | `getWidthAfterPointerMoved(widthAtStart, pointerPositionAtStart, pointerPositionNow)` | The width at the start of a drag, made as much wider or narrower as the pointer has moved. |
 | `limitPixelWidth(width, narrowestAllowed, widestAllowed)` | The width, brought back within the two limits. The narrowest allowed wins when the two can't both be kept. |
-| `getPercentageOfPixelWidth(partWidth, wholeWidth)` | How many percent of the whole the part is, as a whole number. |
+| `Percentage` | How large a part is, in hundredths of its whole: 33 for a third. Not a number of pixels, and not assignable to one. |
+| `getPercentageOfPixelWidth(partWidth, wholeWidth)` | How many percent of the whole the part is, as a whole number: a `Percentage`. It becomes text only where the resize handle's view writes it into an ARIA attribute. |
 
 At run time both are plain numbers. Arithmetic on them gives back a plain `number`, which says nothing
 about what was computed. So the arithmetic that the application needs is done in this file, by functions

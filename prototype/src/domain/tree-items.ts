@@ -212,12 +212,20 @@ export function getAccessibleTreeItemName(treeItem: TreeItem): string {
 }
 
 /**
+ * What a folder of a tree is called. A folder that is a tree item has the name the user gave it. The root
+ * folder has no name of its own: it is called by the name of its tree's layer (see `ROOT_FOLDER`).
+ *
+ * So this is one of the two, and not any text: nothing else is the name of a folder.
+ */
+export type FolderName = TreeItemName | Layer;
+
+/**
  * What a folder of a tree is called: its own name, or for the root folder the name of the tree's layer,
  * which the root folder is named after (see `ROOT_FOLDER`).
  *
  * @param layerOfTree the layer whose tree this is.
  */
-export function getFolderName(treeItemsById: TreeItemsById, layerOfTree: Layer, folderId: ParentFolderId): string {
+export function getFolderName(treeItemsById: TreeItemsById, layerOfTree: Layer, folderId: ParentFolderId): FolderName {
     return folderId === ROOT_FOLDER ? layerOfTree : getTreeItemById(treeItemsById, folderId).name;
 }
 
@@ -560,6 +568,23 @@ export function expandFolder(treeItemsById: TreeItemsById, folderId: ParentFolde
 export function collapseFolder(treeItemsById: TreeItemsById, folderId: FolderId): TreeItemsById {
     const folder = treeItemsById[folderId];
     return folder?.isExpanded ? addOrReplaceTreeItem(treeItemsById, { ...folder, isExpanded: false }) : treeItemsById;
+}
+
+/**
+ * The tree items, with one folder the other way round: expanded if it was collapsed, and collapsed if it was
+ * expanded. It is what activating a folder does (a click on it, or Enter or Space pressed on it).
+ *
+ * The caller says only THAT the folder is to be turned the other way round. Which way that is, is decided
+ * here, where the folder is: no caller reads `isExpanded` to pick between `expandFolder` and `collapseFolder`.
+ *
+ * Returns the very same object when the tree has no folder with this id.
+ */
+export function toggleFolderExpansion(treeItemsById: TreeItemsById, folderId: FolderId): TreeItemsById {
+    const folder = treeItemsById[folderId];
+    if (folder === undefined) {
+        return treeItemsById;
+    }
+    return addOrReplaceTreeItem(treeItemsById, { ...folder, isExpanded: !folder.isExpanded });
 }
 
 /**

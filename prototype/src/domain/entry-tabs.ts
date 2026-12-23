@@ -32,7 +32,11 @@ import {
 /** An entry that is open in the main panel: it has a tab. */
 export type EntryWithTab = Entry & { readonly tab: EntryTab };
 
-export function hasTab(entry: Entry): entry is EntryWithTab {
+/**
+ * Whether the entry is open: it has a tab. TypeScript then knows that it is an `EntryWithTab`.
+ * Only this file asks: the rest of the code gets the open entries from `getEntriesWithTab`.
+ */
+function hasTab(entry: Entry): entry is EntryWithTab {
     return entry.tab !== NO_TAB;
 }
 

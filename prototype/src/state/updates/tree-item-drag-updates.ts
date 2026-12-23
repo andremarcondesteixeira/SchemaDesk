@@ -55,7 +55,7 @@ export function recordFolderUnderDraggedTreeItem(
 ): ApplicationState {
     const treeState = state.treeByLayer[layer];
     const treeItemDrag = treeState.treeItemDrag;
-    if (!treeItemDrag) {
+    if (treeItemDrag === null) {
         return state; // what is being dragged over this tree is not one of its tree items
     }
     if (treeItemDrag.destinationFolderIdUnderPointer === destinationFolderId) {
@@ -86,7 +86,7 @@ export function recordFolderUnderDraggedTreeItem(
  */
 export function recordDraggedTreeItemLeftTree(state: ApplicationState, layer: Layer): ApplicationState {
     const treeItemDrag = state.treeByLayer[layer].treeItemDrag;
-    if (!treeItemDrag || treeItemDrag.destinationFolderIdUnderPointer === POINTER_OUTSIDE_TREE) {
+    if (treeItemDrag === null || treeItemDrag.destinationFolderIdUnderPointer === POINTER_OUTSIDE_TREE) {
         return state; // nothing is being dragged, or the pointer was outside already
     }
     return changeTreeState(state, layer, {
@@ -128,7 +128,7 @@ export function dropDraggedTreeItemIntoFolder(
     destinationFolderId: ParentFolderId,
 ): ApplicationState {
     const treeItemDrag = state.treeByLayer[layer].treeItemDrag;
-    if (!treeItemDrag) {
+    if (treeItemDrag === null) {
         return state; // what was dropped on this tree is not one of its tree items
     }
     const moveResult = moveTreeItemIntoFolderAndShowIt(state, layer, treeItemDrag.draggedTreeItemId, destinationFolderId);
@@ -150,7 +150,7 @@ export function endTreeItemDrag(
     placeWhereDragEnded: PlaceWhereTreeItemDragEnded,
 ): ApplicationState {
     const treeState = state.treeByLayer[layer];
-    if (!treeState.treeItemDrag) {
+    if (treeState.treeItemDrag === null) {
         return state; // the drag ended already: the tree item was dropped
     }
     return changeTreeState(state, layer, {

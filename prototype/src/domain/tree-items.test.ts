@@ -12,7 +12,7 @@ import {
     getEntryById, getFolderContents, getFolderName, getNameAlreadyExistsMessage, getReasonTreeItemCannotMoveToFolder,
     getTreeItemById, getTreeItemNumberAfter, getVisibleTreeItemsFromTopToBottom, hasUnsavedChanges,
     isEntryRemovedWhenItsTabCloses, isNameUsedInFolder, isTreeItemInsideOrSameAs, moveTreeItemToFolder,
-    NO_TAB, NO_TREE_ITEMS, parseNameOfNewTreeItem, removeTreeItemAndItsContents, ROOT_FOLDER,
+    NO_TAB, NO_TREE_ITEMS, parseNameOfNewTreeItem, removeTreeItemAndItsContents, ROOT_FOLDER, toggleFolderExpansion,
     type ParentFolderId, type SaveState, type TreeItemId, type TreeItemsById,
 } from './tree-items';
 
@@ -329,6 +329,24 @@ describe('the functions that change the tree items', () => {
 
         const withOuterExpanded = expandFolder(NESTED_TREE_ITEMS, ID_OF_OUTER);
         expect(expandFolder(withOuterExpanded, ID_OF_OUTER)).toBe(withOuterExpanded); // expanded already
+    });
+
+    it('toggleFolderExpansion expands a collapsed folder, and collapses an expanded one', () => {
+        const toggledOnce = toggleFolderExpansion(NESTED_TREE_ITEMS, ID_OF_OUTER);
+        expect(getTreeItemById(toggledOnce, ID_OF_OUTER)).toMatchObject({ isExpanded: true });
+
+        const toggledTwice = toggleFolderExpansion(toggledOnce, ID_OF_OUTER);
+        expect(getTreeItemById(toggledTwice, ID_OF_OUTER)).toMatchObject({ isExpanded: false });
+    });
+
+    it('toggleFolderExpansion touches no other folder, and leaves the tree items it was given as they were', () => {
+        const toggled = toggleFolderExpansion(NESTED_TREE_ITEMS, ID_OF_OUTER);
+        expect(getTreeItemById(toggled, ID_OF_INNER)).toBe(getTreeItemById(NESTED_TREE_ITEMS, ID_OF_INNER));
+        expect(getTreeItemById(NESTED_TREE_ITEMS, ID_OF_OUTER)).toMatchObject({ isExpanded: false });
+    });
+
+    it('toggleFolderExpansion returns the same tree items when the tree has no such folder', () => {
+        expect(toggleFolderExpansion(NESTED_TREE_ITEMS, 'folder-99')).toBe(NESTED_TREE_ITEMS);
     });
 
     it('expandFoldersAroundTreeItem expands every folder around the tree item, and no other', () => {

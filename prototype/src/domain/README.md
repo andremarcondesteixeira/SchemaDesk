@@ -184,7 +184,7 @@ holds one tree, so there is never a doubt about which tree is meant.
 | `getVisibleTreeItemsFromTopToBottom(treeItemsById)` | Every tree item the user can see, in one list from top to bottom. What is inside a collapsed folder is left out. The arrow keys move through this list. |
 | `getDestinationFolderId(treeItemsById, targetTreeItemId)` | The folder that something aimed at this tree item goes into: the item itself if it is a folder, otherwise the folder it is in. Used for new items (aimed at the current item), for drops (aimed at the item under the pointer) and for moves with the keyboard (aimed at the item with the focus). |
 | `isTreeItemInsideOrSameAs(treeItemsById, treeItemId, possibleContainerId)` | Is the tree item the container itself, or inside it at any depth? |
-| `getFolderName(treeItemsById, layerOfTree, folderId)` | What a folder is called: its own name, or the name of the tree's layer for the root folder, which is named after its layer. For the sentences that name a folder to the user. |
+| `getFolderName(treeItemsById, layerOfTree, folderId)` | What a folder is called: its own name, or the name of the tree's layer for the root folder, which is named after its layer. A `FolderName`: a `TreeItemName` or a `Layer`, and no other text. For the sentences that name a folder to the user. |
 
 ### The rules about names in a folder
 
@@ -244,6 +244,7 @@ entry that has a tab, and of nothing else.
 | `removeTreeItemAndItsContents(treeItemsById, treeItemId)` | Without this tree item, and without anything inside it. |
 | `expandFolder(treeItemsById, folderId)` | With the folder expanded. The very same tree if it already was, if the id is `ROOT_FOLDER` (always expanded), or if the tree has no such folder. |
 | `collapseFolder(treeItemsById, folderId)` | With the folder collapsed. The very same tree if it already was, or if the tree has no such folder. |
+| `toggleFolderExpansion(treeItemsById, folderId)` | With the folder the other way round: expanded if it was collapsed, collapsed if it was expanded. It is what activating a folder does, so that no caller reads `isExpanded` to choose between the two functions above. The very same tree if the tree has no such folder. |
 | `expandFoldersAroundTreeItem(treeItemsById, treeItemId)` | With every folder around the tree item expanded, so that the item can be seen. |
 
 Used by: the update functions (`src/state/updates/`), the selectors (`src/state/state-selectors.ts`),
@@ -275,7 +276,6 @@ it can then change here, and nowhere else.
 | Export | What it is |
 | --- | --- |
 | `EntryWithTab` | An entry that is open: its `tab` is an `EntryTab`, not `NO_TAB`. |
-| `hasTab(entry)` | Is the entry open? (TypeScript then knows it is an `EntryWithTab`.) |
 | `getEntriesWithTab(treeItemsById)` | The entries of the tree that are open, in no particular order. |
 | `compareEntriesByTabOrder(firstEntry, secondEntry)` | Compares two open entries by the place of their tabs in the row. For sorting entries into the order of their tabs. |
 | `getEntryOfSelectedTab(entriesWithTab)` | Among the open entries it is given (those of both trees), the one whose tab was selected last; `undefined` when it is given none. |

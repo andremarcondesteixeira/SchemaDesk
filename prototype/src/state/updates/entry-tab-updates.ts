@@ -151,7 +151,7 @@ export function closeEntryTab(state: ApplicationState, closedEntryId: EntryId): 
  *                          tab was the only one. No tab is left then, and the trees highlight nothing any more.
  */
 function selectNeighborOfClosedTab(stateWithTabClosed: ApplicationState, neighborOpenEntry: OpenEntry | undefined): ApplicationState {
-    return neighborOpenEntry
+    return neighborOpenEntry !== undefined
         ? showEntryInSelectedTab(stateWithTabClosed, neighborOpenEntry.layer, neighborOpenEntry.entry.id)
         : makeTreesFollowSelectedTab(stateWithTabClosed);
 }

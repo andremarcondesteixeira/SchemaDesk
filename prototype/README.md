@@ -183,7 +183,7 @@ above:
 | --- | --- |
 | An id of a folder where an entry's is expected, or any text where an id is. | `FolderId` is `` `folder-${number}` `` and `EntryId` is `` `entry-${number}` ``: two different types, and neither is `string`. |
 | A name that was not checked and trimmed, given to a tree item. | `TreeItemName` can only be had from `parseTypedName`, which does both. |
-| A width where a position of the pointer is expected, or a bare number where either is. | `PixelWidth` and `PixelPosition` are two different types, and the arithmetic on them is done by functions that return a `PixelWidth` (`src/state/pixels.ts`). |
+| A width where a position of the pointer is expected, or a bare number where either is. | `PixelWidth` and `PixelPosition` are two different types, and the arithmetic on them is done by functions that return a `PixelWidth`, or a `Percentage` for the share that one width is of another (`src/state/pixels.ts`). |
 | The number of a tab where the number of a tree item is expected, a tab's place in the row where its selection is, or a bare number where any of them is. | `TreeItemNumber`, `TabOpeningNumber`, `TabSelectionNumber` and `AnnouncementNumber` are four different types, each made in one place only. |
 | A tree item moved into a folder without the rules about moves being applied. | The domain's `moveTreeItemToFolder` applies them itself and returns `moved` or `refused`: there is no function that moves without checking. |
 | The id of one element of the tree given where the id of another is expected. | The functions that build the ids of the views return types that say how each id is written (`` `${Layer}-Tree` ``), not `string`. |

@@ -10,17 +10,28 @@
  * Arithmetic on them gives back a plain `number`, which says nothing about what was computed. So the
  * arithmetic that the application needs is done HERE, by functions that take widths and positions and
  * return a width: the rest of the code never holds a number of pixels that the compiler knows nothing about.
+ *
+ * One function here returns something that is NOT a number of pixels: the share that one width is of
+ * another, in percent. It has a type of its own as well (`Percentage`), for the same reason: 38 percent
+ * is not 38 pixels, and a plain `number` would let the one be passed as the other.
  */
 
-/** The keys of two properties that exist for the compiler only: they are what makes the two types different. */
+/** The keys of three properties that exist for the compiler only: they are what makes the three types different. */
 declare const A_WIDTH_IN_PIXELS: unique symbol;
 declare const A_HORIZONTAL_POSITION_IN_PIXELS: unique symbol;
+declare const A_PERCENTAGE: unique symbol;
 
 /** How wide something is on screen, in pixels. */
 export type PixelWidth = number & { readonly [A_WIDTH_IN_PIXELS]: true };
 
 /** How far something is from the left edge of the window, in pixels. */
 export type PixelPosition = number & { readonly [A_HORIZONTAL_POSITION_IN_PIXELS]: true };
+
+/**
+ * How large a part is, counted in hundredths of the whole it is a part of: 33 for a third, 100 for all of it.
+ * A whole number. Only `getPercentageOfPixelWidth` makes one.
+ */
+export type Percentage = number & { readonly [A_PERCENTAGE]: true };
 
 /** Says that a number is a width in pixels. */
 export function toPixelWidth(numberOfPixels: number): PixelWidth {
@@ -68,6 +79,6 @@ export function limitPixelWidth(width: PixelWidth, narrowestAllowed: PixelWidth,
 }
 
 /** How many percent of `wholeWidth` the `partWidth` is, rounded to a whole number: 33 for a third. */
-export function getPercentageOfPixelWidth(partWidth: PixelWidth, wholeWidth: PixelWidth): number {
-    return Math.round(partWidth / wholeWidth * 100);
+export function getPercentageOfPixelWidth(partWidth: PixelWidth, wholeWidth: PixelWidth): Percentage {
+    return Math.round(partWidth / wholeWidth * 100) as Percentage;
 }

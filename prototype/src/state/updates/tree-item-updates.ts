@@ -12,6 +12,7 @@
  */
 import {
     collapseFolder, expandFolder, getTreeItemById, getVisibleTreeItemsFromTopToBottom, isFolder, ROOT_FOLDER,
+    toggleFolderExpansion,
     type FolderId, type TreeItem, type TreeItemId,
 } from '../../domain/tree-items';
 import type { Layer } from '../../domain/layers';
@@ -55,9 +56,7 @@ export function activateTreeItem(state: ApplicationState, layer: Layer, treeItem
     if (!isFolder(treeItem)) {
         return showEntryInSelectedTab(stateWithFocusOnTreeItem, layer, treeItem.id);
     }
-    return treeItem.isExpanded
-        ? collapseFolderInTree(stateWithFocusOnTreeItem, layer, treeItem.id)
-        : expandFolderInTree(stateWithFocusOnTreeItem, layer, treeItem.id);
+    return toggleFolderExpansionInTree(stateWithFocusOnTreeItem, layer, treeItem.id);
 }
 
 /**
@@ -148,6 +147,11 @@ function moveKeyboardToTreeItem(state: ApplicationState, layer: Layer, treeItem:
 /** Expands one folder of a layer's tree, showing what it contains. */
 function expandFolderInTree(state: ApplicationState, layer: Layer, folderId: FolderId): ApplicationState {
     return changeTreeState(state, layer, { treeItemsById: expandFolder(state.treeByLayer[layer].treeItemsById, folderId) });
+}
+
+/** Turns one folder of a layer's tree the other way round: expands it if it was collapsed, collapses it if it was expanded. */
+function toggleFolderExpansionInTree(state: ApplicationState, layer: Layer, folderId: FolderId): ApplicationState {
+    return changeTreeState(state, layer, { treeItemsById: toggleFolderExpansion(state.treeByLayer[layer].treeItemsById, folderId) });
 }
 
 /** Collapses one folder of a layer's tree, hiding what it contains. */

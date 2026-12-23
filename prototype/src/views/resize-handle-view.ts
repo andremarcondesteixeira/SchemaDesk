@@ -104,6 +104,7 @@ export function resizeHandleBeforeFirstMeasurementView(): HTMLElement {
  * is at its minimum width.
  */
 function getAccessibleValueAttributes(measuredPanelWidths: MeasuredPanelWidths): Readonly<Record<string, string>> {
+    // The percentage stays a `Percentage` until here, where it becomes the text of an ARIA attribute
     const getPercentageOfBothPanels = (width: PixelWidth) =>
         String(getPercentageOfPixelWidth(width, measuredPanelWidths.bothPanels));
 

@@ -1,7 +1,7 @@
 /**
  * The panel width measuring after size change service: measures the two panels whenever the browser gives
  * one of them another size. (The application starts with widths that were measured before it had a state:
- * see `measureWidthsOfEmptyPanels` in src/services/panel-width-measurement.ts.)
+ * see `startApplication` in src/start-application.ts.)
  *
  * A panel gets another size for many reasons that the state knows nothing about: the window was resized,
  * the user changed the size of the text, the user zoomed. WHATEVER THE REASON, the browser reports it

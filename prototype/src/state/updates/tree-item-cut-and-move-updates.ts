@@ -20,13 +20,12 @@
  *
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
-import {
-    getNameAlreadyExistsMessage, getReasonTreeItemCannotMoveToFolder, getTreeItemById,
-    type ParentFolderId, type TreeItemId,
-} from '../../domain/tree-items';
+import { getFolderName, getNameAlreadyExistsMessage, getTreeItemById, type ParentFolderId, type TreeItemId } from '../../domain/tree-items';
 import type { Layer } from '../../domain/layers';
 import type { ApplicationState } from '../application-state';
-import { announce, changeTreeState, getNameOfFolderForUser, moveTreeItemIntoFolderAndShowIt } from './common-state-changes';
+import { announce } from './announcements';
+import { moveTreeItemIntoFolderAndShowIt } from './tree-item-moves';
+import { changeTreeState } from './tree-state-changes';
 
 /**
  * Cuts a tree item: marks it as the item that `moveCutTreeItemIntoFolder` will move.
@@ -42,7 +41,8 @@ export function cutTreeItem(state: ApplicationState, layer: Layer, treeItemId: T
 }
 
 /**
- * Moves the cut tree item into a folder, if it can go there.
+ * Moves the cut tree item into a folder, if it can go there. Whether it can is not checked here first:
+ * the move is asked for, and the domain's answer says what came of it.
  *
  * When it can't, the tree item stays cut, so that the user can try another folder, and they are told why:
  *   - the folder already has a tree item of that name: the tree shows the explanation under the folder,
@@ -59,13 +59,14 @@ export function moveCutTreeItemIntoFolder(state: ApplicationState, layer: Layer,
     if (cutTreeItemId === null) {
         return state; // nothing is cut in this tree
     }
+    const moveResult = moveTreeItemIntoFolderAndShowIt(state, layer, cutTreeItemId, destinationFolderId);
+    if (moveResult.outcome === 'moved') {
+        return moveResult.stateAfterMove;
+    }
     const cutTreeItemName = getTreeItemById(treeState.treeItemsById, cutTreeItemId).name;
-    const destinationFolderName = getNameOfFolderForUser(state, layer, destinationFolderId);
+    const destinationFolderName = getFolderName(treeState.treeItemsById, layer, destinationFolderId);
 
-    switch (getReasonTreeItemCannotMoveToFolder(treeState.treeItemsById, cutTreeItemId, destinationFolderId)) {
-        case null:
-            return moveTreeItemIntoFolderAndShowIt(state, layer, cutTreeItemId, destinationFolderId);
-
+    switch (moveResult.reason) {
         case 'name-already-exists': {
             const explanation = getNameAlreadyExistsMessage(cutTreeItemName);
             return announce(

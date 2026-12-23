@@ -1,6 +1,6 @@
 /**
  * Dragging the tree items of a tree to another folder, with a real mouse in a real browser:
- * where a tree item can go, the folder that opens under a dragged item, and drops that are refused.
+ * where a tree item can go, the folder that expands under a dragged item, and drops that are refused.
  *
  * The rules themselves (what can move where) are tested without a browser, in
  * src/domain/tree-items.test.ts and src/state/update-application-state.test.ts. What is tested here
@@ -98,7 +98,7 @@ for (const layer of ['Schema', 'Data'] as const) {
     test('an entry moves sideways, into a folder in another branch', async ({ page }) => {
       await rowOfTreeItem(entry(page, 'Deep item')).dragTo(rowOfTreeItem(folder(page, 'Other')));
       expect(await getAccessibleNameOfFolderContaining(entry(page, 'Deep item'))).toBe('Other, Folder');
-      await expect(folder(page, 'Other')).toHaveAttribute('aria-expanded', 'true'); // opened, so the entry shows
+      await expect(folder(page, 'Other')).toHaveAttribute('aria-expanded', 'true'); // expanded, so the entry shows
     });
 
     test('a folder moves with everything in it', async ({ page }) => {
@@ -228,14 +228,14 @@ for (const layer of ['Schema', 'Data'] as const) {
       await expect(dropTargets).toHaveCount(0);
     });
 
-    test('hovering a closed folder opens it, so a folder inside it can be reached', async ({ page }) => {
-      await rowOfTreeItem(folder(page, 'Outer')).click(); // closes Outer
+    test('hovering a collapsed folder expands it, so a folder inside it can be reached', async ({ page }) => {
+      await rowOfTreeItem(folder(page, 'Outer')).click(); // collapses Outer
       await expect(folder(page, 'Inner')).toHaveCount(0);
 
       await startDragging(page, rowOfTreeItem(entry(page, 'Root item')));
       await movePointerOnto(page, rowOfTreeItem(folder(page, 'Outer')));
       await expect(folder(page, 'Outer')).toHaveAttribute('aria-expanded', 'true'); // after a moment
-      await expect(folder(page, 'Inner')).toHaveAttribute('aria-expanded', 'true'); // was open before Outer closed
+      await expect(folder(page, 'Inner')).toHaveAttribute('aria-expanded', 'true'); // was expanded before Outer collapsed
       await movePointerOnto(page, rowOfTreeItem(folder(page, 'Deepest')));
       await page.mouse.up();
 
@@ -268,7 +268,7 @@ test('after a tree item was dropped into a folder, leaving the name input with t
 test('a refused drop is still explained after the release when a name was being typed', async ({ page }) => {
   await addTreeItem(page, 'Schema', 'Composite', 'Order');
   await addTreeItem(page, 'Schema', 'Folder', 'Sales');
-  await rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')).click(); // opened, and the next entry goes inside it
+  await rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')).click(); // expanded, and the next entry goes inside it
   await addTreeItem(page, 'Schema', 'Enumeration', 'order');
   await addTreeItemButton(page, 'Schema', 'Enumeration').click();
   await newTreeItemNameInput(page, 'Schema').fill('Unfinished');
@@ -285,7 +285,7 @@ test('a refused drop is still explained after the release when a name was being 
 test('visual: a refused drop explains why', async ({ page }) => {
   await addTreeItem(page, 'Schema', 'Composite', 'Order');
   await addTreeItem(page, 'Schema', 'Folder', 'Sales');
-  await rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')).click(); // opened, and the next entry goes inside it
+  await rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')).click(); // expanded, and the next entry goes inside it
   await addTreeItemButton(page, 'Schema', 'Enumeration').click();
   await newTreeItemNameInput(page, 'Schema').fill('order');
   await newTreeItemNameInput(page, 'Schema').press('Enter');
@@ -300,7 +300,7 @@ test('visual: a refused drop explains why', async ({ page }) => {
 test('visual: dragging an entry over a folder', async ({ page }) => {
   await addTreeItem(page, 'Schema', 'Composite', 'Order');
   await addTreeItem(page, 'Schema', 'Folder', 'Sales');
-  // Opened up front: a closed folder would open mid-screenshot
+  // Expanded up front: a collapsed folder would expand mid-screenshot
   await rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')).click();
   await startDragging(page, rowOfTreeItem(treeItem(page, 'Schema', 'Order', 'Composite')));
   await movePointerOnto(page, rowOfTreeItem(treeItem(page, 'Schema', 'Sales', 'Folder')));

@@ -150,7 +150,7 @@ Services differ in **what wakes them up**: what makes them do their job again.
 | What it is given when started | The store, and the page that has been drawn. | The function `dispatch`, and not the store; and the page that has been drawn. |
 | Can it read the state? | Yes. | No. It has nothing to read it with. |
 | Does it matter when it is started? | Yes: the store tells its listeners in the order they subscribed. The page rendering service is first. | No. |
-| Examples | Drawing the page, moving the keyboard focus, opening the folder a dragged tree item rests on. | Measuring the panels when the window is resized, noticing that the user left a name input. |
+| Examples | Drawing the page, moving the keyboard focus, expanding the folder a dragged tree item rests on. | Measuring the panels when the window is resized, noticing that the user left a name input. |
 | Folder | `src/services/state-following/` | `src/services/browser-listening/` |
 
 No service is both. A job that must be done both when the state changes and when the browser says
@@ -183,7 +183,10 @@ above:
 | --- | --- |
 | An id of a folder where an entry's is expected, or any text where an id is. | `FolderId` is `` `folder-${number}` `` and `EntryId` is `` `entry-${number}` ``: two different types, and neither is `string`. |
 | A name that was not checked and trimmed, given to a tree item. | `TreeItemName` can only be had from `parseTypedName`, which does both. |
-| A width where a position of the pointer is expected, or a bare number where either is. | `PixelWidth` and `PixelPosition` are two different types (`src/state/pixels.ts`). |
+| A width where a position of the pointer is expected, or a bare number where either is. | `PixelWidth` and `PixelPosition` are two different types, and the arithmetic on them is done by functions that return a `PixelWidth` (`src/state/pixels.ts`). |
+| The number of a tab where the number of a tree item is expected, a tab's place in the row where its selection is, or a bare number where any of them is. | `TreeItemNumber`, `TabOpeningNumber`, `TabSelectionNumber` and `AnnouncementNumber` are four different types, each made in one place only. |
+| A tree item moved into a folder without the rules about moves being applied. | The domain's `moveTreeItemToFolder` applies them itself and returns `moved` or `refused`: there is no function that moves without checking. |
+| The id of one element of the tree given where the id of another is expected. | The functions that build the ids of the views return types that say how each id is written (`` `${Layer}-Tree` ``), not `string`. |
 | An action that asks the Data layer for a composite. | The actions about a layer are `SchemaLayerAction` and `DataLayerAction`: each only takes the kinds its layer can hold. |
 | A tab that is open and whose entry is gone, or two selected tabs. | There is no list of open tabs to get out of step: a tab is a field of its entry, and the row of tabs is worked out from the entries. |
 | A panel width that is not known yet. | The panels are measured before the first state is made. |
@@ -233,7 +236,9 @@ used. These are the words they are built from.
 | --- | --- |
 | **layer** | One of the two halves of SchemaDesk: `Schema` (how the data is shaped) and `Data` (the data itself). Each has a tab in the navigation panel, and its own tree. |
 | **tree item** | Anything in a tree: a folder or an entry. |
-| **folder** | A tree item that contains other items. It is open (`isExpanded`) or closed. (The root folder is a folder too, but not an item.) |
+| **folder** | A tree item that contains other items. It is expanded (`isExpanded`), showing what it contains, or collapsed. (The root folder is a folder too, but not an item.) |
+| **expand** / **collapse** | What is done to a folder: `expandFolder`, `collapseFolder`. A folder is never said to be "open" or "closed". |
+| **open** / **close** | What is done to an entry, and to its tab: an entry is open while it has a tab in the main panel (`getOpenEntries`, `closeEntryTab`). Never said of a folder. |
 | **entry** | A tree item that is not a folder: a composite, an enumeration, a collection, a chart. An entry can be opened in a tab; a folder can't. |
 | **kind** | What sort of thing a tree item is: `folder`, `composite`, `enumeration`, `collection`, `chart`. |
 | **root folder** (`ROOT_FOLDER`) | The folder that contains everything in a layer's tree: every tree item is inside it, directly or through the folders it is in. Its name is the layer's name: "Schema", "Data". It is a folder like the others, except that it is not an item: it has no row (the layer's tab and the tree itself stand for it), it is always open, and it can't be moved, renamed or removed. |
@@ -259,7 +264,7 @@ used. These are the words they are built from.
 ### How names are formed
 
 - A function is named after what it does or returns: `getFolderContents`, `isFolder`, `hasUnsavedChanges`,
-  `canTreeItemMoveToFolder`, `moveTreeItemToFolder`.
+  `canTreeItemMoveToFolder`, `expandFolder`.
 - An **update function** is named after what it does to the state, as an order: `closeEntryTab`,
   `startNamingNewTreeItem`. It always returns a new state.
 - An **action** has the name of the update function that carries it out, so it is an order too:
@@ -268,10 +273,12 @@ used. These are the words they are built from.
 - A **view** ends in `View`; a **service** is started by `start…Service`, and the type of that function
   says which kind of service it is.
 - A number says its unit, in its type (`MINIMUM_PANEL_WIDTH` is a `PixelWidth`) or, when it is a bare
-  number, in its name: `DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS`.
+  number, in its name: `DELAY_BEFORE_EXPANDING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS`.
+- A number that counts something has a type of its own too, so that one count can't be given for another:
+  `TreeItemNumber`, `TabSelectionNumber`, `AnnouncementNumber`.
 - A value that stands for "nothing" in a particular sense has a name: `ROOT_FOLDER`, `NO_TAB`,
   `POINTER_OUTSIDE_TREE`, `NO_DROP_TARGET`.
-- A file is named after what is in it, never "helpers" or "utils": `common-state-changes.ts`,
+- A file is named after what is in it, never "helpers", "utils" or "common": `announcements.ts`,
   `tests/application-page.ts`.
 
 ## The files of `src/` itself
@@ -336,6 +343,7 @@ the markup is refused. Nothing is loaded from another site: the font is an npm p
 | `src/domain/*.test.ts` | The business rules: order, names, new tree items, moves, unsaved changes, the tabs of entries. | Pure functions, no page. |
 | `src/state/update-application-state.test.ts` | What every action does to the state, and the selectors. **Most behavior is tested here.** | Pure functions, no page. |
 | `src/state/store.test.ts` | The store. | With a number as the state. |
+| `src/state/pixels.test.ts` | The arithmetic on widths and positions in pixels. | Pure functions, no page. |
 | `src/dom/update-element-in-page.test.ts` | Building elements and updating the page. | On jsdom's simulated page. |
 | `src/services/kinds-of-service.test.ts` | That the two kinds of service stay two different types, and that a `DrawnPage` can't be written by hand. | By the type check: nothing runs. |
 | `src/services/drawn-page.test.ts`, `src/views/main-panel-view.test.ts` | Two things that the whole page can't be brought to show: a panel that is missing, and the close button of a saved entry. | On jsdom's simulated page. |

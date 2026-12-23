@@ -61,8 +61,8 @@ export type TabNavigationDirection = 'next' | 'previous' | 'first' | 'last';
  * Where the user is going in a tree with the keyboard:
  *
  *   - 'next' (ArrowDown), 'previous' (ArrowUp), 'first' (Home), 'last' (End): to another visible tree item;
- *   - 'into-folder' (ArrowRight):  opens a closed folder; on an open folder, goes to the first tree item inside it;
- *   - 'out-of-folder' (ArrowLeft): closes an open folder; on anything else, goes to the folder the tree item is in.
+ *   - 'into-folder' (ArrowRight):  expands a collapsed folder; on an expanded folder, goes to the first tree item inside it;
+ *   - 'out-of-folder' (ArrowLeft): collapses an expanded folder; on anything else, goes to the folder the tree item is in.
  */
 export type TreeNavigationDirection = 'next' | 'previous' | 'first' | 'last' | 'into-folder' | 'out-of-folder';
 
@@ -133,7 +133,7 @@ export type LayerAction<SomeLayer extends Layer> =
      */
     | { readonly type: 'makeTreeItemCurrent'; readonly layer: SomeLayer; readonly treeItemId: TreeItemId }
     /**
-     * Activate a tree item: open or close it if it is a folder, show it in the main panel if it is an entry.
+     * Activate a tree item: expand or collapse it if it is a folder, show it in the main panel if it is an entry.
      * Dispatched when the user clicks the tree item's row, or presses Enter or Space on the item.
      */
     | { readonly type: 'activateTreeItem'; readonly layer: SomeLayer; readonly treeItemId: TreeItemId }
@@ -190,8 +190,8 @@ export type LayerAction<SomeLayer extends Layer> =
     /** Record that the dragged tree item is no longer over the tree. Dispatched when the pointer leaves the tree. */
     | { readonly type: 'recordDraggedTreeItemLeftTree'; readonly layer: SomeLayer }
     /**
-     * Open the closed folder `folderId`, which the dragged tree item is resting on.
-     * Dispatched by the folder auto-opening service, not by a view: when the tree item has rested on the folder
+     * Expand the collapsed folder `folderId`, which the dragged tree item is resting on.
+     * Dispatched by the folder auto-expanding service, not by a view: when the tree item has rested on the folder
      * for long enough, which the service knows from a timer.
      */
     | { readonly type: 'expandFolderUnderDraggedTreeItem'; readonly layer: SomeLayer; readonly folderId: FolderId }

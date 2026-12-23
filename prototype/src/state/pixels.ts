@@ -5,9 +5,11 @@
  * of the pointer given as the width of a panel, for example. So each has a type of its own, which a plain
  * number is not assignable to, and which is not assignable to the other.
  *
- * At run time they ARE plain numbers: they are added, compared and written into the page as any number.
- * Arithmetic gives back a plain `number`, so its result goes through `toPixelWidth` again: that is where
- * the code says what the number it has just computed is.
+ * At run time they ARE plain numbers: they are compared and written into the page as any number.
+ *
+ * Arithmetic on them gives back a plain `number`, which says nothing about what was computed. So the
+ * arithmetic that the application needs is done HERE, by functions that take widths and positions and
+ * return a width: the rest of the code never holds a number of pixels that the compiler knows nothing about.
  */
 
 /** The keys of two properties that exist for the compiler only: they are what makes the two types different. */
@@ -28,4 +30,44 @@ export function toPixelWidth(numberOfPixels: number): PixelWidth {
 /** Says that a number is a horizontal position in pixels, counted from the left edge of the window. */
 export function toPixelPosition(numberOfPixels: number): PixelPosition {
     return numberOfPixels as PixelPosition;
+}
+
+/** The width of two things side by side: the sum of their widths. */
+export function addPixelWidths(firstWidth: PixelWidth, secondWidth: PixelWidth): PixelWidth {
+    return toPixelWidth(firstWidth + secondWidth);
+}
+
+/**
+ * The width that is left of `width` once `widthToTakeAway` is taken away from it.
+ * Below zero when there is more to take away than there is: a caller that can meet this limits the result
+ * (see `limitPixelWidth`).
+ */
+export function subtractPixelWidths(width: PixelWidth, widthToTakeAway: PixelWidth): PixelWidth {
+    return toPixelWidth(width - widthToTakeAway);
+}
+
+/**
+ * The width that something had at the start of a drag of its right edge, made as much wider (or narrower)
+ * as the pointer is now to the right (or to the left) of where it was when the drag started.
+ */
+export function getWidthAfterPointerMoved(
+    widthAtStart: PixelWidth,
+    pointerPositionAtStart: PixelPosition,
+    pointerPositionNow: PixelPosition,
+): PixelWidth {
+    return toPixelWidth(widthAtStart + (pointerPositionNow - pointerPositionAtStart));
+}
+
+/**
+ * The width, brought back within two limits: never narrower than the narrowest allowed, never wider than
+ * the widest allowed. When the two limits can't both be kept (the widest allowed is narrower than the
+ * narrowest allowed), the narrowest allowed wins.
+ */
+export function limitPixelWidth(width: PixelWidth, narrowestAllowed: PixelWidth, widestAllowed: PixelWidth): PixelWidth {
+    return toPixelWidth(Math.max(narrowestAllowed, Math.min(width, widestAllowed)));
+}
+
+/** How many percent of `wholeWidth` the `partWidth` is, rounded to a whole number: 33 for a third. */
+export function getPercentageOfPixelWidth(partWidth: PixelWidth, wholeWidth: PixelWidth): number {
+    return Math.round(partWidth / wholeWidth * 100);
 }

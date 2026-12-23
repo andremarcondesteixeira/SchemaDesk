@@ -68,7 +68,7 @@ export function applicationView(state: ApplicationState, dispatchAction: Dispatc
  *
  * The state holds the widths that the panels have on screen, and they are only known by measuring
  * the panels in the page. So the panels are drawn empty first, and measured, and the first state is made
- * with what was measured (see `measureWidthsOfEmptyPanels` in src/services/panel-width-measurement.ts).
+ * with what was measured (see `startApplication` in src/start-application.ts).
  * What a panel contains does not change how wide it is, so the empty panels are as wide as the full ones.
  *
  * The page rendering service draws the real page into these same elements right after.

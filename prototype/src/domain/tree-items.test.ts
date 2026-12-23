@@ -4,17 +4,35 @@
 import { describe, expect, it } from 'vitest';
 import {
     buildTreeItemsById, entryToBuild, folderToBuild, getIdOfEntryNamed, getIdOfFolderNamed, getIdOfTreeItemNamed,
-    getNamesInTree, getNamesOfTreeItems, getTreeItemNamed, toTreeItemName,
+    getNamesInTree, getNamesOfTreeItems, getNumberOfTreeItemCreatedAtPosition, getTreeItemNamed, toTreeItemName,
 } from './build-tree-items-for-tests';
 import {
-    addOrReplaceTreeItem, canTreeItemMoveToFolder, closeFolder, createNewTreeItem, discardUnsavedChangesOfEntry,
-    expandFoldersAroundTreeItem, getAccessibleTreeItemName, getDestinationFolderId, getEntryById, getFolderContents,
-    getNameAlreadyExistsMessage, getReasonTreeItemCannotMoveToFolder, getTreeItemById, getVisibleTreeItemsFromTopToBottom,
-    hasUnsavedChanges, isEntryRemovedWhenItsTabCloses, isNameUsedInFolder, isTreeItemInsideOrSameAs, moveTreeItemToFolder,
-    NO_TAB, NO_TREE_ITEMS, openFolder, parseNameOfNewTreeItem, removeTreeItemAndItsContents, ROOT_FOLDER, type SaveState,
+    addOrReplaceTreeItem, canTreeItemMoveToFolder, collapseFolder, createNewTreeItem, discardUnsavedChangesOfEntry,
+    expandFolder, expandFoldersAroundTreeItem, FIRST_TREE_ITEM_NUMBER, getAccessibleTreeItemName, getDestinationFolderId,
+    getEntryById, getFolderContents, getFolderName, getNameAlreadyExistsMessage, getReasonTreeItemCannotMoveToFolder,
+    getTreeItemById, getTreeItemNumberAfter, getVisibleTreeItemsFromTopToBottom, hasUnsavedChanges,
+    isEntryRemovedWhenItsTabCloses, isNameUsedInFolder, isTreeItemInsideOrSameAs, moveTreeItemToFolder,
+    NO_TAB, NO_TREE_ITEMS, parseNameOfNewTreeItem, removeTreeItemAndItsContents, ROOT_FOLDER,
+    type ParentFolderId, type SaveState, type TreeItemId, type TreeItemsById,
 } from './tree-items';
 
-// The tree that most tests use. Every folder is closed.
+/**
+ * The tree items after a move that the test knows to be allowed.
+ * Throws, with the reason that the domain gave, when the move was refused.
+ */
+function getTreeItemsAfterAllowedMove(
+    treeItemsById: TreeItemsById,
+    treeItemId: TreeItemId,
+    destinationFolderId: ParentFolderId,
+): TreeItemsById {
+    const moveResult = moveTreeItemToFolder(treeItemsById, treeItemId, destinationFolderId);
+    if (moveResult.outcome === 'refused') {
+        throw new Error(`The test expects the move of ${treeItemId} to be allowed, and it was refused: ${moveResult.reason}.`);
+    }
+    return moveResult.treeItemsById;
+}
+
+// The tree that most tests use. Every folder is collapsed.
 //
 // Outer
 // ├─ Inner
@@ -98,19 +116,19 @@ describe('getFolderContents', () => {
 });
 
 describe('getVisibleTreeItemsFromTopToBottom', () => {
-    it('leaves out what is inside a closed folder', () => {
+    it('leaves out what is inside a collapsed folder', () => {
         expect(getNamesOfTreeItems(getVisibleTreeItemsFromTopToBottom(NESTED_TREE_ITEMS))).toEqual(['Other', 'Outer', 'Root item']);
     });
 
-    it('lists what is inside an open folder right after it, at every level', () => {
-        const withOuterAndInnerOpen = openFolder(openFolder(NESTED_TREE_ITEMS, ID_OF_OUTER), ID_OF_INNER);
-        expect(getNamesOfTreeItems(getVisibleTreeItemsFromTopToBottom(withOuterAndInnerOpen)))
+    it('lists what is inside an expanded folder right after it, at every level', () => {
+        const withOuterAndInnerExpanded = expandFolder(expandFolder(NESTED_TREE_ITEMS, ID_OF_OUTER), ID_OF_INNER);
+        expect(getNamesOfTreeItems(getVisibleTreeItemsFromTopToBottom(withOuterAndInnerExpanded)))
             .toEqual(['Other', 'Outer', 'Inner', 'Deep', 'Nested', 'Root item']);
     });
 
-    it('keeps an open folder inside a closed one hidden', () => {
-        const withOnlyInnerOpen = openFolder(NESTED_TREE_ITEMS, ID_OF_INNER);
-        expect(getNamesOfTreeItems(getVisibleTreeItemsFromTopToBottom(withOnlyInnerOpen))).toEqual(['Other', 'Outer', 'Root item']);
+    it('keeps an expanded folder inside a collapsed one hidden', () => {
+        const withOnlyInnerExpanded = expandFolder(NESTED_TREE_ITEMS, ID_OF_INNER);
+        expect(getNamesOfTreeItems(getVisibleTreeItemsFromTopToBottom(withOnlyInnerExpanded))).toEqual(['Other', 'Outer', 'Root item']);
     });
 });
 
@@ -210,32 +228,51 @@ describe('getReasonTreeItemCannotMoveToFolder', () => {
     });
 });
 
+describe('the numbers of the tree items', () => {
+    it('start at 1, and each one after is one more', () => {
+        expect(FIRST_TREE_ITEM_NUMBER).toBe(1);
+        expect(getTreeItemNumberAfter(FIRST_TREE_ITEM_NUMBER)).toBe(2);
+        expect(getTreeItemNumberAfter(getTreeItemNumberAfter(FIRST_TREE_ITEM_NUMBER))).toBe(3);
+    });
+});
+
 describe('createNewTreeItem', () => {
     it('creates an entry that was never saved and has no tab, with an id made of its number', () => {
-        expect(createNewTreeItem(1, 'composite', toTreeItemName('Order'), ID_OF_OUTER)).toEqual(
+        expect(createNewTreeItem(FIRST_TREE_ITEM_NUMBER, 'composite', toTreeItemName('Order'), ID_OF_OUTER)).toEqual(
             { id: 'entry-1', name: 'Order', parentFolderId: ID_OF_OUTER, kind: 'composite', saveState: 'new', tab: NO_TAB });
     });
 
-    it('creates a folder that is closed, and has no save state', () => {
-        expect(createNewTreeItem(2, 'folder', toTreeItemName('Sales'), ROOT_FOLDER))
+    it('creates a folder that is collapsed, and has no save state', () => {
+        expect(createNewTreeItem(getTreeItemNumberAfter(FIRST_TREE_ITEM_NUMBER), 'folder', toTreeItemName('Sales'), ROOT_FOLDER))
             .toEqual({ id: 'folder-2', name: 'Sales', parentFolderId: ROOT_FOLDER, kind: 'folder', isExpanded: false });
     });
 });
 
+describe('getFolderName', () => {
+    it('gives the name of a folder, and the name of the layer for the root folder', () => {
+        expect(getFolderName(NESTED_TREE_ITEMS, 'Schema', ID_OF_OUTER)).toBe('Outer');
+        expect(getFolderName(NESTED_TREE_ITEMS, 'Schema', ROOT_FOLDER)).toBe('Schema');
+        expect(getFolderName(NESTED_TREE_ITEMS, 'Data', ROOT_FOLDER)).toBe('Data');
+    });
+});
+
 describe('the functions that change the tree items', () => {
+    // NESTED_TREE_ITEMS has six tree items, numbered 1 to 6
+    const NUMBER_OF_NEXT_TREE_ITEM = getNumberOfTreeItemCreatedAtPosition(7);
+
     it('never touch the tree items they are given', () => {
         const treeItemsBefore = structuredClone(NESTED_TREE_ITEMS);
-        addOrReplaceTreeItem(NESTED_TREE_ITEMS, createNewTreeItem(7, 'composite', toTreeItemName('New'), ROOT_FOLDER));
+        addOrReplaceTreeItem(NESTED_TREE_ITEMS, createNewTreeItem(NUMBER_OF_NEXT_TREE_ITEM, 'composite', toTreeItemName('New'), ROOT_FOLDER));
         removeTreeItemAndItsContents(NESTED_TREE_ITEMS, ID_OF_OUTER);
         discardUnsavedChangesOfEntry(NESTED_TREE_ITEMS, ID_OF_DEEP);
         moveTreeItemToFolder(NESTED_TREE_ITEMS, ID_OF_ROOT_ITEM, ID_OF_OTHER);
-        openFolder(NESTED_TREE_ITEMS, ID_OF_OUTER);
+        expandFolder(NESTED_TREE_ITEMS, ID_OF_OUTER);
         expandFoldersAroundTreeItem(NESTED_TREE_ITEMS, ID_OF_DEEP);
         expect(NESTED_TREE_ITEMS).toEqual(treeItemsBefore);
     });
 
     it('addOrReplaceTreeItem adds a tree item, or replaces the one with the same id', () => {
-        const newEntry = createNewTreeItem(7, 'composite', toTreeItemName('New'), ID_OF_OTHER);
+        const newEntry = createNewTreeItem(NUMBER_OF_NEXT_TREE_ITEM, 'composite', toTreeItemName('New'), ID_OF_OTHER);
         expect(getTreeItemById(addOrReplaceTreeItem(NESTED_TREE_ITEMS, newEntry), newEntry.id).parentFolderId).toBe(ID_OF_OTHER);
 
         const rootItemPutInOther = { ...getTreeItemById(NESTED_TREE_ITEMS, ID_OF_ROOT_ITEM), parentFolderId: ID_OF_OTHER };
@@ -254,31 +291,47 @@ describe('the functions that change the tree items', () => {
     });
 
     it('moveTreeItemToFolder puts the tree item in the folder, and a folder takes what it contains along', () => {
-        const withOuterMoved = moveTreeItemToFolder(NESTED_TREE_ITEMS, ID_OF_OUTER, ID_OF_OTHER);
+        const withOuterMoved = getTreeItemsAfterAllowedMove(NESTED_TREE_ITEMS, ID_OF_OUTER, ID_OF_OTHER);
         expect(getTreeItemById(withOuterMoved, ID_OF_OUTER).parentFolderId).toBe(ID_OF_OTHER);
         expect(getTreeItemById(withOuterMoved, ID_OF_INNER).parentFolderId).toBe(ID_OF_OUTER);
 
-        const withDeepMovedToRootFolder = moveTreeItemToFolder(NESTED_TREE_ITEMS, ID_OF_DEEP, ROOT_FOLDER);
+        const withDeepMovedToRootFolder = getTreeItemsAfterAllowedMove(NESTED_TREE_ITEMS, ID_OF_DEEP, ROOT_FOLDER);
         expect(getTreeItemById(withDeepMovedToRootFolder, ID_OF_DEEP).parentFolderId).toBe(ROOT_FOLDER);
     });
 
-    it('openFolder opens a folder, and closeFolder closes it again', () => {
-        const withOuterOpen = openFolder(NESTED_TREE_ITEMS, ID_OF_OUTER);
-        expect(getTreeItemById(withOuterOpen, ID_OF_OUTER)).toMatchObject({ isExpanded: true });
-        expect(getTreeItemById(closeFolder(withOuterOpen, ID_OF_OUTER), ID_OF_OUTER)).toMatchObject({ isExpanded: false });
+    it('moveTreeItemToFolder applies the rules itself: a move that is not allowed is refused, with the reason', () => {
+        // The tree item is in that folder already
+        expect(moveTreeItemToFolder(NESTED_TREE_ITEMS, ID_OF_DEEP, ID_OF_INNER))
+            .toEqual({ outcome: 'refused', reason: 'already-in-that-folder' });
+        // A folder can't go into itself, or into a folder inside it
+        expect(moveTreeItemToFolder(NESTED_TREE_ITEMS, ID_OF_OUTER, ID_OF_OUTER))
+            .toEqual({ outcome: 'refused', reason: 'folder-into-itself' });
+        expect(moveTreeItemToFolder(NESTED_TREE_ITEMS, ID_OF_OUTER, ID_OF_INNER))
+            .toEqual({ outcome: 'refused', reason: 'folder-into-itself' });
+        // The folder already has a tree item of that name
+        const withAnotherDeepInRootFolder = addOrReplaceTreeItem(
+            NESTED_TREE_ITEMS, createNewTreeItem(NUMBER_OF_NEXT_TREE_ITEM, 'composite', toTreeItemName('Deep'), ROOT_FOLDER));
+        expect(moveTreeItemToFolder(withAnotherDeepInRootFolder, ID_OF_DEEP, ROOT_FOLDER))
+            .toEqual({ outcome: 'refused', reason: 'name-already-exists' });
     });
 
-    it('openFolder and closeFolder return the same tree items when there is nothing to change', () => {
-        expect(openFolder(NESTED_TREE_ITEMS, ROOT_FOLDER)).toBe(NESTED_TREE_ITEMS); // the root folder is always open
-        expect(openFolder(NESTED_TREE_ITEMS, 'folder-99')).toBe(NESTED_TREE_ITEMS); // the tree has no such folder
-        expect(closeFolder(NESTED_TREE_ITEMS, ID_OF_OUTER)).toBe(NESTED_TREE_ITEMS); // closed already
-        expect(closeFolder(NESTED_TREE_ITEMS, 'folder-99')).toBe(NESTED_TREE_ITEMS);
-
-        const withOuterOpen = openFolder(NESTED_TREE_ITEMS, ID_OF_OUTER);
-        expect(openFolder(withOuterOpen, ID_OF_OUTER)).toBe(withOuterOpen); // open already
+    it('expandFolder expands a folder, and collapseFolder collapses it again', () => {
+        const withOuterExpanded = expandFolder(NESTED_TREE_ITEMS, ID_OF_OUTER);
+        expect(getTreeItemById(withOuterExpanded, ID_OF_OUTER)).toMatchObject({ isExpanded: true });
+        expect(getTreeItemById(collapseFolder(withOuterExpanded, ID_OF_OUTER), ID_OF_OUTER)).toMatchObject({ isExpanded: false });
     });
 
-    it('expandFoldersAroundTreeItem opens every folder around the tree item, and no other', () => {
+    it('expandFolder and collapseFolder return the same tree items when there is nothing to change', () => {
+        expect(expandFolder(NESTED_TREE_ITEMS, ROOT_FOLDER)).toBe(NESTED_TREE_ITEMS); // the root folder is always expanded
+        expect(expandFolder(NESTED_TREE_ITEMS, 'folder-99')).toBe(NESTED_TREE_ITEMS); // the tree has no such folder
+        expect(collapseFolder(NESTED_TREE_ITEMS, ID_OF_OUTER)).toBe(NESTED_TREE_ITEMS); // collapsed already
+        expect(collapseFolder(NESTED_TREE_ITEMS, 'folder-99')).toBe(NESTED_TREE_ITEMS);
+
+        const withOuterExpanded = expandFolder(NESTED_TREE_ITEMS, ID_OF_OUTER);
+        expect(expandFolder(withOuterExpanded, ID_OF_OUTER)).toBe(withOuterExpanded); // expanded already
+    });
+
+    it('expandFoldersAroundTreeItem expands every folder around the tree item, and no other', () => {
         const withDeepRevealed = expandFoldersAroundTreeItem(NESTED_TREE_ITEMS, ID_OF_DEEP);
         expect(getNamesOfTreeItems(getVisibleTreeItemsFromTopToBottom(withDeepRevealed)))
             .toEqual(['Other', 'Outer', 'Inner', 'Deep', 'Nested', 'Root item']);
@@ -290,28 +343,33 @@ describe('discardUnsavedChangesOfEntry and isEntryRemovedWhenItsTabCloses', () =
     const discardUnsavedChangesOfOnlyEntry = (saveState: SaveState) => {
         const treeItemsBefore = buildTreeItemsById(entryToBuild('Order', null, saveState));
         const idOfOrder = getIdOfEntryNamed(treeItemsBefore, 'Order');
+        const discardResult = discardUnsavedChangesOfEntry(treeItemsBefore, idOfOrder);
         return {
             treeItemsBefore,
-            treeItemsAfter: discardUnsavedChangesOfEntry(treeItemsBefore, idOfOrder),
+            treeItemsAfter: discardResult.treeItemsById,
+            entryAfterwards: discardResult.entryAfterwards,
             isRemovedWhenItsTabCloses: isEntryRemovedWhenItsTabCloses(getEntryById(treeItemsBefore, idOfOrder)),
         };
     };
 
-    it('remove an entry that was never saved', () => {
-        const { treeItemsAfter, isRemovedWhenItsTabCloses } = discardUnsavedChangesOfOnlyEntry('new');
+    it('remove an entry that was never saved, and say that it was removed', () => {
+        const { treeItemsAfter, entryAfterwards, isRemovedWhenItsTabCloses } = discardUnsavedChangesOfOnlyEntry('new');
         expect(getNamesInTree(treeItemsAfter)).toEqual([]);
+        expect(entryAfterwards).toBe('removed-from-tree');
         expect(isRemovedWhenItsTabCloses).toBe(true);
     });
 
-    it('keep an entry that was saved and then modified, as it was saved', () => {
-        const { treeItemsAfter, isRemovedWhenItsTabCloses } = discardUnsavedChangesOfOnlyEntry('modified');
+    it('keep an entry that was saved and then modified, as it was saved, and say that it is still there', () => {
+        const { treeItemsAfter, entryAfterwards, isRemovedWhenItsTabCloses } = discardUnsavedChangesOfOnlyEntry('modified');
         expect(getTreeItemNamed(treeItemsAfter, 'Order')).toMatchObject({ saveState: 'saved' });
+        expect(entryAfterwards).toBe('still-in-tree');
         expect(isRemovedWhenItsTabCloses).toBe(false);
     });
 
     it('return the same tree items for an entry that has nothing to save', () => {
-        const { treeItemsBefore, treeItemsAfter, isRemovedWhenItsTabCloses } = discardUnsavedChangesOfOnlyEntry('saved');
+        const { treeItemsBefore, treeItemsAfter, entryAfterwards, isRemovedWhenItsTabCloses } = discardUnsavedChangesOfOnlyEntry('saved');
         expect(treeItemsAfter).toBe(treeItemsBefore);
+        expect(entryAfterwards).toBe('still-in-tree');
         expect(isRemovedWhenItsTabCloses).toBe(false);
     });
 });

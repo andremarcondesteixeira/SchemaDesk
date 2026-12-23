@@ -19,8 +19,10 @@ import { LAYERS, type Layer } from '../../domain/layers';
 import type { TabNavigationDirection } from '../actions';
 import type { ApplicationState } from '../application-state';
 import { getEntryTabId, NO_ENTRY_OPEN_MESSAGE_ID } from '../focus-request-element-ids';
-import { getNextTabNumber, getOpenEntries, getOpenEntryOfSelectedTab } from '../state-selectors';
-import { announce, changeTreeState, requestFocusOnElement } from './common-state-changes';
+import { getNextTabSelectionNumber, getOpenEntries, getOpenEntryOfSelectedTab, type OpenEntry } from '../state-selectors';
+import { announce } from './announcements';
+import { requestFocusOnElement } from './focus-requests';
+import { changeTreeState } from './tree-state-changes';
 
 /**
  * Handles a click on the tab of an open entry: the tab becomes the selected one.
@@ -44,14 +46,15 @@ export function selectEntryTab(state: ApplicationState, entryId: EntryId): Appli
  * @param layer the layer whose tree has the entry.
  */
 export function showEntryInSelectedTab(state: ApplicationState, layer: Layer, entryId: EntryId): ApplicationState {
-    const treeItemsById = selectTabOfEntry(state.treeByLayer[layer].treeItemsById, entryId, getNextTabNumber(state.treeByLayer));
+    const treeItemsById =
+        selectTabOfEntry(state.treeByLayer[layer].treeItemsById, entryId, getNextTabSelectionNumber(state.treeByLayer));
     return makeTreesFollowSelectedTab(changeTreeState(state, layer, { treeItemsById }));
 }
 
 /**
  * Makes the trees follow the selected tab, so that the user always sees where the open entry is:
  *
- *   - the tree that has the entry of the selected tab highlights it, and opens the folders around it;
+ *   - the tree that has the entry of the selected tab highlights it, and expands the folders around it;
  *   - the other tree highlights nothing;
  *   - when no tab is open, neither tree highlights anything.
  */
@@ -128,12 +131,9 @@ export function closeEntryTab(state: ApplicationState, closedEntryId: EntryId): 
     const remainingOpenEntries = openEntries.filter(openEntry => openEntry !== closedOpenEntry);
     const neighborOpenEntry = remainingOpenEntries[indexOfClosedTab] ?? remainingOpenEntries[indexOfClosedTab - 1];
 
-    let stateWithTabSelected = stateWithTabClosed;
-    if (closedOpenEntry.tabSelection === 'selected') {
-        stateWithTabSelected = neighborOpenEntry
-            ? showEntryInSelectedTab(stateWithTabClosed, neighborOpenEntry.layer, neighborOpenEntry.entry.id)
-            : makeTreesFollowSelectedTab(stateWithTabClosed); // no tab is left: nothing is highlighted any more
-    }
+    const stateWithTabSelected = closedOpenEntry.tabSelection === 'selected'
+        ? selectNeighborOfClosedTab(stateWithTabClosed, neighborOpenEntry)
+        : stateWithTabClosed; // another tab was the selected one: it stays selected
     const stateWithoutUnsavedChanges =
         discardUnsavedChangesOfClosedEntry(stateWithTabSelected, layerOfClosedEntry, closedEntryId);
 
@@ -145,11 +145,24 @@ export function closeEntryTab(state: ApplicationState, closedEntryId: EntryId): 
 }
 
 /**
+ * Selects the tab next to the selected tab that has just closed, so that a tab is selected while any is open.
+ *
+ * @param neighborOpenEntry the open entry of the tab next to the closed one, or `undefined` when the closed
+ *                          tab was the only one. No tab is left then, and the trees highlight nothing any more.
+ */
+function selectNeighborOfClosedTab(stateWithTabClosed: ApplicationState, neighborOpenEntry: OpenEntry | undefined): ApplicationState {
+    return neighborOpenEntry
+        ? showEntryInSelectedTab(stateWithTabClosed, neighborOpenEntry.layer, neighborOpenEntry.entry.id)
+        : makeTreesFollowSelectedTab(stateWithTabClosed);
+}
+
+/**
  * Throws away what was not saved in an entry whose tab has just closed.
  *
  * WHAT that does to the entry is a rule about tree items, so it is not written here: the domain's
  * `discardUnsavedChangesOfEntry` (src/domain/tree-items.ts) removes an entry that was never saved,
- * and puts a modified one back as it was saved.
+ * and puts a modified one back as it was saved. It says which of the two it did, so this function
+ * does not look in the tree to find out.
  *
  * What is decided here is what the page does afterwards, when the entry was removed:
  *   - the entry can no longer be the current tree item or the cut item of its tree;
@@ -162,10 +175,9 @@ export function closeEntryTab(state: ApplicationState, closedEntryId: EntryId): 
 function discardUnsavedChangesOfClosedEntry(state: ApplicationState, layer: Layer, entryId: EntryId): ApplicationState {
     const treeState = state.treeByLayer[layer];
     const entry = getEntryById(treeState.treeItemsById, entryId);
-    const treeItemsById = discardUnsavedChangesOfEntry(treeState.treeItemsById, entryId);
+    const { treeItemsById, entryAfterwards } = discardUnsavedChangesOfEntry(treeState.treeItemsById, entryId);
 
-    const wasEntryRemoved = treeItemsById[entryId] === undefined;
-    if (!wasEntryRemoved) {
+    if (entryAfterwards === 'still-in-tree') {
         return changeTreeState(state, layer, { treeItemsById });
     }
     const stateWithoutEntry = changeTreeState(state, layer, {

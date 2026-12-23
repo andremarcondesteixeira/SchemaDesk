@@ -6,7 +6,8 @@
  * `getIdOfTreeItemNamed` and its two siblings turn a name into the id that a function under test asks for.
  *
  * The trees are built with the domain's own functions (`parseTypedName`, `createNewTreeItem`,
- * `addOrReplaceTreeItem`), so a test can't start from a tree item that the application could not have made.
+ * `addOrReplaceTreeItem`, `getTreeItemNumberAfter`), so a test can't start from a tree item that the
+ * application could not have made.
  * There is one exception: nothing can be saved in the prototype yet, so a save state other than 'new'
  * is written into the entry after it is created.
  *
@@ -14,8 +15,9 @@
  */
 import { parseTypedName, type TreeItemName } from './tree-item-names';
 import {
-    addOrReplaceTreeItem, createNewTreeItem, isEntry, isFolder, NO_TREE_ITEMS, ROOT_FOLDER,
-    type EntryId, type FolderId, type SaveState, type TreeItem, type TreeItemId, type TreeItemsById,
+    addOrReplaceTreeItem, createNewTreeItem, FIRST_TREE_ITEM_NUMBER, getTreeItemNumberAfter, isEntry, isFolder, NO_TREE_ITEMS,
+    ROOT_FOLDER,
+    type EntryId, type FolderId, type SaveState, type TreeItem, type TreeItemId, type TreeItemNumber, type TreeItemsById,
 } from './tree-items';
 
 /** The name that a text is, for a text that the test knows to be a name. Throws when it is not one. */
@@ -25,6 +27,14 @@ export function toTreeItemName(text: string): TreeItemName {
         throw new Error(`The test uses "${text}" as the name of a tree item, and it is not one: ${parsingResult.errorMessage}`);
     }
     return parsingResult.name;
+}
+
+/**
+ * The number of the tree item that is created at this position: 1 for the first, 2 for the second.
+ * It is counted the way the application counts, from the first number on, so the test needs no cast.
+ */
+export function getNumberOfTreeItemCreatedAtPosition(position: number): TreeItemNumber {
+    return position <= 1 ? FIRST_TREE_ITEM_NUMBER : getTreeItemNumberAfter(getNumberOfTreeItemCreatedAtPosition(position - 1));
 }
 
 /** A tree item for a test to build: what it is, its name, and the name of the folder it is in. */
@@ -37,7 +47,7 @@ export interface TreeItemToBuild {
     readonly saveState: SaveState;
 }
 
-/** A closed folder to build. @param nameOfParentFolder the folder it is in; left out, it is directly in the root folder. */
+/** A collapsed folder to build. @param nameOfParentFolder the folder it is in; left out, it is directly in the root folder. */
 export function folderToBuild(name: string, nameOfParentFolder: string | null = null): TreeItemToBuild {
     return { kind: 'folder', name, nameOfParentFolder, saveState: 'new' };
 }
@@ -56,7 +66,8 @@ export function buildTreeItemsById(...treeItemsToBuild: readonly TreeItemToBuild
         const parentFolderId = treeItemToBuild.nameOfParentFolder === null
             ? ROOT_FOLDER
             : getIdOfFolderNamed(treeItemsById, treeItemToBuild.nameOfParentFolder);
-        const newTreeItem = createNewTreeItem(index + 1, treeItemToBuild.kind, toTreeItemName(treeItemToBuild.name), parentFolderId);
+        const newTreeItem = createNewTreeItem(
+            getNumberOfTreeItemCreatedAtPosition(index + 1), treeItemToBuild.kind, toTreeItemName(treeItemToBuild.name), parentFolderId);
         return addOrReplaceTreeItem(
             treeItemsById,
             isEntry(newTreeItem) ? { ...newTreeItem, saveState: treeItemToBuild.saveState } : newTreeItem,

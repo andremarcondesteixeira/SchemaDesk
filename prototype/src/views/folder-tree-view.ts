@@ -1,5 +1,5 @@
 /**
- * The view of a layer's tree: the list of the layer's tree items, with folders that open and close.
+ * The view of a layer's tree: the list of the layer's tree items, with folders that expand and collapse.
  *
  * Both layers are drawn by this same view, so the two trees look and behave the same.
  *
@@ -9,7 +9,7 @@
  *       <ul role="tree">                           the tree itself                    on the tree's empty space
  *         <li role="treeitem">                     one tree item
  *           <div class="folder-tree--row">         its row: chevron, icon, name, unsaved dot
- *           <ul role="group">                      for an open folder: what it contains, the same way
+ *           <ul role="group">                      for an expanded folder: what it contains, the same way
  *
  * In every folder, the folders come first and the entries after, each group sorted by name.
  *
@@ -36,7 +36,7 @@ import {
 import { LAYER_DEFINITIONS, type Layer } from '../domain/layers';
 import type { DispatchAction, PlaceWhereTreeItemDragEnded, TreeNavigationDirection } from '../state/actions';
 import type { NewTreeItemBeingNamed, RefusedDrop, TreeState } from '../state/application-state';
-import { getNewTreeItemNameInputId } from '../state/focus-request-element-ids';
+import { getNewTreeItemNameInputId, type NewTreeItemNameInputId } from '../state/focus-request-element-ids';
 import {
     getDropTargetFolderId, getIdOfTreeItemReachableWithTabKey, getRefusedDropToShow, type NO_DROP_TARGET,
 } from '../state/state-selectors';
@@ -48,13 +48,31 @@ import { iconView, unsavedChangesIndicatorView } from './icon-views';
 // (Two ids are not here, because the update functions ask for the keyboard focus on their elements:
 // the id of the name input is in src/state/focus-request-element-ids.ts, and the id of a tree item's element
 // is the tree item's own id, with no function to build it. That file says why.)
+//
+// Each id has a type that says how it is written, as the ids of that file have: a function that takes
+// the id of one of these elements then can't be handed the id of another, or a text typed by hand.
 // ---------------------------------------------------------------------------------------------------------------------
+
+/** The id of the element around a layer's tree: "Schema-Tree". */
+type FolderTreeId = `${Layer}-Tree`;
+
+/** The id of the message under the name input: "Schema-Tree-new-tree-item-error". */
+type NewTreeItemNameErrorId = `${NewTreeItemNameInputId}-error`;
+
+/** The id of the row that holds the name input: "Schema-Tree-new-tree-item-composite-row". */
+type NewTreeItemNameInputRowId = `${NewTreeItemNameInputId}-${TreeItemKind}-row`;
+
+/** The id of the explanation of a refused drop: "Schema-Refused-Drop-Explanation". */
+type RefusedDropExplanationId = `${Layer}-Refused-Drop-Explanation`;
+
+/** The id of the line that reminds the user that a tree item is cut: "Schema-Cut-Tree-Item-Reminder". */
+type CutTreeItemReminderId = `${Layer}-Cut-Tree-Item-Reminder`;
 
 /**
  * The id of the element around a layer's tree, which also holds the tree's messages: "Schema-Tree".
  * A row uses it to find the tree in the page when a drag ends, to know whether the pointer is over the tree.
  */
-export function getFolderTreeId(layer: Layer): string {
+export function getFolderTreeId(layer: Layer): FolderTreeId {
     return `${layer}-Tree`;
 }
 
@@ -63,7 +81,7 @@ export function getFolderTreeId(layer: Layer): string {
  * The input refers to the message by it (`aria-describedby`), so that a screen reader reads the message
  * as the input's description.
  */
-function getNewTreeItemNameErrorId(layer: Layer): string {
+function getNewTreeItemNameErrorId(layer: Layer): NewTreeItemNameErrorId {
     return `${getNewTreeItemNameInputId(layer)}-error`;
 }
 
@@ -74,7 +92,7 @@ function getNewTreeItemNameErrorId(layer: Layer): string {
  * is kept in the page, with whatever was typed in it. When the user presses another "+" button while naming,
  * the row gets another id, so it is a new element, and its input starts empty.
  */
-function getNewTreeItemNameInputRowId(layer: Layer, treeItemKind: TreeItemKind): string {
+function getNewTreeItemNameInputRowId(layer: Layer, treeItemKind: TreeItemKind): NewTreeItemNameInputRowId {
     return `${getNewTreeItemNameInputId(layer)}-${treeItemKind}-row`;
 }
 
@@ -82,7 +100,7 @@ function getNewTreeItemNameInputRowId(layer: Layer, treeItemKind: TreeItemKind):
  * The id of the explanation of a refused drop, in a layer's tree: "Schema-Refused-Drop-Explanation".
  * A tree shows one at most. See `refusedDropExplanationView` for why it needs an id.
  */
-function getRefusedDropExplanationId(layer: Layer): string {
+function getRefusedDropExplanationId(layer: Layer): RefusedDropExplanationId {
     return `${layer}-Refused-Drop-Explanation`;
 }
 
@@ -91,7 +109,7 @@ function getRefusedDropExplanationId(layer: Layer): string {
  * It has an id for the same reason as the explanation of a refused drop: it comes and goes next to
  * elements that stay.
  */
-function getCutTreeItemReminderId(layer: Layer): string {
+function getCutTreeItemReminderId(layer: Layer): CutTreeItemReminderId {
     return `${layer}-Cut-Tree-Item-Reminder`;
 }
 
@@ -216,7 +234,7 @@ function cutTreeItemReminderView({ treeState, layer }: FolderTreeViewContext): E
 
 /**
  * What is shown directly inside one folder (the root folder included), in order:
- * the folders, then the entries. Each folder draws its own contents in turn, if it is open.
+ * the folders, then the entries. Each folder draws its own contents in turn, if it is expanded.
  *
  * If a new tree item is being named in this folder, its input row is among them, at the place where an item
  * of that kind goes: a new folder's input comes before the folders, any other input right after them,
@@ -230,7 +248,7 @@ function folderContentsViews(parentFolderId: ParentFolderId, context: FolderTree
     const isNamingNewFolderHere = newTreeItemBeingNamedHere?.treeItemKind === 'folder';
     const isNamingNewEntryHere = newTreeItemBeingNamedHere !== null && !isNamingNewFolderHere;
 
-    // An open folder with nothing in it says so, or it would look just like a closed one
+    // An expanded folder with nothing in it says so, or it would look just like a collapsed one
     const isEmptyFolder = parentFolderId !== ROOT_FOLDER
         && folders.length === 0 && entries.length === 0 && newTreeItemBeingNamedHere === null;
 
@@ -249,7 +267,7 @@ function folderContentsViews(parentFolderId: ParentFolderId, context: FolderTree
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * One tree item of the tree: its row, and for an open folder, everything the folder contains.
+ * One tree item of the tree: its row, and for an expanded folder, everything the folder contains.
  *
  * The <li> is the "tree item" for assistive technology and for the keyboard: it is what takes the focus.
  * The row inside it is what the mouse clicks and drags.
@@ -308,7 +326,7 @@ function treeItemView(treeItem: TreeItem, context: FolderTreeViewContext): HTMLE
             } else if (key === 'Enter' || key === ' ') {
                 event.preventDefault(); // Space would scroll the page
                 // Only on the press itself, not on the repeats that the keyboard sends while the key is held:
-                // each repeat would open and close the folder again
+                // each repeat would expand and collapse the folder again
                 if (!event.repeat) {
                     dispatchAction({ type: 'activateTreeItem', layer, treeItemId: treeItem.id });
                 }
@@ -322,7 +340,7 @@ function treeItemView(treeItem: TreeItem, context: FolderTreeViewContext): HTMLE
     },
         treeItemRowView(treeItem, context),
         dropRefusedByThisTreeItem && refusedDropExplanationView(dropRefusedByThisTreeItem.explanation, layer),
-        // What an open folder contains is a list inside the folder's own <li>.
+        // What an expanded folder contains is a list inside the folder's own <li>.
         // The stylesheet indents that inner list, which is what draws the levels of the tree.
         isFolder(treeItem) && treeItem.isExpanded
             && htmlElement('ul', { role: 'group' }, folderContentsViews(treeItem.id, context)));
@@ -371,7 +389,7 @@ function handleKeyThatMovesTreeItem(
 }
 
 /**
- * The row of a tree item: for a folder, the chevron that shows whether it is open; then the icon of the item's
+ * The row of a tree item: for a folder, the chevron that shows whether it is expanded; then the icon of the item's
  * kind, the tree item's name, and a dot if the item has unsaved changes.
  *
  * The row, not the whole <li>, is what can be dragged. The browser draws a picture of the dragged element

@@ -6,8 +6,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TreeItemKindByLayer } from './domain/layers';
 import {
-    DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS,
-} from './services/state-following/folder-auto-opening-service';
+    DELAY_BEFORE_EXPANDING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS,
+} from './services/state-following/folder-auto-expanding-service';
 import { startApplication } from './start-application';
 import type { ApplicationStore } from './state/application-store';
 import { getAddTreeItemButtonId, getLayerTabId, getNewTreeItemNameInputId } from './state/focus-request-element-ids';
@@ -303,8 +303,8 @@ describe('a click in the tree', () => {
         expect(getTreeItem('Order').getAttribute('aria-selected')).toBe('false');
     });
 
-    it('on the "Empty" line of an open folder changes nothing', () => {
-        getTreeItemRow('Box').click(); // opens Box
+    it('on the "Empty" line of an expanded folder changes nothing', () => {
+        getTreeItemRow('Box').click(); // expands Box
         const stateBefore = store.getCurrentState();
         getElementBySelector('.folder-tree--empty-folder-message').click();
         expect(store.getCurrentState()).toBe(stateBefore);
@@ -347,12 +347,12 @@ describe('keys in the tree', () => {
 
     it('typed in the name input do not move through the tree', () => {
         addTreeItem('folder', 'Box');
-        getTreeItemRow('Box').click(); // opens Box, and new tree items go into it
+        getTreeItemRow('Box').click(); // expands Box, and new tree items go into it
         addTreeItem('composite', 'Inside');
         getAddTreeItemButton('composite').click(); // the input is inside Box now, next to Inside
         const stateBefore = store.getCurrentState();
 
-        expect(pressKey(getNameInput(), 'ArrowLeft')).toBe(false); // would close Box, if the tree took it
+        expect(pressKey(getNameInput(), 'ArrowLeft')).toBe(false); // would collapse Box, if the tree took it
         expect(pressKey(getNameInput(), 'ArrowDown')).toBe(false);
         expect(pressKey(getNameInput(), ' ')).toBe(false);
         expect(pressKey(getNameInput(), 'x', { ctrlKey: true })).toBe(false); // cuts the typed text, not Box
@@ -438,7 +438,7 @@ describe('moving a tree item with the keyboard', () => {
     });
 
     it('a folder that has a tree item of that name refuses the move, and says why under its row', () => {
-        getTreeItemRow('Box').click(); // opens Box, and the next tree item goes into it
+        getTreeItemRow('Box').click(); // expands Box, and the next tree item goes into it
         addTreeItem('composite', 'Order');
         const orderInRootFolder = getAllElementsBySelector('[role="tree"] > [role="treeitem"]')
             .find(treeItemElement => treeItemElement.getAttribute('aria-label') === 'Order, Composite, unsaved');
@@ -571,22 +571,22 @@ describe('leaving the name input', () => {
         expect(getNameInput().value).toBe('');
     });
 
-    it('with a click that closes the folder the input is in gives up the name too', () => {
+    it('with a click that collapses the folder the input is in gives up the name too', () => {
         vi.useFakeTimers();
         pressKey(getNameInput(), 'Escape');
         addTreeItem('folder', 'Box');
-        getTreeItemRow('Box').click(); // opens Box: the next tree item goes into it
+        getTreeItemRow('Box').click(); // expands Box: the next tree item goes into it
         getAddTreeItemButton('composite').click();
         expect(getTreeItem('Box').contains(getNameInput())).toBe(true);
 
         sendMouseEvent('mousedown');
         getTreeItem('Box').focus();
         sendMouseEvent('mouseup');
-        getTreeItemRow('Box').click(); // closes Box: the input leaves the page with what Box contains
+        getTreeItemRow('Box').click(); // collapses Box: the input leaves the page with what Box contains
         vi.runAllTimers();
         expect(store.getCurrentState().treeByLayer.Schema.newTreeItemBeingNamed).toBeNull();
 
-        getTreeItemRow('Box').click(); // opens Box again
+        getTreeItemRow('Box').click(); // expands Box again
         expect(findNameInput()).toBeNull();
     });
 
@@ -807,11 +807,11 @@ describe('dragging', () => {
     describe('onto a folder that has a tree item of that name', () => {
         const getRefusedDropExplanation = () => document.querySelector('.folder-tree--refused-drop-explanation');
 
-        // Box (open)
+        // Box (expanded)
         // └─ Order   <- the one that is dragged
         // Order
         beforeEach(() => {
-            getTreeItemRow('Box').click(); // opens Box, and the next tree item goes into it
+            getTreeItemRow('Box').click(); // expands Box, and the next tree item goes into it
             addTreeItem('composite', 'Order');
         });
         const getOrderInsideBox = () => getElementBySelector('[role="treeitem"]', getTreeItem('Box'));
@@ -850,7 +850,7 @@ describe('dragging', () => {
             expect(getRefusedDropExplanation()).not.toBeNull();
 
             // The user does something else, which changes nothing but takes the explanation away:
-            // the right arrow opens a folder, and this is an entry
+            // the right arrow expands a folder, and this is an entry
             pressKey(draggedTreeItem, 'ArrowRight');
             expect(getRefusedDropExplanation()).toBeNull();
             expect(document.activeElement).toBe(draggedTreeItem);
@@ -884,17 +884,17 @@ describe('dragging', () => {
         });
     });
 
-    describe('over a closed folder', () => {
-        const getMillisecondsBeforeFolderOpens = () => DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS;
+    describe('over a collapsed folder', () => {
+        const getMillisecondsBeforeFolderExpands = () => DELAY_BEFORE_EXPANDING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS;
 
         beforeEach(() => {
             vi.useFakeTimers();
         });
 
-        it('opens the folder that the tree item rests on for a moment', () => {
+        it('expands the folder that the tree item rests on for a moment', () => {
             sendDragEvent('dragstart', getTreeItemRow('Order'));
             sendDragEvent('dragover', getTreeItemRow('Box'));
-            vi.advanceTimersByTime(getMillisecondsBeforeFolderOpens() - 1);
+            vi.advanceTimersByTime(getMillisecondsBeforeFolderExpands() - 1);
             expect(getTreeItem('Box').getAttribute('aria-expanded')).toBe('false');
             vi.advanceTimersByTime(1);
             expect(getTreeItem('Box').getAttribute('aria-expanded')).toBe('true');
@@ -903,7 +903,7 @@ describe('dragging', () => {
         it('keeps counting while the pointer rests, whatever else changes', () => {
             sendDragEvent('dragstart', getTreeItemRow('Order'));
             sendDragEvent('dragover', getTreeItemRow('Box'));
-            vi.advanceTimersByTime(getMillisecondsBeforeFolderOpens() - 1);
+            vi.advanceTimersByTime(getMillisecondsBeforeFolderExpands() - 1);
             sendDragEvent('dragover', getTreeItemRow('Box')); // the browser repeats the event
             setPanelWidthsOnScreen(300, 700); // the window was resized, say
             tellObserversThatSizesChanged();
@@ -915,20 +915,20 @@ describe('dragging', () => {
             addTreeItem('folder', 'Crate');
             sendDragEvent('dragstart', getTreeItemRow('Order'));
             sendDragEvent('dragover', getTreeItemRow('Box'));
-            vi.advanceTimersByTime(getMillisecondsBeforeFolderOpens() - 1);
+            vi.advanceTimersByTime(getMillisecondsBeforeFolderExpands() - 1);
             sendDragEvent('dragover', getTreeItemRow('Crate'));
-            vi.advanceTimersByTime(getMillisecondsBeforeFolderOpens() - 1);
+            vi.advanceTimersByTime(getMillisecondsBeforeFolderExpands() - 1);
             expect(getTreeItem('Box').getAttribute('aria-expanded')).toBe('false');
             expect(getTreeItem('Crate').getAttribute('aria-expanded')).toBe('false');
             vi.advanceTimersByTime(1);
             expect(getTreeItem('Crate').getAttribute('aria-expanded')).toBe('true');
         });
 
-        it('does not open the folder once the pointer has left the tree', () => {
+        it('does not expand the folder once the pointer has left the tree', () => {
             sendDragEvent('dragstart', getTreeItemRow('Order'));
             sendDragEvent('dragover', getTreeItemRow('Box'));
             getSchemaTreeElement().dispatchEvent(new Event('dragleave', { bubbles: true }));
-            vi.advanceTimersByTime(getMillisecondsBeforeFolderOpens());
+            vi.advanceTimersByTime(getMillisecondsBeforeFolderExpands());
             expect(getTreeItem('Box').getAttribute('aria-expanded')).toBe('false');
         });
     });

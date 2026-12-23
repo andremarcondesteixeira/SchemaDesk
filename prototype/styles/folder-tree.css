@@ -5,7 +5,7 @@
     --nesting-indent-width: calc(var(--icon-size) + var(--space-extra-small));
     /*
      * Every row reserves this space on its left; only a folder fills it with its chevron, so all icons line up.
-     * Its width puts the chevron's center (the open chevron's tip) one nesting indent minus half an icon
+     * Its width puts the chevron's center (the tip of an expanded folder's chevron) one nesting indent minus half an icon
      * before its own icon, which is right below the center of its parent folder's icon.
      */
     --chevron-slot-width: calc(var(--nesting-indent-width) - var(--icon-size) / 2 + var(--chevron-width) / 2);

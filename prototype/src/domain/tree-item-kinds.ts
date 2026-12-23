@@ -4,7 +4,7 @@
  * Vocabulary used everywhere in the code:
  *
  *   - A TREE ITEM is anything shown as a row in a tree.
- *   - A FOLDER is a tree item that only organizes other items. It can be opened and closed.
+ *   - A FOLDER is a tree item that only organizes other items. It can be expanded and collapsed.
  *     It is never opened in a tab and has nothing to save.
  *   - An ENTRY is any tree item that is not a folder: a composite, an enumeration, a collection or a chart.
  *     An entry opens in a tab of the main panel, and can have unsaved changes.

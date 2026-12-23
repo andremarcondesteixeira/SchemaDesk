@@ -24,6 +24,8 @@ behaves, and ask this folder whenever such a rule is involved; they never state 
 | --- | --- | --- |
 | `FolderId`, `EntryId` | The id of a folder (`folder-3`), the id of an entry (`entry-3`). The one can't be used for the other, and no other text can be used as an id. | `createNewTreeItem` makes them; every other id comes from a tree item. |
 | `TreeItemName` | A name: at least one character that is not a space, and no spaces around it. | Only from `parseTypedName`, which checks it. |
+| `TreeItemNumber` | The number of a tree item, which is the number in its id. No other number (of a tab, of pixels) can be given in its place. | `FIRST_TREE_ITEM_NUMBER`, then `getTreeItemNumberAfter`. |
+| `TabOpeningNumber`, `TabSelectionNumber` | The two numbers of a tab: where it is in the row, and how recently it was selected. The one can't be used for the other. | Only [`entry-tabs.ts`](#entry-tabsts) makes them. |
 | `LayerAndTreeItemKind` | A layer with one of *its* kinds of tree item: never the Schema layer with a chart. | From `LAYER_DEFINITIONS`, or written out (`{ layer: 'Schema', treeItemKind: 'composite' }`). |
 
 | File | In one sentence |
@@ -130,8 +132,10 @@ the id of an entry gives an entry, with no check to write.
 | `ROOT_FOLDER` | The root folder of a tree: the folder that every tree item is inside, directly or through the folders it is in. It is the value of `parentFolderId` for an item that is directly in the root folder. It is `null`; the name says what the `null` means. See "The root folder" below. |
 | `ParentFolderId` | The folder a tree item is directly in: a `FolderId`, or `ROOT_FOLDER`. |
 | `SaveState` | `'new'` (never saved), `'modified'` (saved, then changed) or `'saved'`. |
+| `TreeItemNumber`, `FIRST_TREE_ITEM_NUMBER`, `getTreeItemNumberAfter(treeItemNumber)` | The number of a tree item (1 for the first that was ever created), the first number, and the number that comes after another. A type of its own: a plain number is not one. |
 | `EntryTab`, `NO_TAB` | The tab of an entry that is open in the main panel (two numbers: see [`entry-tabs.ts`](#entry-tabsts)), and what `Entry.tab` holds while the entry is not open (`null`, under a name). |
-| `Folder` | A tree item of kind `folder`. It has `isExpanded`: whether it is open. |
+| `TabOpeningNumber`, `TabSelectionNumber` | The types of the two numbers of an `EntryTab`. Each is a type of its own, so one can't be taken for the other. |
+| `Folder` | A tree item of kind `folder`. It has `isExpanded`: whether it is expanded (showing what it contains) or collapsed. |
 | `Entry` | A tree item of any other kind. It has `saveState`, and `tab`. |
 | `TreeItem` | `Folder \| Entry`. Both have `id`, `name` (a `TreeItemName`) and `parentFolderId`. |
 | `TreeItemsById` | The whole tree: every tree item, by its id. |
@@ -156,7 +160,7 @@ can't have the same name, exactly as in any other folder. Every function of this
 | Has a row in the tree | yes | no: the layer's tab and the tree itself stand for it |
 | Its name | typed by the user | the layer's name |
 | Is in a folder | yes | no, so it can't be moved |
-| Can be closed | yes | no: it is always open |
+| Can be collapsed | yes | no: it is always expanded |
 | Can be removed | yes | no |
 
 Each tree has its own root folder, and one value says "the root folder of this tree": a `TreeItemsById`
@@ -177,9 +181,10 @@ holds one tree, so there is never a doubt about which tree is meant.
 | Function | What it answers |
 | --- | --- |
 | `getFolderContents(treeItemsById, parentFolderId)` | What is directly inside a folder (the root folder included), folders first, each group sorted by name (see `compareNamesForDisplayOrder`). The contents of every folder of a tree are worked out once per tree, and remembered for as long as the tree exists. |
-| `getVisibleTreeItemsFromTopToBottom(treeItemsById)` | Every tree item the user can see, in one list from top to bottom. What is inside a closed folder is left out. The arrow keys move through this list. |
+| `getVisibleTreeItemsFromTopToBottom(treeItemsById)` | Every tree item the user can see, in one list from top to bottom. What is inside a collapsed folder is left out. The arrow keys move through this list. |
 | `getDestinationFolderId(treeItemsById, targetTreeItemId)` | The folder that something aimed at this tree item goes into: the item itself if it is a folder, otherwise the folder it is in. Used for new items (aimed at the current item), for drops (aimed at the item under the pointer) and for moves with the keyboard (aimed at the item with the focus). |
 | `isTreeItemInsideOrSameAs(treeItemsById, treeItemId, possibleContainerId)` | Is the tree item the container itself, or inside it at any depth? |
+| `getFolderName(treeItemsById, layerOfTree, folderId)` | What a folder is called: its own name, or the name of the tree's layer for the root folder, which is named after its layer. For the sentences that name a folder to the user. |
 
 ### The rules about names in a folder
 
@@ -194,21 +199,26 @@ Two tree items in the same folder can't have the same name, whatever their kinds
 
 ### The rules about a new tree item
 
-A new entry has never been saved, so its save state is `new`, and it has no tab yet. A new folder starts closed.
+A new entry has never been saved, so its save state is `new`, and it has no tab yet. A new folder starts collapsed.
 
 | Function | What it does |
 | --- | --- |
-| `createNewTreeItem(treeItemNumber, treeItemKind, name, parentFolderId)` | The new tree item. Its id is made of its number: `folder-3` for a folder, `entry-3` for an entry. It is not in a tree yet (`addOrReplaceTreeItem` puts it in one). The name is a `TreeItemName`, which callers get from `parseNameOfNewTreeItem`. The caller chooses the number, because it is the one that knows which numbers were given already. |
+| `createNewTreeItem(treeItemNumber, treeItemKind, name, parentFolderId)` | The new tree item. Its id is made of its number: `folder-3` for a folder, `entry-3` for an entry. It is not in a tree yet (`addOrReplaceTreeItem` puts it in one). The name is a `TreeItemName`, which callers get from `parseNameOfNewTreeItem`. The caller chooses the number (a `TreeItemNumber`), because it is the one that knows which numbers were given already. |
 
 ### The rules about moving a tree item
 
 A tree item can go into any folder of its tree, except: the folder it is already in, itself or a folder
 inside itself, and a folder that already has an item with its name.
 
+**Whoever wants a tree item moved asks for the move, and is told what came of it.** `moveTreeItemToFolder`
+applies these rules itself, so no caller has to remember to check them first, and a tree that breaks them
+can't come out of a move.
+
 | Function | What it does |
 | --- | --- |
-| `getReasonTreeItemCannotMoveToFolder(treeItemsById, treeItemId, destinationFolderId)` | Which of the three reasons applies, or `null` if the tree item can move there. |
-| `canTreeItemMoveToFolder(treeItemsById, treeItemId, destinationFolderId)` | The same, as yes or no. |
+| `moveTreeItemToFolder(treeItemsById, treeItemId, destinationFolderId)` | Moves the tree item into the folder if the rules allow it, and returns a `TreeItemMoveResult`: `{ outcome: 'moved', treeItemsById }` with the new tree, or `{ outcome: 'refused', reason }` with which of the three reasons applies. A folder takes what it contains along. The tree it is given is never changed. |
+| `getReasonTreeItemCannotMoveToFolder(treeItemsById, treeItemId, destinationFolderId)` | Which of the three reasons applies, or `null` if the tree item can move there. For what is shown BEFORE a move is asked for: the explanation under a folder while a tree item is held over it. |
+| `canTreeItemMoveToFolder(treeItemsById, treeItemId, destinationFolderId)` | The same, as yes or no. For the outline of the folder that would take a dragged tree item. |
 
 ### The rules about what was not saved
 
@@ -218,20 +228,23 @@ removed from its tree altogether, and an entry that was saved and changed since 
 | Function | What it does |
 | --- | --- |
 | `isEntryRemovedWhenItsTabCloses(entry)` | Whether closing the entry's tab removes the entry: true for an entry that was never saved. For whoever must warn the user before the tab is closed. |
-| `discardUnsavedChangesOfEntry(treeItemsById, entryId)` | The tree with what was not saved in the entry thrown away: a `new` entry is removed, a `modified` one goes back to `saved`. The very same tree for a `saved` entry. |
+| `discardUnsavedChangesOfEntry(treeItemsById, entryId)` | Throws away what was not saved in the entry: a `new` entry is removed, a `modified` one goes back to `saved`. Returns the tree afterwards (the very same one for a `saved` entry) and what became of the entry, `'removed-from-tree'` or `'still-in-tree'`, so that the caller does not look in the tree to find out. |
 
 ### Changes
 
-Each returns a new `TreeItemsById`. The one it is given is never changed.
+Each returns a new `TreeItemsById`. The one it is given is never changed. (A move is not in this table:
+it can be refused, so it returns a result and not a tree. See "The rules about moving a tree item".)
+
+A folder is **expanded** or **collapsed**, never "open" or "closed": in this code, "open" is said of an
+entry that has a tab, and of nothing else.
 
 | Function | The tree it returns |
 | --- | --- |
 | `addOrReplaceTreeItem(treeItemsById, treeItem)` | With this tree item added, or put in place of the item that has the same id. |
 | `removeTreeItemAndItsContents(treeItemsById, treeItemId)` | Without this tree item, and without anything inside it. |
-| `moveTreeItemToFolder(treeItemsById, treeItemId, destinationFolderId)` | With the tree item in that folder. It does not check that the move is allowed: ask `canTreeItemMoveToFolder` first. |
-| `openFolder(treeItemsById, folderId)` | With the folder open. The very same tree if it already was, if the id is `ROOT_FOLDER` (always open), or if the tree has no such folder. |
-| `closeFolder(treeItemsById, folderId)` | With the folder closed. The very same tree if it already was, or if the tree has no such folder. |
-| `expandFoldersAroundTreeItem(treeItemsById, treeItemId)` | With every folder around the tree item open, so that the item can be seen. |
+| `expandFolder(treeItemsById, folderId)` | With the folder expanded. The very same tree if it already was, if the id is `ROOT_FOLDER` (always expanded), or if the tree has no such folder. |
+| `collapseFolder(treeItemsById, folderId)` | With the folder collapsed. The very same tree if it already was, or if the tree has no such folder. |
+| `expandFoldersAroundTreeItem(treeItemsById, treeItemId)` | With every folder around the tree item expanded, so that the item can be seen. |
 
 Used by: the update functions (`src/state/updates/`), the selectors (`src/state/state-selectors.ts`),
 and the views, which only ask questions and never call a change.
@@ -251,16 +264,23 @@ Everything about the tabs is worked out from the two numbers of each tab (`Entry
 - the **selected** tab is the one with the highest `selectionNumber`.
 
 The two numbers come from one count that only goes up, shared by the tabs of both trees (the main panel
-shows them in one row). This file handles one tree at a time, like the rest of the folder: the function
-that needs a new number is given it by its caller (`getNextTabNumber` in `src/state/state-selectors.ts`).
+shows them in one row). So the functions that ask about every tab are given the trees, or the entries,
+of both.
+
+**Nothing outside this file reads or makes the two numbers.** Each has a type of its own
+(`TabOpeningNumber`, `TabSelectionNumber`), and whoever needs what the numbers say asks a function of
+this file: the order of the tabs, the selected tab, the number to select a tab with. How the numbers say
+it can then change here, and nowhere else.
 
 | Export | What it is |
 | --- | --- |
 | `EntryWithTab` | An entry that is open: its `tab` is an `EntryTab`, not `NO_TAB`. |
 | `hasTab(entry)` | Is the entry open? (TypeScript then knows it is an `EntryWithTab`.) |
 | `getEntriesWithTab(treeItemsById)` | The entries of the tree that are open, in no particular order. |
-| `getHighestTabNumber(treeItemsById)` | The highest number that a tab of the tree has; zero when no entry is open. |
-| `selectTabOfEntry(treeItemsById, entryId, nextTabNumber)` | The tree with the tab of this entry selected. The tab is opened first if the entry has none, at the end of the row; a tab that was open keeps its place. |
+| `compareEntriesByTabOrder(firstEntry, secondEntry)` | Compares two open entries by the place of their tabs in the row. For sorting entries into the order of their tabs. |
+| `getEntryOfSelectedTab(entriesWithTab)` | Among the open entries it is given (those of both trees), the one whose tab was selected last; `undefined` when it is given none. |
+| `getSelectionNumberAboveEveryTab(treeItemsOfEveryTree)` | The selection number that makes a tab the selected one: one more than that of every tab of the trees it is given. |
+| `selectTabOfEntry(treeItemsById, entryId, selectionNumber)` | The tree with the tab of this entry selected, with the number that `getSelectionNumberAboveEveryTab` gave. The tab is opened first if the entry has none, at the end of the row; a tab that was open keeps its place. |
 | `closeTabOfEntry(treeItemsById, entryId)` | The tree with the tab of this entry closed. The entry itself stays as it is: what happens to what was not saved in it is `discardUnsavedChangesOfEntry`. |
 
 Used by: `src/state/state-selectors.ts`, which puts the tabs of the two trees together, and

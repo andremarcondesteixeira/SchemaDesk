@@ -14,21 +14,24 @@
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
 import {
-    addOrReplaceTreeItem, createNewTreeItem, getDestinationFolderId, isEntry, openFolder, parseNameOfNewTreeItem,
+    addOrReplaceTreeItem, createNewTreeItem, expandFolder, getDestinationFolderId, getFolderName, getTreeItemNumberAfter,
+    isEntry, parseNameOfNewTreeItem,
 } from '../../domain/tree-items';
 import type { Layer, LayerAndTreeItemKindOf } from '../../domain/layers';
 import type { KeyboardFocusAfterNamingIsGivenUp } from '../actions';
 import type { ApplicationState } from '../application-state';
 import { getAddTreeItemButtonId, getNewTreeItemNameInputId } from '../focus-request-element-ids';
-import { announce, changeTreeState, getNameOfFolderForUser, requestFocusOnElement } from './common-state-changes';
+import { announce } from './announcements';
 import { showEntryInSelectedTab } from './entry-tab-updates';
+import { requestFocusOnElement } from './focus-requests';
+import { changeTreeState } from './tree-state-changes';
 
 /**
  * Starts naming a new tree item: an input row appears in the tree, and the keyboard focus goes into it.
  *
  * WHERE the new tree item will go is decided now, from the tree's current item: into it if it is a folder,
  * next to it if it is an entry, directly into the root folder if there is no current tree item.
- * That folder is opened, so that the input row, which is drawn inside it, can be seen.
+ * That folder is expanded, so that the input row, which is drawn inside it, can be seen.
  *
  * If the user was already naming a tree item in this tree, this replaces it: pressing another "+" button
  * switches to a tree item of that other kind.
@@ -44,7 +47,7 @@ export function startNamingNewTreeItem<SomeLayer extends Layer>(
     const parentFolderId = getDestinationFolderId(treeState.treeItemsById, treeState.currentTreeItemId);
 
     const stateWithNameInput = changeTreeState(state, layer, {
-        treeItemsById: openFolder(treeState.treeItemsById, parentFolderId),
+        treeItemsById: expandFolder(treeState.treeItemsById, parentFolderId),
         newTreeItemBeingNamed: { treeItemKind, parentFolderId, errorMessage: null },
     });
     return requestFocusOnElement(stateWithNameInput, getNewTreeItemNameInputId(layer));
@@ -97,13 +100,14 @@ export function addTreeItemWithSubmittedName<SomeLayer extends Layer>(
 
     const newTreeItem = createNewTreeItem(state.nextTreeItemNumber, treeItemKind, parsingResult.name, parentFolderId);
 
-    const stateWithNewTreeItem = changeTreeState({ ...state, nextTreeItemNumber: state.nextTreeItemNumber + 1 }, layer, {
+    const stateWithNumberOfNewTreeItemTaken = { ...state, nextTreeItemNumber: getTreeItemNumberAfter(state.nextTreeItemNumber) };
+    const stateWithNewTreeItem = changeTreeState(stateWithNumberOfNewTreeItemTaken, layer, {
         treeItemsById: addOrReplaceTreeItem(treeState.treeItemsById, newTreeItem),
         newTreeItemBeingNamed: null,
     });
     const stateWithFocusOnAddTreeItemButton = announce(
         requestFocusOnElement(stateWithNewTreeItem, getAddTreeItemButtonId(layer, treeItemKind)),
-        `"${newTreeItem.name}" added to "${getNameOfFolderForUser(state, layer, parentFolderId)}".`,
+        `"${newTreeItem.name}" added to "${getFolderName(treeState.treeItemsById, layer, parentFolderId)}".`,
     );
 
     return isEntry(newTreeItem)

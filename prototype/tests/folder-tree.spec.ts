@@ -352,7 +352,7 @@ for (const layer of ['Schema', 'Data'] as const) {
       await expect(treeItem(page, layer, 'Second', kind)).toHaveAttribute('aria-selected', 'false');
     });
 
-    test('clicking a folder toggles it open and closed', async ({ page }) => {
+    test('clicking a folder expands it and collapses it', async ({ page }) => {
       await addTreeItem(page, layer, 'Folder', 'Box');
       const folder = treeItem(page, layer, 'Box', 'Folder');
       await expect(folder).toHaveAttribute('aria-expanded', 'false');
@@ -396,7 +396,7 @@ for (const layer of ['Schema', 'Data'] as const) {
       await expect(treeItem(page, layer, 'Alpha', kind)).toBeFocused();
     });
 
-    test('ArrowRight opens a folder and ArrowLeft closes it', async ({ page }) => {
+    test('ArrowRight expands a folder and ArrowLeft collapses it', async ({ page }) => {
       await addTreeItem(page, layer, 'Folder', 'Box');
       const folder = treeItem(page, layer, 'Box', 'Folder');
       await folder.focus();
@@ -460,7 +460,7 @@ for (const layer of ['Schema', 'Data'] as const) {
       const innerChevron = await getBoundingBoxOf(
         rowOfTreeItem(treeItem(page, layer, 'Inner', 'Folder')).locator('.folder-tree--chevron'));
 
-      // The open chevron's tip sits at its center, right below the center of the parent folder's icon
+      // The tip of an expanded folder's chevron sits at its center, right below the center of the parent folder's icon
       expect(innerChevron.x + innerChevron.width / 2).toBeCloseTo(outerIcon.x + outerIcon.width / 2, 0);
       // Every child's icon starts where the parent folder's name starts
       for (const child of [treeItem(page, layer, 'Inner', 'Folder'), treeItem(page, layer, 'Nested item', kind)]) {
@@ -498,16 +498,16 @@ test('clicking an entry while a name is being typed opens that entry', async ({ 
   await expect(treeItem(page, 'Schema', 'Alpha', 'Composite')).toBeFocused();
 });
 
-test('closing the folder that the name input is in gives up the name', async ({ page }) => {
+test('collapsing the folder that the name input is in gives up the name', async ({ page }) => {
   await addTreeItem(page, 'Schema', 'Folder', 'Box');
   const box = treeItem(page, 'Schema', 'Box', 'Folder');
-  await rowOfTreeItem(box).click(); // opens Box: the next tree item goes into it
+  await rowOfTreeItem(box).click(); // expands Box: the next tree item goes into it
   await addTreeItemButton(page, 'Schema', 'Composite').click();
   await newTreeItemNameInput(page, 'Schema').fill('Unfinished');
 
-  await rowOfTreeItem(box).click(); // closes Box, and the input goes out of the page with what Box contains
+  await rowOfTreeItem(box).click(); // collapses Box, and the input goes out of the page with what Box contains
   await expect(box).toHaveAttribute('aria-expanded', 'false');
-  await rowOfTreeItem(box).click(); // opens it again
+  await rowOfTreeItem(box).click(); // expands it again
   await expect(box).toHaveAttribute('aria-expanded', 'true');
   await expect(newTreeItemNameInput(page, 'Schema')).toHaveCount(0);
   await expect(directChildrenOfFolder(box)).toHaveText(['Empty']);

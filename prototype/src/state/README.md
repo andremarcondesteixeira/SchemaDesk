@@ -43,8 +43,8 @@ Types only, and the function that makes the starting value. No logic.
 | `measuredPanelWidths` | The widths the panels really have on screen (`navigationPanel`, `bothPanels`). Always known: see "The widths are measured before there is a state" below. |
 | `resizeHandleDrag` | The drag of the resize handle in progress (`pointerXAtStart`, `navigationPanelWidthAtStart`), or `null`. |
 | `focusRequest` | Where the last action wants the keyboard focus (`{ elementId }`), or `null`. A new object for every request, even for the same element: that is how the keyboard focus service tells a new request from an old one. |
-| `announcement` | The last sentence said to assistive technology (`{ number, text }`), or `null`. The number counts the announcements, so that the same sentence said twice is two announcements. |
-| `nextTreeItemNumber` | The number the next new tree item gets in its id (`folder-1`, `entry-2`, ...). One count for both layers, never reused. |
+| `announcement` | The last sentence said to assistive technology (`{ number, text }`), or `null`. The number (an `AnnouncementNumber`) counts the announcements, so that the same sentence said twice is two announcements. |
+| `nextTreeItemNumber` | The number the next new tree item gets in its id (`folder-1`, `entry-2`, ...), a `TreeItemNumber` of the domain. One count for both layers, never reused. |
 
 ### `TreeState` — the state of one layer's tree
 
@@ -99,10 +99,17 @@ other is expected: the position of the pointer given as the width of a panel. So
 | --- | --- |
 | `PixelWidth` | How wide something is on screen. |
 | `PixelPosition` | How far something is from the left edge of the window. |
-| `toPixelWidth(numberOfPixels)`, `toPixelPosition(numberOfPixels)` | Say that a number is the one or the other. |
+| `toPixelWidth(numberOfPixels)`, `toPixelPosition(numberOfPixels)` | Say that a number is the one or the other. For a number that comes from outside: read from the page, or written in the code. |
+| `addPixelWidths(firstWidth, secondWidth)` | The width of two things side by side. |
+| `subtractPixelWidths(width, widthToTakeAway)` | The width that is left. Below zero when there is more to take away than there is. |
+| `getWidthAfterPointerMoved(widthAtStart, pointerPositionAtStart, pointerPositionNow)` | The width at the start of a drag, made as much wider or narrower as the pointer has moved. |
+| `limitPixelWidth(width, narrowestAllowed, widestAllowed)` | The width, brought back within the two limits. The narrowest allowed wins when the two can't both be kept. |
+| `getPercentageOfPixelWidth(partWidth, wholeWidth)` | How many percent of the whole the part is, as a whole number. |
 
-At run time both are plain numbers. Arithmetic gives back a plain `number`, so its result goes through
-`toPixelWidth` again: that is where the code says what the number it has just computed is.
+At run time both are plain numbers. Arithmetic on them gives back a plain `number`, which says nothing
+about what was computed. So the arithmetic that the application needs is done in this file, by functions
+that take widths and positions and return a width: no other file holds a number of pixels that the
+compiler knows nothing about. Tested in `pixels.test.ts`.
 
 ---
 
@@ -166,7 +173,7 @@ The actions about one layer's tree (`LayerAction`):
 | `startTreeItemDrag` | the user starts dragging a tree item's row |
 | `recordFolderUnderDraggedTreeItem` | the dragged tree item is over a place of the tree |
 | `recordDraggedTreeItemLeftTree` | the dragged tree item leaves the tree |
-| `expandFolderUnderDraggedTreeItem` | the dragged tree item has stayed on a closed folder for a moment (from a service's timer) |
+| `expandFolderUnderDraggedTreeItem` | the dragged tree item has stayed on a collapsed folder for a moment (from a service's timer) |
 | `dropDraggedTreeItemIntoFolder` | the dragged tree item is released on a place of the tree |
 | `endTreeItemDrag` | the drag is over, however it ended |
 
@@ -213,17 +220,17 @@ several facts put together. Keeping the answers out of the state means they can 
 
 | Selector | What it answers |
 | --- | --- |
-| `getOpenEntries(treeByLayer)` | The entries that have a tab, in the order of the tabs: the open entries of both trees in one row. Each is an `OpenEntry`: its `layer`, the `entry`, and its `tabSelection`. While any tab is open, exactly one is selected. |
+| `getOpenEntries(treeByLayer)` | The entries that have a tab, in the order of the tabs: the open entries of both trees in one row. Each is an `OpenEntry`: its `layer`, the `entry`, and its `tabSelection`. While any tab is open, exactly one is selected. The order and the selected tab are asked of the domain (`compareEntriesByTabOrder`, `getEntryOfSelectedTab`): the selector never reads the numbers of a tab. |
 | `getOpenEntryOfSelectedTab(treeByLayer)` | The open entry whose tab is the selected one; `undefined` when no tab is open. |
-| `getNextTabNumber(treeByLayer)` | The number to give to the tab that is opened or selected next: one more than every number that a tab of either tree has. |
-| `getIdOfClosedFolderUnderDraggedTreeItem(treeState)` | The closed folder that a dragged tree item is resting on, which the folder auto-opening service will open; `null` for none. |
+| `getNextTabSelectionNumber(treeByLayer)` | The selection number to select a tab with next: higher than that of every tab of both trees. The domain makes it (`getSelectionNumberAboveEveryTab`); the selector hands it both trees. |
+| `getIdOfCollapsedFolderUnderDraggedTreeItem(treeState)` | The collapsed folder that a dragged tree item is resting on, which the folder auto-expanding service will expand; `null` for none. |
 | `getDropTargetFolderId(treeState)` | The folder that would take the dragged tree item if it were dropped now: the one the tree outlines. `NO_DROP_TARGET` when a drop would do nothing. |
 | `getRefusedDropToShow(treeState)` | The refused drop that the tree must show now. It is `treeState.refusedDrop`, except while the dragged tree item is outside the tree, where it is `null`. |
 | `getIdOfTreeItemReachableWithTabKey(treeState)` | The one tree item that the Tab key stops on: the current item if it can be seen, otherwise the first item. |
 
 `NO_DROP_TARGET` is `undefined`: it can't be `null`, which is `ROOT_FOLDER`, a real place to drop.
 
-Used by: the views (what to draw), the update functions about the tabs, the folder auto-opening service
+Used by: the views (what to draw), the update functions about the tabs, the folder auto-expanding service
 (when to start its timer) and the entry tab scrolling service (when another tab is selected).
 
 ---

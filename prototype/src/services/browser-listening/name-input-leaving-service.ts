@@ -100,7 +100,7 @@ export const startNameInputLeavingService: BrowserListeningServiceStarter = (dis
             //
             // The input is looked up in the page as it is NOW, by its id, rather than remembered from
             // the moment it lost the focus. That input may be out of the page by now without the naming
-            // being over: when the click closed the folder that the input was in, for example.
+            // being over: when the click collapsed the folder that the input was in, for example.
             const nameInputNowInPage = document.getElementById(getNewTreeItemNameInputId(layer));
             const isUserBackInNameInput = nameInputNowInPage !== null && nameInputNowInPage === document.activeElement;
             if (!isUserBackInNameInput) {

@@ -3,7 +3,7 @@
  *
  * THE STATE IS EVERYTHING THE PAGE SHOWS
  *
- * One plain object describes all of it: the tree items of each tree, which folders are open, which entries
+ * One plain object describes all of it: the tree items of each tree, which folders are expanded, which entries
  * are open in a tab, what is being dragged, how wide the panels are. The views (src/views/) draw the page from this object and
  * from nothing else, so two equal states always give the same page.
  *
@@ -17,7 +17,10 @@
  *   - values worked out from the state are in state-selectors.ts.
  */
 import type { Layer, TreeItemKindByLayer } from '../domain/layers';
-import { NO_TREE_ITEMS, type ParentFolderId, type TreeItemId, type TreeItemsById } from '../domain/tree-items';
+import {
+    FIRST_TREE_ITEM_NUMBER, NO_TREE_ITEMS,
+    type ParentFolderId, type TreeItemId, type TreeItemNumber, type TreeItemsById,
+} from '../domain/tree-items';
 import type { FocusableElementId } from './focus-request-element-ids';
 import type { PixelPosition, PixelWidth } from './pixels';
 
@@ -178,6 +181,16 @@ export interface FocusRequest {
 // What is said to assistive technology
 // ---------------------------------------------------------------------------------------------------------------------
 
+/** The key of a property that exists for the compiler only: it is what makes `AnnouncementNumber` a type of its own. */
+declare const AN_ANNOUNCEMENT_NUMBER: unique symbol;
+
+/**
+ * The number of an announcement (see `Announcement.number`). A type of its own, which a plain `number` is
+ * not assignable to, so that no other number can be given as the number of an announcement.
+ * Only `announce` (updates/announcements.ts) makes one.
+ */
+export type AnnouncementNumber = number & { readonly [AN_ANNOUNCEMENT_NUMBER]: true };
+
 /**
  * A sentence for assistive technology (a screen reader) to read out, about something that just happened
  * and that a sighted user sees happen: a tree item was added, was moved, or went away with its tab.
@@ -191,7 +204,7 @@ export interface Announcement {
      * sentence said twice in a row two announcements: the page then holds a new element for the second one,
      * and a screen reader reads a new element out even when its text is the text of the one before.
      */
-    readonly number: number;
+    readonly number: AnnouncementNumber;
     /** The sentence to read out. */
     readonly text: string;
 }
@@ -220,7 +233,7 @@ export interface ApplicationState {
     /**
      * The widths the panels really have on screen, read from the page by the panel width measuring services.
      * They are always known: the panels are measured before the application's first state is made
-     * (see `measureWidthsOfEmptyPanels` in src/services/panel-width-measurement.ts).
+     * (see `startApplication` in src/start-application.ts).
      *
      * The measured width of the navigation panel is not always the requested one: when the window is too narrow
      * to give both panels their minimum, the stylesheet makes the navigation panel narrower than was asked for.
@@ -239,7 +252,7 @@ export interface ApplicationState {
      * The number the next new tree item gets in its id ("folder-1", "entry-2", ...). One counter for both layers,
      * so that no two tree items ever share an id, and never reused, so that an id never comes back for another item.
      */
-    readonly nextTreeItemNumber: number;
+    readonly nextTreeItemNumber: TreeItemNumber;
 }
 
 /** A tree with no tree item in it, and nothing going on. */
@@ -269,6 +282,6 @@ export function createInitialApplicationState(measuredPanelWidths: MeasuredPanel
         resizeHandleDrag: null,
         focusRequest: null,
         announcement: null,
-        nextTreeItemNumber: 1,
+        nextTreeItemNumber: FIRST_TREE_ITEM_NUMBER,
     };
 }

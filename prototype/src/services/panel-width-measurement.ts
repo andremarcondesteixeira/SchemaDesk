@@ -8,8 +8,9 @@
  *
  * The panels are measured at three moments:
  *
- *   - ONCE, BEFORE THE APPLICATION HAS A STATE: `measureWidthsOfEmptyPanels`, called by `startApplication`.
- *     The first state is made with these widths, so the state never has to say "not measured yet".
+ *   - ONCE, BEFORE THE APPLICATION HAS A STATE: `startApplication` has the panels drawn empty
+ *     (empty-panels-drawing.ts) and measures them with `measurePanelWidths`. The first state is made with
+ *     these widths, so the state never has to say "not measured yet".
  *   - right after the user asked for another width for the navigation panel:
  *     panel-width-measuring-after-width-request-service.ts, which hears about that from the state;
  *   - whenever the browser gives a panel another size:
@@ -22,42 +23,27 @@
  * `DrawnPage` that the page rendering service returns (see drawn-page.ts). So the panels are always there.
  *
  * THIS FILE IS NOT A SERVICE: nothing in it is started, keeps running or remembers anything.
- * It is three functions that `startApplication` and the two services call.
+ * It is two functions that `startApplication` and the two services call. The first only reads the page;
+ * the second reports what the first read. Neither draws anything.
  */
-import { updateElementInPage } from '../dom/update-element-in-page';
 import type { DispatchAction } from '../state/actions';
 import type { MeasuredPanelWidths } from '../state/application-state';
-import { toPixelWidth } from '../state/pixels';
-import { applicationWithEmptyPanelsView } from '../views/application-view';
-import { findPanelElements, type PanelElements } from './drawn-page';
+import { addPixelWidths, toPixelWidth } from '../state/pixels';
+import type { PanelElements } from './drawn-page';
 
 /**
- * The widths that the two panels have on screen right now.
+ * The widths that the two panels have on screen right now. This only reads the page: it changes nothing.
  *
  * @param panelElements the two panels, as the elements of the page that show them.
  */
-function measurePanelWidths(panelElements: PanelElements): MeasuredPanelWidths {
+export function measurePanelWidths(panelElements: PanelElements): MeasuredPanelWidths {
     // offsetWidth is an element's width on screen, in whole pixels, borders included
-    const navigationPanelWidth = panelElements.navigationPanelElement.offsetWidth;
-    const mainPanelWidth = panelElements.mainPanelElement.offsetWidth;
+    const navigationPanelWidth = toPixelWidth(panelElements.navigationPanelElement.offsetWidth);
+    const mainPanelWidth = toPixelWidth(panelElements.mainPanelElement.offsetWidth);
     return {
-        navigationPanel: toPixelWidth(navigationPanelWidth),
-        bothPanels: toPixelWidth(navigationPanelWidth + mainPanelWidth),
+        navigationPanel: navigationPanelWidth,
+        bothPanels: addPixelWidths(navigationPanelWidth, mainPanelWidth),
     };
-}
-
-/**
- * Draws the two panels with nothing in them, and measures them. `startApplication` calls it once, before
- * anything else: the application's first state is made with the widths that this returns.
- *
- * What a panel contains does not change how wide it is (the stylesheet sees to that), so the widths
- * of the empty panels are the widths the panels have once the page is drawn in full.
- *
- * @param applicationElement the element that the application is drawn into, still empty.
- */
-export function measureWidthsOfEmptyPanels(applicationElement: HTMLElement): MeasuredPanelWidths {
-    updateElementInPage(applicationElement, applicationWithEmptyPanelsView());
-    return measurePanelWidths(findPanelElements());
 }
 
 /**

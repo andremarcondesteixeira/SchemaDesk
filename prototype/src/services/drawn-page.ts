@@ -75,32 +75,38 @@ export interface DrawnPage {
 export function createDrawnPage(applicationElement: HTMLElement): DrawnPage {
     return {
         applicationElement,
-        panelElements: findPanelElements(),
+        panelElements: findPanelElements(applicationElement),
         [PROOF_THAT_THE_PAGE_WAS_DRAWN]: true,
     };
 }
 
 /**
- * Finds the two panels in the page, by the ids that their views give them.
+ * Finds the two panels inside the application's element, by the ids that their views give them.
  *
- * It is for the two moments at which the panels are known to be in the page: right after the page rendering
+ * It looks INSIDE THE ELEMENT IT IS GIVEN, and nowhere else in the page: what it finds depends on its
+ * argument alone, and an element of the same id that something else put in the page is never taken
+ * for a panel.
+ *
+ * It is for the two moments at which the panels are known to be there: right after the page rendering
  * service has drawn the page (`createDrawnPage`, above), and right after the panels were drawn empty to be
- * measured, before the application has a state (`measureWidthsOfEmptyPanels`, in panel-width-measurement.ts).
+ * measured, before the application has a state (`startApplication`, in src/start-application.ts).
  * Every service gets the panels from its `DrawnPage` instead.
  *
- * @throws when a panel is not in the page. At those two moments, that can only mean that the views
+ * @param applicationElement the element that the application was drawn into.
+ * @throws when a panel is not inside the element. At those two moments, that can only mean that the views
  *         no longer draw the panels with the ids that are imported at the top of this file.
  */
-export function findPanelElements(): PanelElements {
-    const navigationPanelElement = document.getElementById(NAVIGATION_PANEL_ID);
-    const mainPanelElement = document.getElementById(MAIN_PANEL_ID);
-    if (!navigationPanelElement || !mainPanelElement) {
+export function findPanelElements(applicationElement: HTMLElement): PanelElements {
+    // Both ids are plain words (see where they are declared), so each can be written into a selector as it is
+    const navigationPanelElement = applicationElement.querySelector<HTMLElement>(`#${NAVIGATION_PANEL_ID}`);
+    const mainPanelElement = applicationElement.querySelector<HTMLElement>(`#${MAIN_PANEL_ID}`);
+    if (navigationPanelElement === null || mainPanelElement === null) {
         const idsOfMissingPanels = [
-            !navigationPanelElement && NAVIGATION_PANEL_ID,
-            !mainPanelElement && MAIN_PANEL_ID,
-        ].filter(Boolean).join('" and "');
+            ...(navigationPanelElement === null ? [NAVIGATION_PANEL_ID] : []),
+            ...(mainPanelElement === null ? [MAIN_PANEL_ID] : []),
+        ];
         throw new Error(
-            `The page has no element with the id "${idsOfMissingPanels}". `
+            `The application's element has no element with the id "${idsOfMissingPanels.join('" and "')}" inside it. `
             + 'The views must draw the two panels with the ids that src/services/drawn-page.ts imports.',
         );
     }

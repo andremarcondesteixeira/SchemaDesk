@@ -28,10 +28,12 @@
  */
 import { startNameInputLeavingService } from './services/browser-listening/name-input-leaving-service';
 import { startPanelWidthMeasuringAfterSizeChangeService } from './services/browser-listening/panel-width-measuring-after-size-change-service';
+import { findPanelElements } from './services/drawn-page';
+import { drawEmptyPanels } from './services/empty-panels-drawing';
 import type { BrowserListeningServiceStarter, StateFollowingServiceStarter } from './services/kinds-of-service';
-import { measureWidthsOfEmptyPanels } from './services/panel-width-measurement';
+import { measurePanelWidths } from './services/panel-width-measurement';
 import { startEntryTabScrollingService } from './services/state-following/entry-tab-scrolling-service';
-import { startFolderAutoOpeningService } from './services/state-following/folder-auto-opening-service';
+import { startFolderAutoExpandingService } from './services/state-following/folder-auto-expanding-service';
 import { startKeyboardFocusService } from './services/state-following/keyboard-focus-service';
 import { startPageRenderingService } from './services/state-following/page-rendering-service';
 import { startPanelWidthMeasuringAfterWidthRequestService } from './services/state-following/panel-width-measuring-after-width-request-service';
@@ -51,7 +53,7 @@ import { createApplicationStore, type ApplicationStore } from './state/applicati
 const STATE_FOLLOWING_SERVICE_STARTERS_AFTER_PAGE_RENDERING: readonly StateFollowingServiceStarter[] = [
     startKeyboardFocusService,
     startEntryTabScrollingService,
-    startFolderAutoOpeningService,
+    startFolderAutoExpandingService,
     startPanelWidthMeasuringAfterWidthRequestService,
 ];
 
@@ -76,7 +78,9 @@ export function startApplication(applicationElement: HTMLElement): ApplicationSt
     // THE PANELS ARE MEASURED BEFORE THERE IS A STATE. The state holds the widths that the panels have on
     // screen, and it has no way to say "not known yet": so the panels are drawn empty, measured, and
     // the first state is made with what was measured.
-    const store = createApplicationStore(measureWidthsOfEmptyPanels(applicationElement));
+    drawEmptyPanels(applicationElement);
+    const widthsOfEmptyPanels = measurePanelWidths(findPanelElements(applicationElement));
+    const store = createApplicationStore(widthsOfEmptyPanels);
 
     // THE PAGE RENDERING SERVICE IS STARTED FIRST, and these lines can't be written in another order.
     // Every other service works on the page that this one draws, so every other service is started with

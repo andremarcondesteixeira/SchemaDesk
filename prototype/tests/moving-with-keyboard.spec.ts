@@ -89,7 +89,7 @@ test('Escape gives up: the tree item stays where it is, and is no longer cut', a
 
 test('a folder that has a tree item of that name refuses the move, says why under its row, and the item stays cut', async ({ page }) => {
   // Box gets its own "order": the one in the root folder can't go there
-  await rowOfTreeItem(folder(page, 'Box')).click(); // opens Box, and the next tree item goes into it
+  await rowOfTreeItem(folder(page, 'Box')).click(); // expands Box, and the next tree item goes into it
   await page.getByRole('button', { name: '+ Enumeration' }).click();
   await page.getByRole('textbox').fill('order');
   await page.keyboard.press('Enter');

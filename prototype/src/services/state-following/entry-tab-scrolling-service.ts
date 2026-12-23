@@ -21,6 +21,12 @@ import type { StateFollowingServiceStarter } from '../kinds-of-service';
 /** Starts bringing the selected entry tab into sight each time another tab becomes the selected one. */
 export const startEntryTabScrollingService: StateFollowingServiceStarter = store => {
     store.subscribeToStateChanges((newState, previousState) => {
+        // The tabs are in the trees (see src/domain/entry-tabs.ts). Most changes of the state leave the trees
+        // as they were (every move of the pointer while a panel is resized, for example): the selected tab
+        // can't have changed then, and nothing is worked out
+        if (newState.treeByLayer === previousState.treeByLayer) {
+            return;
+        }
         const idOfEntryOfSelectedTab = getOpenEntryOfSelectedTab(newState.treeByLayer)?.entry.id;
         const idOfEntryOfSelectedTabBefore = getOpenEntryOfSelectedTab(previousState.treeByLayer)?.entry.id;
         if (idOfEntryOfSelectedTab === undefined || idOfEntryOfSelectedTab === idOfEntryOfSelectedTabBefore) {

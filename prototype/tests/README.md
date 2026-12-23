@@ -41,7 +41,7 @@ Playwright starts the Vite dev server by itself, or uses the one that `npm start
 | `layout.spec.ts` | The page as a whole: the two panels side by side, what scrolls, tabs that wrap, the font. |
 | `layer-tabs.spec.ts` | The "Schema" and "Data" tabs: selecting with the mouse and the keyboard, what each shows. |
 | `folder-tree.spec.ts` | The trees: adding and naming tree items, order, indentation, selection, the keyboard. Most of it runs once per layer. |
-| `drag-and-drop.spec.ts` | Dragging tree items between folders with a real mouse: where an item can go, folders that open under it, refused drops. |
+| `drag-and-drop.spec.ts` | Dragging tree items between folders with a real mouse: where an item can go, folders that expand under it, refused drops. |
 | `moving-with-keyboard.spec.ts` | The same move with the keyboard alone: Control+X, Control+V, Control+Shift+V, Escape, the line that recalls the keys, what is announced. |
 | `entry-tabs.spec.ts` | The tabs of the open entries: opening, selecting, closing, and the tree following the selected tab. |
 | `resize-handle.spec.ts` | The handle between the panels: dragging, keys, limits, and what it reports to assistive technology. |
@@ -87,7 +87,7 @@ time it is used.
 | `folderTreeElement(page, layer)` | The element around a layer's tree. Always there; it also covers the empty space under the tree items, and the messages. |
 | `treeItems(page, layer)` | Every tree item of a layer's tree. |
 | `treeItem(page, layer, name, kindLabel)` | The tree item with this name and kind. |
-| `rowOfTreeItem(treeItemLocator)` | The row of a tree item: what tests click and drag. (The item's own element also contains what is inside an open folder.) |
+| `rowOfTreeItem(treeItemLocator)` | The row of a tree item: what tests click and drag. (The item's own element also contains what is inside an expanded folder.) |
 | `newTreeItemNameInput(page, layer)` | The input where a new tree item is named. |
 | `newTreeItemNameError(page, layer)` | The message that says what is wrong with the name. |
 | `entryTabs(page)` | The tabs of the open entries. |
@@ -129,7 +129,7 @@ A `visual:` test compares the page, or a part of it, with a reference picture ke
 ## Real drags
 
 Playwright's `dragTo` does a whole drag in one go. Tests that need to look at the page in the middle
-of a drag (the outline of the drop target, a folder opening under the tree item) do it step by step, with
+of a drag (the outline of the drop target, a folder expanding under the tree item) do it step by step, with
 the helpers at the top of `drag-and-drop.spec.ts`: press the mouse on a row, move it onto another
 element in small steps, look, release. A drag needs real movement: a pointer that jumps straight to
 its destination does not start one.

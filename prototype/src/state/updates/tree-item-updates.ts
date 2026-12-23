@@ -11,14 +11,15 @@
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
 import {
-    closeFolder, getTreeItemById, getVisibleTreeItemsFromTopToBottom, isFolder, openFolder, ROOT_FOLDER,
+    collapseFolder, expandFolder, getTreeItemById, getVisibleTreeItemsFromTopToBottom, isFolder, ROOT_FOLDER,
     type FolderId, type TreeItem, type TreeItemId,
 } from '../../domain/tree-items';
 import type { Layer } from '../../domain/layers';
 import type { TreeNavigationDirection } from '../actions';
 import type { ApplicationState } from '../application-state';
-import { changeTreeState, requestFocusOnElement } from './common-state-changes';
 import { showEntryInSelectedTab } from './entry-tab-updates';
+import { requestFocusOnElement } from './focus-requests';
+import { changeTreeState } from './tree-state-changes';
 
 /**
  * Records that the keyboard focus is now on a tree item: the item becomes the tree's current item.
@@ -37,7 +38,7 @@ export function makeTreeItemCurrent(state: ApplicationState, layer: Layer, treeI
  * Handles a click on a tree item's row, or Enter or Space pressed on the item.
  *
  * The tree item becomes the highlighted item and the current item, and gets the keyboard focus. Then:
- *   - a FOLDER is opened if it was closed, and closed if it was open. It never opens a tab,
+ *   - a FOLDER is expanded if it was collapsed, and collapsed if it was expanded. It never opens a tab,
  *     and the selected tab stays the selected tab;
  *   - an ENTRY is shown in the main panel: its tab is selected, and created first if it has none.
  */
@@ -55,8 +56,8 @@ export function activateTreeItem(state: ApplicationState, layer: Layer, treeItem
         return showEntryInSelectedTab(stateWithFocusOnTreeItem, layer, treeItem.id);
     }
     return treeItem.isExpanded
-        ? closeFolderInTree(stateWithFocusOnTreeItem, layer, treeItem.id)
-        : openFolderInTree(stateWithFocusOnTreeItem, layer, treeItem.id);
+        ? collapseFolderInTree(stateWithFocusOnTreeItem, layer, treeItem.id)
+        : expandFolderInTree(stateWithFocusOnTreeItem, layer, treeItem.id);
 }
 
 /**
@@ -74,7 +75,7 @@ export function clearCurrentAndHighlightedTreeItems(state: ApplicationState, lay
  * the ARIA "tree view" pattern asks for, which is also what file explorers do.
  *
  * Moving this way never highlights anything and never opens a tab: it only changes which tree item is current,
- * and which folders are open. When a key leads nowhere (ArrowDown on the last tree item, for example),
+ * and which folders are expanded. When a key leads nowhere (ArrowDown on the last tree item, for example),
  * nothing changes.
  *
  * @param fromTreeItemId the tree item that had the keyboard focus when the key was pressed.
@@ -110,9 +111,9 @@ export function navigateTreeWithKey(
                 return state; // an entry has nothing to go into
             }
             if (!fromTreeItem.isExpanded) {
-                return openFolderInTree(state, layer, fromTreeItem.id);
+                return expandFolderInTree(state, layer, fromTreeItem.id);
             }
-            // The folder is open: go to the first tree item inside it. In the list of visible items, that is
+            // The folder is expanded: go to the first tree item inside it. In the list of visible items, that is
             // the tree item right below the folder, unless the folder is empty (then the item below is outside it).
             const isTreeItemBelowInsideFolder = treeItemBelow?.parentFolderId === fromTreeItem.id;
             return moveKeyboardToTreeItem(state, layer, isTreeItemBelowInsideFolder ? treeItemBelow : undefined);
@@ -120,9 +121,9 @@ export function navigateTreeWithKey(
 
         case 'out-of-folder': {
             if (isFolder(fromTreeItem) && fromTreeItem.isExpanded) {
-                return closeFolderInTree(state, layer, fromTreeItem.id);
+                return collapseFolderInTree(state, layer, fromTreeItem.id);
             }
-            // A closed folder or an entry: go to the folder it is in, if it is in one
+            // A collapsed folder or an entry: go to the folder it is in, if it is in one
             const parentFolder = fromTreeItem.parentFolderId === ROOT_FOLDER
                 ? undefined
                 : treeState.treeItemsById[fromTreeItem.parentFolderId];
@@ -144,12 +145,12 @@ function moveKeyboardToTreeItem(state: ApplicationState, layer: Layer, treeItem:
     return requestFocusOnElement(stateWithCurrentTreeItem, treeItem.id);
 }
 
-/** Opens one folder of a layer's tree, showing what it contains. */
-function openFolderInTree(state: ApplicationState, layer: Layer, folderId: FolderId): ApplicationState {
-    return changeTreeState(state, layer, { treeItemsById: openFolder(state.treeByLayer[layer].treeItemsById, folderId) });
+/** Expands one folder of a layer's tree, showing what it contains. */
+function expandFolderInTree(state: ApplicationState, layer: Layer, folderId: FolderId): ApplicationState {
+    return changeTreeState(state, layer, { treeItemsById: expandFolder(state.treeByLayer[layer].treeItemsById, folderId) });
 }
 
-/** Closes one folder of a layer's tree, hiding what it contains. */
-function closeFolderInTree(state: ApplicationState, layer: Layer, folderId: FolderId): ApplicationState {
-    return changeTreeState(state, layer, { treeItemsById: closeFolder(state.treeByLayer[layer].treeItemsById, folderId) });
+/** Collapses one folder of a layer's tree, hiding what it contains. */
+function collapseFolderInTree(state: ApplicationState, layer: Layer, folderId: FolderId): ApplicationState {
+    return changeTreeState(state, layer, { treeItemsById: collapseFolder(state.treeByLayer[layer].treeItemsById, folderId) });
 }

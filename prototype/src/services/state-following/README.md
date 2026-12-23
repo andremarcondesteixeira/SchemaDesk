@@ -32,7 +32,7 @@ What a service is, and how this kind differs from the other one, is in
 | [`page-rendering-service.ts`](#page-rendering-servicets) | Keeps the page showing the current state. | nothing itself (it gives `dispatch` to the views) |
 | [`keyboard-focus-service.ts`](#keyboard-focus-servicets) | Moves the keyboard focus where the state asks. | nothing |
 | [`entry-tab-scrolling-service.ts`](#entry-tab-scrolling-servicets) | Brings the selected entry tab into sight when another tab becomes the selected one. | nothing |
-| [`folder-auto-opening-service.ts`](#folder-auto-opening-servicets) | Opens a closed folder that a dragged tree item rests on. | `expandFolderUnderDraggedTreeItem` |
+| [`folder-auto-expanding-service.ts`](#folder-auto-expanding-servicets) | Expands a collapsed folder that a dragged tree item rests on. | `expandFolderUnderDraggedTreeItem` |
 | [`panel-width-measuring-after-width-request-service.ts`](#panel-width-measuring-after-width-request-servicets) | Measures the panels right after the user asked for another width. | `recordMeasuredPanelWidths` |
 
 ---
@@ -92,18 +92,23 @@ entry of the selected tab before and after each change (the selector `getOpenEnt
 when it is another one, calls `scrollIntoView` on the tab, with `'nearest'`: it scrolls as little as it
 takes, and not at all when the tab is in sight already.
 
+The tabs are stored in the trees, so a change of the state that leaves the trees as they were (the very
+same `treeByLayer` object) can't have changed the selected tab: the service returns at once then, without
+working anything out. That is the case for most changes, and for every move of the pointer while a panel
+is resized.
+
 It is told of each change after the page rendering service, which it relies on: a tab that was just
 opened is not in the page until the page has been drawn for the new state.
 
 ---
 
-## `folder-auto-opening-service.ts`
+## `folder-auto-expanding-service.ts`
 
-`startFolderAutoOpeningService(store)` opens a closed folder when a dragged tree item has rested on it for a
-moment, so that a folder inside a closed folder can be reached without dropping the item first.
+`startFolderAutoExpandingService(store)` expands a collapsed folder when a dragged tree item has rested on it for a
+moment, so that a folder inside a collapsed folder can be reached without dropping the item first.
 
 Waiting needs a timer, and update functions can't start one. So the service watches the state for
-"a dragged tree item is over a closed folder" (the selector `getIdOfClosedFolderUnderDraggedTreeItem`), runs the
+"a dragged tree item is over a collapsed folder" (the selector `getIdOfCollapsedFolderUnderDraggedTreeItem`), runs the
 timer, and dispatches `expandFolderUnderDraggedTreeItem` when the time is up. The update function then checks
 that the pointer is still on that folder. The timer starts over when the pointer moves to another folder,
 and is dropped when the drag ends or leaves the tree.
@@ -112,8 +117,8 @@ The timer does not make it a browser-listening service: the state starts it, and
 
 | Export | What it is |
 | --- | --- |
-| `DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS` | How long the tree item must stay on the folder (600). |
-| `startFolderAutoOpeningService(store)` | Starts the service. |
+| `DELAY_BEFORE_EXPANDING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS` | How long the tree item must stay on the folder (600). |
+| `startFolderAutoExpandingService(store)` | Starts the service. |
 
 ---
 

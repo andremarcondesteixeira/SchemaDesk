@@ -14,8 +14,8 @@ import { htmlElement, htmlElementWithEventListeners, svgElement } from '../dom/b
 import { getKeyPressedWithoutModifiers } from '../dom/keyboard-events';
 import type { DispatchAction, NavigationPanelWidthChange } from '../state/actions';
 import type { MeasuredPanelWidths, ResizeHandleDrag } from '../state/application-state';
-import { toPixelPosition } from '../state/pixels';
-import { MINIMUM_PANEL_WIDTH } from '../state/updates/panel-resize-updates';
+import { getPercentageOfPixelWidth, toPixelPosition, type PixelWidth } from '../state/pixels';
+import { getWidestAllowedNavigationPanelWidth, MINIMUM_PANEL_WIDTH } from '../state/updates/panel-resize-updates';
 import { NAVIGATION_PANEL_ID } from './navigation-panel-view';
 
 /** What each key does to the navigation panel's width, when pressed on the handle. */
@@ -104,12 +104,12 @@ export function resizeHandleBeforeFirstMeasurementView(): HTMLElement {
  * is at its minimum width.
  */
 function getAccessibleValueAttributes(measuredPanelWidths: MeasuredPanelWidths): Readonly<Record<string, string>> {
-    const getPercentageOfBothPanels = (widthInPixels: number) =>
-        String(Math.round(widthInPixels / measuredPanelWidths.bothPanels * 100));
+    const getPercentageOfBothPanels = (width: PixelWidth) =>
+        String(getPercentageOfPixelWidth(width, measuredPanelWidths.bothPanels));
 
     return {
         'aria-valuemin': getPercentageOfBothPanels(MINIMUM_PANEL_WIDTH),
-        'aria-valuemax': getPercentageOfBothPanels(measuredPanelWidths.bothPanels - MINIMUM_PANEL_WIDTH),
+        'aria-valuemax': getPercentageOfBothPanels(getWidestAllowedNavigationPanelWidth(measuredPanelWidths)),
         'aria-valuenow': getPercentageOfBothPanels(measuredPanelWidths.navigationPanel),
     };
 }

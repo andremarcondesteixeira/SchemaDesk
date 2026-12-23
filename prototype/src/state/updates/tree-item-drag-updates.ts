@@ -5,7 +5,7 @@
  *
  *   the user starts dragging a row            -> `startTreeItemDrag`
  *   the pointer moves over the tree           -> `recordFolderUnderDraggedTreeItem`  (many times)
- *   the pointer rests on a closed folder      -> `expandFolderUnderDraggedTreeItem`  (after a moment, from a timer)
+ *   the pointer rests on a collapsed folder   -> `expandFolderUnderDraggedTreeItem`  (after a moment, from a timer)
  *   the pointer leaves the tree               -> `recordDraggedTreeItemLeftTree`
  *   the user releases the tree item on a row  -> `dropDraggedTreeItemIntoFolder`
  *   the drag is over, however it ended        -> `endTreeItemDrag`                   (always the last step)
@@ -21,13 +21,14 @@
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
 import {
-    canTreeItemMoveToFolder, getNameAlreadyExistsMessage, getReasonTreeItemCannotMoveToFolder, getTreeItemById, openFolder,
+    expandFolder, getNameAlreadyExistsMessage, getReasonTreeItemCannotMoveToFolder, getTreeItemById,
     type FolderId, type ParentFolderId, type TreeItemId,
 } from '../../domain/tree-items';
 import { LAYERS, type Layer } from '../../domain/layers';
 import type { Action, PlaceWhereTreeItemDragEnded } from '../actions';
 import { POINTER_OUTSIDE_TREE, type ApplicationState } from '../application-state';
-import { changeTreeState, moveTreeItemIntoFolderAndShowIt } from './common-state-changes';
+import { moveTreeItemIntoFolderAndShowIt } from './tree-item-moves';
+import { changeTreeState } from './tree-state-changes';
 
 /** Starts a drag: remembers which tree item is being dragged. The pointer is not over a destination yet. */
 export function startTreeItemDrag(state: ApplicationState, layer: Layer, draggedTreeItemId: TreeItemId): ApplicationState {
@@ -94,40 +95,44 @@ export function recordDraggedTreeItemLeftTree(state: ApplicationState, layer: La
 }
 
 /**
- * Opens the closed folder that the dragged tree item has been resting on, so that the folders inside it
+ * Expands the collapsed folder that the dragged tree item has been resting on, so that the folders inside it
  * can be reached without dropping the tree item first.
  *
  * The timer that leads here was started a moment ago; if the pointer has moved to another place since,
- * the folder stays closed.
+ * the folder stays collapsed.
  */
 export function expandFolderUnderDraggedTreeItem(state: ApplicationState, layer: Layer, folderId: FolderId): ApplicationState {
     const treeState = state.treeByLayer[layer];
     if (treeState.treeItemDrag?.destinationFolderIdUnderPointer !== folderId) {
         return state; // the drag is over, or the pointer is no longer on this folder
     }
-    return changeTreeState(state, layer, { treeItemsById: openFolder(treeState.treeItemsById, folderId) });
+    return changeTreeState(state, layer, { treeItemsById: expandFolder(treeState.treeItemsById, folderId) });
 }
 
 /**
  * Moves the dragged tree item into the folder it was dropped on, and ends the drag.
  *
- * The destination folder is opened, so that the user sees where the tree item went, and the moved item becomes
+ * The destination folder is expanded, so that the user sees where the tree item went, and the moved item becomes
  * the tree's current tree item and gets the keyboard focus (see `moveTreeItemIntoFolderAndShowIt`).
  *
- * A drop where the tree item can't go changes nothing. (`endTreeItemDrag` then ends the drag.)
- * The view does not check before it asks: whether the item can go there is decided here, and nowhere else.
+ * A drop where the tree item can't go changes nothing. (`endTreeItemDrag` then ends the drag.) Nothing is
+ * said about the refusal here: the one refusal that is explained to the user was explained while the tree
+ * item was still held over the folder (see `recordFolderUnderDraggedTreeItem`).
+ *
+ * Neither the view nor this function checks whether the item can go there before asking for the move:
+ * the domain applies its own rules when it is asked to move the item, and says what came of it.
  */
 export function dropDraggedTreeItemIntoFolder(
     state: ApplicationState,
     layer: Layer,
     destinationFolderId: ParentFolderId,
 ): ApplicationState {
-    const treeState = state.treeByLayer[layer];
-    const treeItemDrag = treeState.treeItemDrag;
-    if (!treeItemDrag || !canTreeItemMoveToFolder(treeState.treeItemsById, treeItemDrag.draggedTreeItemId, destinationFolderId)) {
-        return state;
+    const treeItemDrag = state.treeByLayer[layer].treeItemDrag;
+    if (!treeItemDrag) {
+        return state; // what was dropped on this tree is not one of its tree items
     }
-    return moveTreeItemIntoFolderAndShowIt(state, layer, treeItemDrag.draggedTreeItemId, destinationFolderId);
+    const moveResult = moveTreeItemIntoFolderAndShowIt(state, layer, treeItemDrag.draggedTreeItemId, destinationFolderId);
+    return moveResult.outcome === 'moved' ? moveResult.stateAfterMove : state;
 }
 
 /**

@@ -129,7 +129,7 @@ export const treeItem = (page: Page, layer: Layer, name: string, kindLabel: stri
 
 /**
  * The row of a tree item: the line with its icon and its name.
- * Tests click and drag the row, not the tree item: the item's element also contains everything inside an open
+ * Tests click and drag the row, not the tree item: the item's element also contains everything inside an expanded
  * folder, so a click "on the tree item" could land on one of the items it contains.
  */
 export const rowOfTreeItem = (treeItemLocator: Locator) => treeItemLocator.locator(':scope > .folder-tree--row');

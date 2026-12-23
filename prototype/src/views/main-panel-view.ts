@@ -11,7 +11,7 @@ import { getAccessibleTreeItemName, hasUnsavedChanges, isEntryRemovedWhenItsTabC
 import { LAYERS } from '../domain/layers';
 import type { DispatchAction } from '../state/actions';
 import type { TreeStateByLayer } from '../state/application-state';
-import { getEntryTabId, NO_ENTRY_OPEN_MESSAGE_ID } from '../state/focus-request-element-ids';
+import { getEntryTabId, NO_ENTRY_OPEN_MESSAGE_ID, type EntryTabId } from '../state/focus-request-element-ids';
 import { getOpenEntries, type OpenEntry } from '../state/state-selectors';
 import { iconView, unsavedChangesIndicatorView } from './icon-views';
 import { tabListView, tabPanelView, tabView } from './tab-views';
@@ -25,6 +25,9 @@ export const MAIN_PANEL_ID = 'Main-Panel';
 /** The CSS classes of the main panel. The stylesheet lays the panel out from them (styles/tab-panel.css). */
 const MAIN_PANEL_CLASS = 'tab-panel tab-panel_main';
 
+/** How the id of the element that holds an entry's tab and the tab's close button is written. */
+type EntryTabWithCloseButtonId = `${EntryTabId}-With-Close-Button`;
+
 /**
  * The id of the element that holds an entry's tab together with the tab's close button:
  * "entry-3-Tab-With-Close-Button".
@@ -33,7 +36,7 @@ const MAIN_PANEL_CLASS = 'tab-panel tab-panel_main';
  * to the next, and keeps it while other tabs open, close and change places
  * (see the rule at the top of src/dom/update-element-in-page.ts).
  */
-function getEntryTabWithCloseButtonId(entryId: EntryId): string {
+function getEntryTabWithCloseButtonId(entryId: EntryId): EntryTabWithCloseButtonId {
     return `${getEntryTabId(entryId)}-With-Close-Button`;
 }
 

@@ -11,7 +11,7 @@ import type { TreeItemKind } from '../domain/tree-item-kinds';
 /**
  * The names of the icons that exist. Each must have a <symbol id="icon-<name>"> in prototype.html:
  * one per kind of tree item, plus
- *   - 'chevron': the small arrow in front of a folder, which turns when the folder is open;
+ *   - 'chevron': the small arrow in front of a folder, which turns when the folder is expanded;
  *   - 'unsaved': the dot that marks an entry with unsaved changes;
  *   - 'close':   the cross on a tab's close button.
  */

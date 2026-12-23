@@ -134,7 +134,7 @@ page as a whole is in `base.css`.
   (`--chevron-slot-width`) whether it has one or not, so the icons of folders and entries line up. The
   two widths are chosen so that an item's icon starts where the name of the folder it is in starts.
 - **States, from ARIA attributes:** the highlighted row (`aria-selected="true"`), the turned chevron of
-  an open folder (`aria-expanded="true"`), and the focus ring, drawn on the row of the focused tree item.
+  an expanded folder (`aria-expanded="true"`), and the focus ring, drawn on the row of the focused tree item.
 - **Dragging:** `.folder-tree--drop-target` outlines where the dragged tree item would go, and
   `.folder-tree--drop-refused` outlines in red what refuses it. Both can be on a folder's item or on
   the tree itself, for the root folder.

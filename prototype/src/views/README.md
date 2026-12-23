@@ -163,13 +163,13 @@ same view.
     <li role="treeitem">                     one tree item
       <div class="folder-tree--row">         its row: chevron, icon, name, unsaved dot
       <div class="…refused-drop-explanation">  only while this folder refuses a drop
-      <ul role="group">                      for an open folder: what it contains, the same way
+      <ul role="group">                      for an expanded folder: what it contains, the same way
   <div class="…refused-drop-explanation">    only while the root folder refuses a drop
   <p class="…cut-tree-item-reminder">        only while a tree item is cut
 ```
 
 While the tree has no tree item, a message is shown in place of the `<ul>`. While a new item is being named,
-an input row is shown where the item will be. An open folder with nothing in it shows "Empty".
+an input row is shown where the item will be. An expanded folder with nothing in it shows "Empty".
 
 The tree follows the ARIA "tree view" pattern: the roles above, `aria-expanded`, `aria-selected`, and
 one tree item only that the Tab key stops on, the others being reached with the arrow keys.
@@ -228,6 +228,10 @@ The ids defined in this file:
 | `getNewTreeItemNameInputRowId(layer, treeItemKind)` | The row that holds the name input. The kind is in the id so that pressing another "+" button gives a new row, with an empty input. | `Schema-Tree-new-tree-item-composite-row` |
 | `getRefusedDropExplanationId(layer)` | The explanation of a refused drop. | `Schema-Refused-Drop-Explanation` |
 | `getCutTreeItemReminderId(layer)` | The line that recalls that a tree item is cut. | `Schema-Cut-Tree-Item-Reminder` |
+
+Each of these functions returns a type that says how the id is written (`` `${Layer}-Tree` ``, for
+example), and not `string`: the id of one of these elements can't be given where the id of another is
+expected. `getEntryTabWithCloseButtonId` in `main-panel-view.ts` does the same.
 
 The element of a tree item has the tree item's own id (`folder-1`, `entry-3`).
 

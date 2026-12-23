@@ -8,7 +8,7 @@ import { LAYERS, type Layer } from '../../domain/layers';
 import type { TabNavigationDirection } from '../actions';
 import type { ApplicationState } from '../application-state';
 import { getLayerTabId } from '../focus-request-element-ids';
-import { requestFocusOnElement } from './common-state-changes';
+import { requestFocusOnElement } from './focus-requests';
 
 /**
  * Shows a layer: its tab becomes the selected one, and its "+" buttons and its tree are the ones on screen.

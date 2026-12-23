@@ -8,10 +8,12 @@
  *
  * Selectors are pure functions: they read the state they are given and change nothing.
  */
-import { getEntriesWithTab, getHighestTabNumber, type EntryWithTab } from '../domain/entry-tabs';
+import {
+    compareEntriesByTabOrder, getEntriesWithTab, getEntryOfSelectedTab, getSelectionNumberAboveEveryTab, type EntryWithTab,
+} from '../domain/entry-tabs';
 import {
     canTreeItemMoveToFolder, getVisibleTreeItemsFromTopToBottom, isTreeItemInsideOrSameAs, ROOT_FOLDER,
-    type FolderId, type ParentFolderId, type TreeItemId,
+    type FolderId, type ParentFolderId, type TabSelectionNumber, type TreeItemId,
 } from '../domain/tree-items';
 import { LAYERS, type Layer } from '../domain/layers';
 import {
@@ -31,21 +33,21 @@ export interface OpenEntry {
  * The entries that have a tab in the main panel, in the order of the tabs, each with whether its tab
  * is the selected one.
  *
- * Nothing but the trees says which entries are open (see src/domain/entry-tabs.ts): the open entries of
- * both trees are put in one row, in the order their tabs were opened, and the selected tab is the one
- * that was selected last. So while any tab is open, exactly one is selected.
+ * Nothing but the trees says which entries are open: the open entries of both trees are put in one row.
+ * What the order of the tabs is, and which tab is the selected one, are rules about tabs, so they are asked
+ * of src/domain/entry-tabs.ts and not worked out here. While any tab is open, exactly one is selected.
  */
 export function getOpenEntries(treeByLayer: TreeStateByLayer): readonly OpenEntry[] {
     const openEntriesInTabOrder = LAYERS
         .flatMap(layer => getEntriesWithTab(treeByLayer[layer].treeItemsById).map(entry => ({ layer, entry })))
-        .toSorted((firstOpenEntry, secondOpenEntry) => firstOpenEntry.entry.tab.openingNumber - secondOpenEntry.entry.tab.openingNumber);
+        .toSorted((firstOpenEntry, secondOpenEntry) => compareEntriesByTabOrder(firstOpenEntry.entry, secondOpenEntry.entry));
 
-    const highestSelectionNumber = Math.max(...openEntriesInTabOrder.map(({ entry }) => entry.tab.selectionNumber));
+    const entryOfSelectedTab = getEntryOfSelectedTab(openEntriesInTabOrder.map(({ entry }) => entry));
 
     return openEntriesInTabOrder.map(({ layer, entry }) => ({
         layer,
         entry,
-        tabSelection: entry.tab.selectionNumber === highestSelectionNumber ? 'selected' : 'not-selected',
+        tabSelection: entry === entryOfSelectedTab ? 'selected' : 'not-selected',
     }));
 }
 
@@ -55,36 +57,36 @@ export function getOpenEntryOfSelectedTab(treeByLayer: TreeStateByLayer): OpenEn
 }
 
 /**
- * The number to give to the tab that is opened or selected next: one more than every number that a tab
- * of either tree has, so that this tab becomes the last of the row, or the selected one, or both
- * (see `EntryTab` in src/domain/tree-items.ts).
+ * The selection number to select a tab with next: higher than that of every tab of both trees, so that
+ * the tab it is given to becomes the selected one, and the last of the row if it is opened by it
+ * (see src/domain/entry-tabs.ts, which makes the number).
  */
-export function getNextTabNumber(treeByLayer: TreeStateByLayer): number {
-    return 1 + Math.max(...LAYERS.map(layer => getHighestTabNumber(treeByLayer[layer].treeItemsById)));
+export function getNextTabSelectionNumber(treeByLayer: TreeStateByLayer): TabSelectionNumber {
+    return getSelectionNumberAboveEveryTab(LAYERS.map(layer => treeByLayer[layer].treeItemsById));
 }
 
 /**
- * The id of the closed folder that a dragged tree item is resting on, or `null` when there is none.
+ * The id of the collapsed folder that a dragged tree item is resting on, or `null` when there is none.
  *
- * The folder auto-opening service (src/services/state-following/folder-auto-opening-service.ts) opens that folder after
- * a moment, so that the user can reach the folders inside it without dropping the tree item first.
+ * The folder auto-expanding service (src/services/state-following/folder-auto-expanding-service.ts) expands that
+ * folder after a moment, so that the user can reach the folders inside it without dropping the tree item first.
  *
  * A folder that would refuse the dragged tree item still counts: the user may be on their way to a folder inside it.
  * The dragged folder itself, and anything inside it, never counts: a tree item can't be dropped into itself,
  * so there is nothing in there to reach.
  */
-export function getIdOfClosedFolderUnderDraggedTreeItem(treeState: TreeState): FolderId | null {
+export function getIdOfCollapsedFolderUnderDraggedTreeItem(treeState: TreeState): FolderId | null {
     const { treeItemDrag, treeItemsById } = treeState;
     if (!treeItemDrag) {
         return null; // nothing is being dragged
     }
     const folderId = treeItemDrag.destinationFolderIdUnderPointer;
     if (folderId === POINTER_OUTSIDE_TREE || folderId === ROOT_FOLDER) {
-        return null; // the pointer is outside the tree, or over the root folder, which is always open
+        return null; // the pointer is outside the tree, or over the root folder, which is always expanded
     }
     const folder = treeItemsById[folderId];
     if (!folder || folder.isExpanded) {
-        return null; // the folder is gone, or open already
+        return null; // the folder is gone, or expanded already
     }
     return isTreeItemInsideOrSameAs(treeItemsById, folder.id, treeItemDrag.draggedTreeItemId) ? null : folder.id;
 }
@@ -137,7 +139,7 @@ export function getRefusedDropToShow(treeState: TreeState): RefusedDrop | null {
  * A tree is a single stop on the way through the page with the Tab key; inside it, the arrow keys move
  * from tree item to item. (This is called a "roving tabindex".) The stop is the tree's current item,
  * so that coming back to the tree with Tab returns to where the user was. When there is no current tree item,
- * or it is hidden inside a closed folder, the stop is the first tree item of the tree: there must always be one,
+ * or it is hidden inside a collapsed folder, the stop is the first tree item of the tree: there must always be one,
  * or the tree could not be reached with the keyboard at all.
  */
 export function getIdOfTreeItemReachableWithTabKey(treeState: TreeState): TreeItemId | undefined {

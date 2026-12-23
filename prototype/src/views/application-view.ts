@@ -19,17 +19,26 @@
  */
 import { htmlElement } from '../dom/build-elements';
 import type { DispatchAction } from '../state/actions';
-import type { ApplicationState } from '../state/application-state';
-import { MINIMUM_PANEL_WIDTH_IN_PIXELS } from '../state/updates/panel-resize-updates';
-import { mainPanelView } from './main-panel-view';
-import { navigationPanelView } from './navigation-panel-view';
-import { resizeHandleView } from './resize-handle-view';
+import type { Announcement, ApplicationState } from '../state/application-state';
+import { MINIMUM_PANEL_WIDTH } from '../state/updates/panel-resize-updates';
+import { emptyMainPanelView, mainPanelView } from './main-panel-view';
+import { emptyNavigationPanelView, navigationPanelView } from './navigation-panel-view';
+import { resizeHandleBeforeFirstMeasurementView, resizeHandleView } from './resize-handle-view';
 
 /**
  * The id of the element that the whole application is drawn into. It is the only element written in
  * prototype.html, which must give it this same id: src/main.ts looks for it there when the page loads.
  */
 export const APPLICATION_ELEMENT_ID = 'app';
+
+/**
+ * The `style` of the application's element.
+ *
+ * The minimum width of a panel is defined once, in TypeScript, because the update functions need it
+ * to limit the width the user can ask for. The stylesheet needs the same number to lay the panels out,
+ * and receives it here as a CSS variable (styles/tab-panel.css).
+ */
+const APPLICATION_ELEMENT_STYLE = `--panel-minimum-width: ${MINIMUM_PANEL_WIDTH}px`;
 
 /**
  * The whole page: the navigation panel on the left, the main panel on the right,
@@ -45,12 +54,43 @@ export function applicationView(state: ApplicationState, dispatchAction: Dispatc
         // While the handle is dragged, the stylesheet keeps the resize cursor over the whole page
         // and keeps text from being selected (styles/resize-handle.css)
         class: isResizeHandleBeingDragged ? 'application is-resizing' : 'application',
-        // The minimum width of a panel is defined once, in TypeScript, because the update functions need it
-        // to limit the width the user can ask for. The stylesheet needs the same number to lay the panels out,
-        // and receives it here as a CSS variable (styles/tab-panel.css).
-        style: `--panel-minimum-width: ${MINIMUM_PANEL_WIDTH_IN_PIXELS}px`,
+        style: APPLICATION_ELEMENT_STYLE,
     },
         navigationPanelView(state, dispatchAction),
-        resizeHandleView(state, dispatchAction),
-        mainPanelView(state, dispatchAction));
+        resizeHandleView(state.resizeHandleDrag, state.measuredPanelWidths, dispatchAction),
+        mainPanelView(state.treeByLayer, dispatchAction),
+        announcementView(state.announcement));
+}
+
+/**
+ * The page as it is drawn ONCE, BEFORE THE APPLICATION HAS A STATE: the two panels with nothing in them,
+ * and the handle between them.
+ *
+ * The state holds the widths that the panels have on screen, and they are only known by measuring
+ * the panels in the page. So the panels are drawn empty first, and measured, and the first state is made
+ * with what was measured (see `measureWidthsOfEmptyPanels` in src/services/panel-width-measurement.ts).
+ * What a panel contains does not change how wide it is, so the empty panels are as wide as the full ones.
+ *
+ * The page rendering service draws the real page into these same elements right after.
+ */
+export function applicationWithEmptyPanelsView(): HTMLElement {
+    return htmlElement('div', { id: APPLICATION_ELEMENT_ID, class: 'application', style: APPLICATION_ELEMENT_STYLE },
+        emptyNavigationPanelView(),
+        resizeHandleBeforeFirstMeasurementView(),
+        emptyMainPanelView());
+}
+
+/**
+ * The part of the page where what is said to assistive technology is put (see `Announcement`).
+ *
+ * It is not shown (the class `visually-hidden`, in styles/base.css). `aria-live="polite"` makes a screen
+ * reader read out what is added to it, once it has finished what it was saying.
+ *
+ * The element is in the page from the start, empty: screen readers only read out a change in a live region
+ * that was already there before the change. Each announcement is a new element inside it (its id has
+ * the number of the announcement), so that the same sentence said twice is read out twice.
+ */
+function announcementView(announcement: Announcement | null): HTMLElement {
+    return htmlElement('div', { class: 'visually-hidden', 'aria-live': 'polite' },
+        announcement && htmlElement('span', { id: `Announcement-${announcement.number}` }, announcement.text));
 }

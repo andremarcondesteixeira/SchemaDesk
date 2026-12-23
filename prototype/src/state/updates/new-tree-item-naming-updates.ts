@@ -13,15 +13,15 @@
  *
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
-import type { TreeItemKind } from '../../domain/tree-item-kinds';
 import {
-    addOrReplaceTreeItem, createNewTreeItem, getDestinationFolderId, getNameErrorMessage, isFolder, setFolderExpanded,
+    addOrReplaceTreeItem, createNewTreeItem, getDestinationFolderId, isEntry, openFolder, parseNameOfNewTreeItem,
 } from '../../domain/tree-items';
-import { LAYER_DEFINITIONS, type Layer } from '../../domain/layers';
+import type { Layer, LayerAndTreeItemKindOf } from '../../domain/layers';
+import type { KeyboardFocusAfterNamingIsGivenUp } from '../actions';
 import type { ApplicationState } from '../application-state';
 import { getAddTreeItemButtonId, getNewTreeItemNameInputId } from '../focus-request-element-ids';
-import { selectEntryTab } from './entry-tab-updates';
-import { changeTreeState, requestFocusOnElement } from './shared-update-helpers';
+import { announce, changeTreeState, getNameOfFolderForUser, requestFocusOnElement } from './common-state-changes';
+import { showEntryInSelectedTab } from './entry-tab-updates';
 
 /**
  * Starts naming a new tree item: an input row appears in the tree, and the keyboard focus goes into it.
@@ -32,17 +32,19 @@ import { changeTreeState, requestFocusOnElement } from './shared-update-helpers'
  *
  * If the user was already naming a tree item in this tree, this replaces it: pressing another "+" button
  * switches to a tree item of that other kind.
+ *
+ * @param newTreeItem the layer, and the kind of tree item to add to its tree. The type only allows a kind
+ *                    that the layer's tree can contain.
  */
-export function startNamingNewTreeItem(state: ApplicationState, layer: Layer, treeItemKind: TreeItemKind): ApplicationState {
-    if (!LAYER_DEFINITIONS[layer].treeItemKindsThatCanBeAdded.includes(treeItemKind)) {
-        // The page only offers the buttons of the layer's own kinds, so this is a bug, not a user mistake
-        throw new Error(`The ${layer} tree cannot contain tree items of kind "${treeItemKind}".`);
-    }
+export function startNamingNewTreeItem<SomeLayer extends Layer>(
+    state: ApplicationState,
+    { layer, treeItemKind }: LayerAndTreeItemKindOf<SomeLayer>,
+): ApplicationState {
     const treeState = state.treeByLayer[layer];
     const parentFolderId = getDestinationFolderId(treeState.treeItemsById, treeState.currentTreeItemId);
 
     const stateWithNameInput = changeTreeState(state, layer, {
-        treeItemsById: setFolderExpanded(treeState.treeItemsById, parentFolderId, true),
+        treeItemsById: openFolder(treeState.treeItemsById, parentFolderId),
         newTreeItemBeingNamed: { treeItemKind, parentFolderId, errorMessage: null },
     });
     return requestFocusOnElement(stateWithNameInput, getNewTreeItemNameInputId(layer));
@@ -52,7 +54,7 @@ export function startNamingNewTreeItem(state: ApplicationState, layer: Layer, tr
  * Removes the error message under the name input as soon as the user edits the name:
  * the message was about a name that is no longer the one in the input.
  */
-export function clearNewTreeItemNameError(state: ApplicationState, layer: Layer): ApplicationState {
+export function clearNewTreeItemNameError<SomeLayer extends Layer>(state: ApplicationState, layer: SomeLayer): ApplicationState {
     const newTreeItemBeingNamed = state.treeByLayer[layer].newTreeItemBeingNamed;
     if (!newTreeItemBeingNamed || newTreeItemBeingNamed.errorMessage === null) {
         return state; // there is no error to clear: nothing changes, so the page is not drawn again
@@ -69,12 +71,17 @@ export function clearNewTreeItemNameError(state: ApplicationState, layer: Layer)
  * Otherwise the tree item is created and the input row goes away. Then:
  *   - the keyboard focus goes back to the "+" button that was pressed, so that pressing it again adds
  *     another tree item of the same kind, into the same folder;
+ *   - assistive technology is told what was added, and where;
  *   - a new ENTRY is opened in a tab at once, so that the user can start working on it;
  *   - a new FOLDER opens no tab (a folder is never opened in a tab).
  *
- * @param submittedName the text of the input, exactly as typed. The domain removes the spaces around it.
+ * @param typedName the text of the input, exactly as typed. The domain makes a name of it, or refuses it.
  */
-export function addTreeItemWithSubmittedName(state: ApplicationState, layer: Layer, submittedName: string): ApplicationState {
+export function addTreeItemWithSubmittedName<SomeLayer extends Layer>(
+    state: ApplicationState,
+    layer: SomeLayer,
+    typedName: string,
+): ApplicationState {
     const treeState = state.treeByLayer[layer];
     const newTreeItemBeingNamed = treeState.newTreeItemBeingNamed;
     if (!newTreeItemBeingNamed) {
@@ -82,43 +89,48 @@ export function addTreeItemWithSubmittedName(state: ApplicationState, layer: Lay
     }
     const { treeItemKind, parentFolderId } = newTreeItemBeingNamed;
 
-    const errorMessage = getNameErrorMessage(treeState.treeItemsById, parentFolderId, submittedName);
-    if (errorMessage !== null) {
+    const parsingResult = parseNameOfNewTreeItem(treeState.treeItemsById, parentFolderId, typedName);
+    if (parsingResult.outcome === 'refused') {
+        const { errorMessage } = parsingResult;
         return changeTreeState(state, layer, { newTreeItemBeingNamed: { ...newTreeItemBeingNamed, errorMessage } });
     }
 
-    const newTreeItem = createNewTreeItem(`tree-item-${state.nextTreeItemNumber}`, treeItemKind, submittedName, parentFolderId);
+    const newTreeItem = createNewTreeItem(state.nextTreeItemNumber, treeItemKind, parsingResult.name, parentFolderId);
 
     const stateWithNewTreeItem = changeTreeState({ ...state, nextTreeItemNumber: state.nextTreeItemNumber + 1 }, layer, {
         treeItemsById: addOrReplaceTreeItem(treeState.treeItemsById, newTreeItem),
         newTreeItemBeingNamed: null,
     });
-    const stateWithFocusOnAddTreeItemButton =
-        requestFocusOnElement(stateWithNewTreeItem, getAddTreeItemButtonId(layer, treeItemKind));
+    const stateWithFocusOnAddTreeItemButton = announce(
+        requestFocusOnElement(stateWithNewTreeItem, getAddTreeItemButtonId(layer, treeItemKind)),
+        `"${newTreeItem.name}" added to "${getNameOfFolderForUser(state, layer, parentFolderId)}".`,
+    );
 
-    return isFolder(newTreeItem)
-        ? stateWithFocusOnAddTreeItemButton
-        : selectEntryTab(stateWithFocusOnAddTreeItemButton, newTreeItem.id);
+    return isEntry(newTreeItem)
+        ? showEntryInSelectedTab(stateWithFocusOnAddTreeItemButton, layer, newTreeItem.id)
+        : stateWithFocusOnAddTreeItemButton;
 }
 
 /**
  * Gives up naming the new tree item: the input row goes away and nothing is created.
  *
- * @param returnFocusToAddTreeItemButton true after Escape: the focus goes back to the "+" button that was pressed.
- *                                   False when the user clicked or tabbed away: the focus is already where
- *                                   they want it, and taking it back would undo what they just did.
+ * @param keyboardFocus where the keyboard focus goes: back to the "+" button that was pressed (after
+ *                      Escape), or nowhere, because the user has already put it where they want it.
  */
 export function cancelNamingNewTreeItem(
     state: ApplicationState,
     layer: Layer,
-    returnFocusToAddTreeItemButton: boolean,
+    keyboardFocus: KeyboardFocusAfterNamingIsGivenUp,
 ): ApplicationState {
     const newTreeItemBeingNamed = state.treeByLayer[layer].newTreeItemBeingNamed;
     if (!newTreeItemBeingNamed) {
         return state; // nothing is being named in this tree
     }
     const stateWithoutNameInput = changeTreeState(state, layer, { newTreeItemBeingNamed: null });
-    return returnFocusToAddTreeItemButton
-        ? requestFocusOnElement(stateWithoutNameInput, getAddTreeItemButtonId(layer, newTreeItemBeingNamed.treeItemKind))
-        : stateWithoutNameInput;
+    switch (keyboardFocus) {
+        case 'returns-to-add-tree-item-button':
+            return requestFocusOnElement(stateWithoutNameInput, getAddTreeItemButtonId(layer, newTreeItemBeingNamed.treeItemKind));
+        case 'stays-where-the-user-put-it':
+            return stateWithoutNameInput;
+    }
 }

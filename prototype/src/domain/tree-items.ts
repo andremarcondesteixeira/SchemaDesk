@@ -15,12 +15,34 @@
  * "changes" the tree (`addOrReplaceTreeItem`, `moveTreeItemToFolder`, ...) returns a NEW `TreeItemsById` and leaves
  * the one it received exactly as it was. This is what lets the rest of the code compare two states with `===`
  * to know whether anything changed.
+ *
+ * The rules about the names themselves are in tree-item-names.ts, and the rules about the tabs of the entries
+ * in entry-tabs.ts.
  */
 import { TREE_ITEM_KIND_LABELS, type EntryKind, type TreeItemKind } from './tree-item-kinds';
+import {
+    areNamesTheSame, compareNamesForDisplayOrder, parseTypedName, type TreeItemName, type TypedNameParsingResult,
+} from './tree-item-names';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The data
 // ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * The id of a folder: "folder-3". The number is the one the folder was given when it was created
+ * (see `createNewTreeItem`). The type keeps the id of a folder from being used where the id of an entry
+ * is expected, and any other text from being used as an id at all.
+ */
+export type FolderId = `folder-${number}`;
+
+/** The id of an entry: "entry-3". See `FolderId`. */
+export type EntryId = `entry-${number}`;
+
+/**
+ * The id of a tree item, folder or entry. It is unique among the tree items of both layers, it is never
+ * given again to another item, and it is also the id of the item's element in the page.
+ */
+export type TreeItemId = FolderId | EntryId;
 
 /**
  * The root folder of a tree: the folder that contains everything in the tree. Every tree item is inside it,
@@ -43,7 +65,7 @@ import { TREE_ITEM_KIND_LABELS, type EntryKind, type TreeItemKind } from './tree
 export const ROOT_FOLDER = null;
 
 /** The folder a tree item is directly in: the id of a `Folder` of the same tree, or `ROOT_FOLDER`. */
-export type ParentFolderId = string | typeof ROOT_FOLDER;
+export type ParentFolderId = FolderId | typeof ROOT_FOLDER;
 
 /**
  * Whether an entry has something that is not saved yet.
@@ -56,12 +78,33 @@ export type ParentFolderId = string | typeof ROOT_FOLDER;
  */
 export type SaveState = 'new' | 'modified' | 'saved';
 
+/**
+ * Stands for "this entry has no tab", in `Entry.tab`.
+ * Written with a name instead of a bare `null`, so that the code says what it means.
+ */
+export const NO_TAB = null;
+
+/**
+ * The tab of an entry that is open in the main panel. The rules about tabs are in entry-tabs.ts.
+ *
+ * The two numbers come from one count, shared by every tab of both trees, that only goes up.
+ * Nothing else about the tabs is stored anywhere: which entries are open, in which order their tabs are,
+ * and which tab is the selected one are all worked out from these two numbers.
+ */
+export interface EntryTab {
+    /** The number drawn when the tab was opened. The tabs are shown in the order of this number. */
+    readonly openingNumber: number;
+    /**
+     * The number drawn when the tab was selected last. The selected tab is the one with the highest:
+     * so one tab is always selected while any is open, and never two.
+     */
+    readonly selectionNumber: number;
+}
+
 /** What every tree item has, whatever its kind. */
 interface TreeItemBase {
-    /** Unique among all the tree items of both layers, and never reused. Also the id of the item's element in the page. */
-    readonly id: string;
-    /** The name the user typed, without the spaces around it. */
-    readonly name: string;
+    /** The name the user gave the tree item. */
+    readonly name: TreeItemName;
     /** The folder this tree item is directly in. */
     readonly parentFolderId: ParentFolderId;
 }
@@ -71,6 +114,7 @@ interface TreeItemBase {
  * (The root folder of the tree is a folder too, but it is not a tree item: see `ROOT_FOLDER`.)
  */
 export interface Folder extends TreeItemBase {
+    readonly id: FolderId;
     readonly kind: 'folder';
     /** Whether the folder is open, showing what it contains. */
     readonly isExpanded: boolean;
@@ -78,14 +122,28 @@ export interface Folder extends TreeItemBase {
 
 /** Any tree item that is not a folder. An entry opens in a tab of the main panel. */
 export interface Entry extends TreeItemBase {
+    readonly id: EntryId;
     readonly kind: EntryKind;
     readonly saveState: SaveState;
+    /** The entry's tab in the main panel, or `NO_TAB` while the entry is not open. */
+    readonly tab: EntryTab | typeof NO_TAB;
 }
 
 export type TreeItem = Folder | Entry;
 
-/** Every tree item of one tree, each stored under its own id. See "How a tree is stored" at the top of this file. */
-export type TreeItemsById = Readonly<Record<string, TreeItem>>;
+/**
+ * Every tree item of one tree, each stored under its own id. See "How a tree is stored" at the top of this file.
+ *
+ * The two lines say that what is stored under the id of a folder is a folder, and what is stored under
+ * the id of an entry is an entry: looking up a `FolderId` gives a `Folder` (or nothing), with no check to write.
+ */
+export interface TreeItemsById {
+    readonly [folderId: FolderId]: Folder;
+    readonly [entryId: EntryId]: Entry;
+}
+
+/** A tree with no tree item in it. */
+export const NO_TREE_ITEMS: TreeItemsById = {};
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Questions about one tree item
@@ -95,9 +153,13 @@ export function isFolder(treeItem: TreeItem): treeItem is Folder {
     return treeItem.kind === 'folder';
 }
 
+export function isEntry(treeItem: TreeItem): treeItem is Entry {
+    return !isFolder(treeItem);
+}
+
 /** True for an entry that is new or modified. Always false for a folder: a folder has nothing to save. */
 export function hasUnsavedChanges(treeItem: TreeItem): boolean {
-    return !isFolder(treeItem) && treeItem.saveState !== 'saved';
+    return isEntry(treeItem) && treeItem.saveState !== 'saved';
 }
 
 /**
@@ -116,12 +178,26 @@ export function getAccessibleTreeItemName(treeItem: TreeItem): string {
  * It throws rather than return `undefined` because an unknown id is a bug in the code, never something the user
  * did: the page only ever sends the ids of tree items it is showing. Failing at once makes such a bug easy to find.
  */
-export function getTreeItemById(treeItemsById: TreeItemsById, treeItemId: string): TreeItem {
+export function getTreeItemById(treeItemsById: TreeItemsById, treeItemId: TreeItemId): TreeItem {
     const treeItem = treeItemsById[treeItemId];
     if (!treeItem) {
-        throw new Error(`No tree item "${treeItemId}" in this tree.`);
+        throw new Error(`No tree item "${treeItemId}" in this tree, which has: ${describeIdsOfTree(treeItemsById)}.`);
     }
     return treeItem;
+}
+
+/** The entry with this id. Throws when there is none, for the reason given on `getTreeItemById`. */
+export function getEntryById(treeItemsById: TreeItemsById, entryId: EntryId): Entry {
+    const entry = treeItemsById[entryId];
+    if (!entry) {
+        throw new Error(`No entry "${entryId}" in this tree, which has: ${describeIdsOfTree(treeItemsById)}.`);
+    }
+    return entry;
+}
+
+/** The ids of a tree, as a text for an error message: "folder-1, entry-2", or "no tree item" for an empty tree. */
+function describeIdsOfTree(treeItemsById: TreeItemsById): string {
+    return Object.keys(treeItemsById).join(', ') || 'no tree item';
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -130,15 +206,53 @@ export function getTreeItemById(treeItemsById: TreeItemsById, treeItemId: string
 
 /** What is directly inside one folder, already in the order it is displayed. */
 export interface FolderContents {
-    readonly folders: Folder[];
-    readonly entries: Entry[];
+    readonly folders: readonly Folder[];
+    readonly entries: readonly Entry[];
 }
 
+/** What a folder with nothing in it contains. */
+const NO_FOLDER_CONTENTS: FolderContents = { folders: [], entries: [] };
+
 /**
- * Puts names in the order people expect: "tree item 2" before "Item 10" (numbers are compared as numbers),
- * and upper and lower case mixed together rather than all capitals first.
+ * What every folder of a tree contains, for each tree that was asked about, so that it is worked out
+ * once per tree and not once per folder and per question.
+ *
+ * A `TreeItemsById` is never changed after it is made (see the top of this file), so what was worked out
+ * for it stays true for as long as it exists. It is a WeakMap, so that a tree that nothing uses any more
+ * is forgotten together with what was worked out for it.
+ *
+ * This is the only thing in the file that is remembered between two calls. It changes no answer:
+ * it only keeps a function from working the same answer out again.
  */
-const nameSortingCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const contentsOfEveryFolderByTree = new WeakMap<TreeItemsById, ReadonlyMap<ParentFolderId, FolderContents>>();
+
+/**
+ * What every folder of the tree contains (the root folder included), by the folder's id.
+ * A folder that contains nothing is not in the map.
+ */
+function getContentsOfEveryFolder(treeItemsById: TreeItemsById): ReadonlyMap<ParentFolderId, FolderContents> {
+    const contentsWorkedOutBefore = contentsOfEveryFolderByTree.get(treeItemsById);
+    if (contentsWorkedOutBefore) {
+        return contentsWorkedOutBefore;
+    }
+    // Sorted once, all together: taking the items of one folder out of a sorted list leaves them sorted
+    const treeItemsSortedByName = Object.values(treeItemsById)
+        .toSorted((firstTreeItem, secondTreeItem) => compareNamesForDisplayOrder(firstTreeItem.name, secondTreeItem.name));
+
+    // These two lists per folder are filled here and handed out as read-only: nothing changes them afterwards
+    const contentsOfEveryFolder = new Map<ParentFolderId, { readonly folders: Folder[]; readonly entries: Entry[] }>();
+    for (const treeItem of treeItemsSortedByName) {
+        const contentsOfParentFolder = contentsOfEveryFolder.get(treeItem.parentFolderId) ?? { folders: [], entries: [] };
+        contentsOfEveryFolder.set(treeItem.parentFolderId, contentsOfParentFolder);
+        if (isFolder(treeItem)) {
+            contentsOfParentFolder.folders.push(treeItem);
+        } else {
+            contentsOfParentFolder.entries.push(treeItem);
+        }
+    }
+    contentsOfEveryFolderByTree.set(treeItemsById, contentsOfEveryFolder);
+    return contentsOfEveryFolder;
+}
 
 /**
  * What is directly inside a folder (the root folder included), in display order:
@@ -146,13 +260,7 @@ const nameSortingCollator = new Intl.Collator(undefined, { numeric: true, sensit
  * It does not look inside the folders it finds: see `getVisibleTreeItemsFromTopToBottom` for that.
  */
 export function getFolderContents(treeItemsById: TreeItemsById, parentFolderId: ParentFolderId): FolderContents {
-    const treeItemsInFolder = Object.values(treeItemsById)
-        .filter(treeItem => treeItem.parentFolderId === parentFolderId)
-        .toSorted((firstTreeItem, secondTreeItem) => nameSortingCollator.compare(firstTreeItem.name, secondTreeItem.name));
-    return {
-        folders: treeItemsInFolder.filter(isFolder),
-        entries: treeItemsInFolder.filter((treeItem): treeItem is Entry => !isFolder(treeItem)),
-    };
+    return getContentsOfEveryFolder(treeItemsById).get(parentFolderId) ?? NO_FOLDER_CONTENTS;
 }
 
 /**
@@ -168,7 +276,7 @@ export function getFolderContents(treeItemsById: TreeItemsById, parentFolderId: 
 export function getVisibleTreeItemsFromTopToBottom(
     treeItemsById: TreeItemsById,
     parentFolderId: ParentFolderId = ROOT_FOLDER,
-): TreeItem[] {
+): readonly TreeItem[] {
     const { folders, entries } = getFolderContents(treeItemsById, parentFolderId);
     return [
         ...folders.flatMap(folder => [
@@ -181,13 +289,13 @@ export function getVisibleTreeItemsFromTopToBottom(
 
 /**
  * The folder that receives something aimed at a given tree item. Two things are "aimed at an item":
- * a new tree item created while that item is the tree's current one, and a dragged item dropped on that item's row.
+ * a new tree item created while that item is the tree's current one, and a moved item dropped on that item's row.
  *
  *   - Aimed at a folder: it goes INTO that folder.
  *   - Aimed at an entry: it goes NEXT TO that entry, so into the folder the entry is in.
  *   - Aimed at no tree item (`null`), or at an item that no longer exists: it goes directly into the root folder.
  */
-export function getDestinationFolderId(treeItemsById: TreeItemsById, targetTreeItemId: string | null): ParentFolderId {
+export function getDestinationFolderId(treeItemsById: TreeItemsById, targetTreeItemId: TreeItemId | null): ParentFolderId {
     const targetTreeItem = targetTreeItemId === null ? undefined : treeItemsById[targetTreeItemId];
     if (!targetTreeItem) {
         return ROOT_FOLDER;
@@ -201,13 +309,13 @@ export function getDestinationFolderId(treeItemsById: TreeItemsById, targetTreeI
  * Used to refuse moving a folder into itself, to find everything that goes away with a removed folder,
  * and to keep a dragged folder from opening itself.
  *
- * @param treeItemId              the tree item to look for. `ROOT_FOLDER` is accepted, and is inside nothing.
+ * @param treeItemId          the tree item to look for. `ROOT_FOLDER` is accepted, and is inside nothing.
  * @param possibleContainerId the tree item that may contain it.
  */
 export function isTreeItemInsideOrSameAs(
     treeItemsById: TreeItemsById,
-    treeItemId: ParentFolderId,
-    possibleContainerId: string,
+    treeItemId: TreeItemId | typeof ROOT_FOLDER,
+    possibleContainerId: TreeItemId,
 ): boolean {
     // Walk up from the tree item, one folder at a time, until the container is met or the root folder is reached
     let currentId = treeItemId;
@@ -221,66 +329,40 @@ export function isTreeItemInsideOrSameAs(
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The rules about names
+// The rules about names in a folder
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * Whether two names are "the same name": whether they differ at most by upper and lower case.
- * "order" and "Order" are the same name; "Cafe" and "Café" are two names.
- *
- * Two things are done to each name before the two are compared:
- *
- *   - `toLowerCase()` removes the difference between upper and lower case.
- *   - `normalize('NFC')` gives every letter a single way of being stored. The same letter can be stored
- *     in two ways (é as one character, or as e followed by a separate accent character); what the user
- *     typed and sees is the same name either way, so it must count as the same name here.
- *
- * Everything else makes two names different, on purpose. The browser's own comparison of text
- * (`Intl.Collator`) is not used here: it also treats as equal some characters that only resemble each other
- * (the two Japanese syllabaries, "2" and "²"), and what it treats as equal changes with the language
- * of the browser, so a name could be accepted on one computer and refused on another.
+ * Whether a folder (the root folder included) already has a tree item with this name, whatever its kind.
+ * Upper and lower case do not make two names: see `areNamesTheSame`.
  */
-function areNamesTheSame(firstName: string, secondName: string): boolean {
-    const getFormToCompare = (name: string) => name.toLowerCase().normalize('NFC');
-    return getFormToCompare(firstName) === getFormToCompare(secondName);
+export function isNameUsedInFolder(treeItemsById: TreeItemsById, parentFolderId: ParentFolderId, name: TreeItemName): boolean {
+    const { folders, entries } = getFolderContents(treeItemsById, parentFolderId);
+    return [...folders, ...entries].some(treeItem => areNamesTheSame(treeItem.name, name));
 }
 
 /**
- * The name a tree item is stored under, for a name as the user typed it: the same text, without the spaces
- * around it. " Order " and "Order" are one name, and a name made of spaces alone is no name at all.
+ * Makes the name of a new tree item of a folder out of the text that the user typed, or says why it is refused.
  *
- * Every function of this file that is given a typed name starts by calling this, so that the code
- * that handles the name input never has to know the rule.
+ * The rules: a name is required (see `parseTypedName`), and two tree items in the same folder can't have
+ * the same name, whatever their kinds. The same name in two different folders is fine.
+ *
+ * @param typedName the text of the name input, exactly as the user typed it.
  */
-function getNameWithoutSpacesAround(typedName: string): string {
-    return typedName.trim();
-}
-
-/**
- * Why a name can't be given to a tree item in a folder, as a sentence to show the user.
- * Returns `null` when the name is fine.
- *
- * The rules: a name is required, and two tree items in the same folder can't have the same name,
- * whatever their kinds. The same name in two different folders is fine.
- *
- * @param typedName the name to check, exactly as the user typed it. The spaces around it do not count.
- */
-export function getNameErrorMessage(
+export function parseNameOfNewTreeItem(
     treeItemsById: TreeItemsById,
     parentFolderId: ParentFolderId,
     typedName: string,
-): string | null {
-    const name = getNameWithoutSpacesAround(typedName);
-    if (!name) {
-        return 'Enter a name.';
+): TypedNameParsingResult {
+    const parsingResult = parseTypedName(typedName);
+    if (parsingResult.outcome === 'accepted' && isNameUsedInFolder(treeItemsById, parentFolderId, parsingResult.name)) {
+        return { outcome: 'refused', errorMessage: getNameAlreadyExistsMessage(parsingResult.name) };
     }
-    const isNameAlreadyUsedInFolder = Object.values(treeItemsById).some(treeItem =>
-        treeItem.parentFolderId === parentFolderId && areNamesTheSame(treeItem.name, name));
-    return isNameAlreadyUsedInFolder ? getNameAlreadyExistsMessage(name) : null;
+    return parsingResult;
 }
 
 /** The sentence shown when a folder already has a tree item with this name. */
-export function getNameAlreadyExistsMessage(name: string): string {
+export function getNameAlreadyExistsMessage(name: TreeItemName): string {
     return `"${name}" already exists in this folder.`;
 }
 
@@ -292,7 +374,7 @@ export function getNameAlreadyExistsMessage(name: string): string {
  * Why a tree item can't be moved into a folder.
  *
  *   - 'already-in-that-folder': the tree item is in that folder already, so there is nothing to do.
- *   - 'folder-into-itself':     the destination is the dragged folder itself, or is inside it.
+ *   - 'folder-into-itself':     the destination is the moved folder itself, or is inside it.
  *   - 'name-already-exists':    the destination already has a tree item with the same name.
  *
  * Only the last one is explained to the user. The first two are simply not offered as places to drop.
@@ -302,7 +384,7 @@ export type ReasonTreeItemCannotMove = 'already-in-that-folder' | 'folder-into-i
 /** Why the tree item can't be moved into the folder. Returns `null` when it can. */
 export function getReasonTreeItemCannotMoveToFolder(
     treeItemsById: TreeItemsById,
-    treeItemId: string,
+    treeItemId: TreeItemId,
     destinationFolderId: ParentFolderId,
 ): ReasonTreeItemCannotMove | null {
     const treeItem = getTreeItemById(treeItemsById, treeItemId);
@@ -312,12 +394,16 @@ export function getReasonTreeItemCannotMoveToFolder(
     if (isTreeItemInsideOrSameAs(treeItemsById, destinationFolderId, treeItemId)) {
         return 'folder-into-itself';
     }
-    return getNameErrorMessage(treeItemsById, destinationFolderId, treeItem.name) === null ? null : 'name-already-exists';
+    return isNameUsedInFolder(treeItemsById, destinationFolderId, treeItem.name) ? 'name-already-exists' : null;
 }
 
+/**
+ * Whether the tree item can be moved into the folder: whether none of the reasons of
+ * `ReasonTreeItemCannotMove` applies.
+ */
 export function canTreeItemMoveToFolder(
     treeItemsById: TreeItemsById,
-    treeItemId: string,
+    treeItemId: TreeItemId,
     destinationFolderId: ParentFolderId,
 ): boolean {
     return getReasonTreeItemCannotMoveToFolder(treeItemsById, treeItemId, destinationFolderId) === null;
@@ -330,27 +416,26 @@ export function canTreeItemMoveToFolder(
 /**
  * A new tree item, as it is right after the user named it.
  *
- *   - Its name is the name that was typed, without the spaces around it.
- *   - A new ENTRY has never been saved: its save state is 'new'.
+ *   - Its id is made of its number: "folder-3" for a folder, "entry-3" for an entry.
+ *   - A new ENTRY has never been saved: its save state is 'new'. It has no tab yet.
  *   - A new FOLDER starts closed: it is empty, so opening it would show nothing.
  *
  * The tree item is not in a tree yet: `addOrReplaceTreeItem` puts it in one.
- * This does not check that the name is allowed in that folder: callers ask `getNameErrorMessage` first.
+ * This does not check that the name is free in that folder: callers get the name from `parseNameOfNewTreeItem`.
  *
- * @param id        unique among the tree items of both layers. The caller chooses it, because the caller is
- *                  the one that knows which ids were given already (see `nextTreeItemNumber` in the state).
- * @param typedName the name exactly as the user typed it.
+ * @param treeItemNumber a number that no tree item of either layer was given before. The caller chooses it,
+ *                       because the caller is the one that knows which numbers were given already
+ *                       (see `nextTreeItemNumber` in the state).
  */
 export function createNewTreeItem(
-    id: string,
+    treeItemNumber: number,
     treeItemKind: TreeItemKind,
-    typedName: string,
+    name: TreeItemName,
     parentFolderId: ParentFolderId,
 ): TreeItem {
-    const name = getNameWithoutSpacesAround(typedName);
     return treeItemKind === 'folder'
-        ? { id, name, parentFolderId, kind: 'folder', isExpanded: false }
-        : { id, name, parentFolderId, kind: treeItemKind, saveState: 'new' };
+        ? { id: `folder-${treeItemNumber}`, name, parentFolderId, kind: 'folder', isExpanded: false }
+        : { id: `entry-${treeItemNumber}`, name, parentFolderId, kind: treeItemKind, saveState: 'new', tab: NO_TAB };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -359,14 +444,23 @@ export function createNewTreeItem(
 
 /** The tree items plus this one. If an item with the same id is there already, this one takes its place. */
 export function addOrReplaceTreeItem(treeItemsById: TreeItemsById, treeItem: TreeItem): TreeItemsById {
-    return { ...treeItemsById, [treeItem.id]: treeItem };
+    // The two branches read the same. They are two because each stores under another type of id
+    // (see `TreeItemsById`), and the compiler checks each on its own.
+    return isFolder(treeItem)
+        ? { ...treeItemsById, [treeItem.id]: treeItem }
+        : { ...treeItemsById, [treeItem.id]: treeItem };
 }
 
 /** The tree items without this one. If it is a folder, everything inside it goes away with it, at every depth. */
-export function removeTreeItemAndItsContents(treeItemsById: TreeItemsById, removedTreeItemId: string): TreeItemsById {
-    const remainingTreeItems = Object.entries(treeItemsById)
-        .filter(([treeItemId]) => !isTreeItemInsideOrSameAs(treeItemsById, treeItemId, removedTreeItemId));
-    return Object.fromEntries(remainingTreeItems);
+export function removeTreeItemAndItsContents(treeItemsById: TreeItemsById, removedTreeItemId: TreeItemId): TreeItemsById {
+    const remainingTreeItems = Object.values(treeItemsById)
+        .filter(treeItem => !isTreeItemInsideOrSameAs(treeItemsById, treeItem.id, removedTreeItemId));
+
+    const remainingFoldersById: { readonly [folderId: FolderId]: Folder } =
+        Object.fromEntries(remainingTreeItems.filter(isFolder).map(folder => [folder.id, folder]));
+    const remainingEntriesById: { readonly [entryId: EntryId]: Entry } =
+        Object.fromEntries(remainingTreeItems.filter(isEntry).map(entry => [entry.id, entry]));
+    return { ...remainingFoldersById, ...remainingEntriesById };
 }
 
 /**
@@ -377,7 +471,7 @@ export function removeTreeItemAndItsContents(treeItemsById: TreeItemsById, remov
  */
 export function moveTreeItemToFolder(
     treeItemsById: TreeItemsById,
-    treeItemId: string,
+    treeItemId: TreeItemId,
     destinationFolderId: ParentFolderId,
 ): TreeItemsById {
     const movedTreeItem = { ...getTreeItemById(treeItemsById, treeItemId), parentFolderId: destinationFolderId };
@@ -385,33 +479,48 @@ export function moveTreeItemToFolder(
 }
 
 /**
- * The tree items, with one folder open or closed.
+ * The tree items, with one folder open, showing what it contains.
  *
- * Returns the very same object when there is nothing to change: the folder is already that way,
- * the id is `ROOT_FOLDER` (the root folder is always open), or the id is not a folder's.
+ * Returns the very same object when there is nothing to change: the folder is open already,
+ * the id is `ROOT_FOLDER` (the root folder is always open), or the tree has no folder with this id.
  * Callers rely on this to pass any destination without checking what it is first.
  */
-export function setFolderExpanded(treeItemsById: TreeItemsById, folderId: ParentFolderId, isExpanded: boolean): TreeItemsById {
-    const treeItem = folderId === ROOT_FOLDER ? undefined : treeItemsById[folderId];
-    if (!treeItem || !isFolder(treeItem) || treeItem.isExpanded === isExpanded) {
-        return treeItemsById;
-    }
-    return addOrReplaceTreeItem(treeItemsById, { ...treeItem, isExpanded });
+export function openFolder(treeItemsById: TreeItemsById, folderId: ParentFolderId): TreeItemsById {
+    const folder = folderId === ROOT_FOLDER ? undefined : treeItemsById[folderId];
+    return folder && !folder.isExpanded ? addOrReplaceTreeItem(treeItemsById, { ...folder, isExpanded: true }) : treeItemsById;
+}
+
+/**
+ * The tree items, with one folder closed, hiding what it contains.
+ * Returns the very same object when the folder is closed already, or when the tree has no folder with this id.
+ */
+export function closeFolder(treeItemsById: TreeItemsById, folderId: FolderId): TreeItemsById {
+    const folder = treeItemsById[folderId];
+    return folder?.isExpanded ? addOrReplaceTreeItem(treeItemsById, { ...folder, isExpanded: false }) : treeItemsById;
 }
 
 /**
  * The tree items, with every folder around one item open, so that the item can be seen in the tree.
  * The tree item itself is not opened or closed, and no other folder is touched.
  */
-export function expandFoldersAroundTreeItem(treeItemsById: TreeItemsById, treeItemId: string): TreeItemsById {
+export function expandFoldersAroundTreeItem(treeItemsById: TreeItemsById, treeItemId: TreeItemId): TreeItemsById {
     let treeItemsWithFoldersExpanded = treeItemsById;
     // Walk up from the tree item's folder to the root folder, opening each folder on the way
     let folderId = getTreeItemById(treeItemsById, treeItemId).parentFolderId;
     while (folderId !== ROOT_FOLDER) {
-        treeItemsWithFoldersExpanded = setFolderExpanded(treeItemsWithFoldersExpanded, folderId, true);
+        treeItemsWithFoldersExpanded = openFolder(treeItemsWithFoldersExpanded, folderId);
         folderId = getTreeItemById(treeItemsById, folderId).parentFolderId;
     }
     return treeItemsWithFoldersExpanded;
+}
+
+/**
+ * Whether closing the tab of an entry removes the entry from its tree: true for an entry that was never
+ * saved. It is the first case of the rule that `discardUnsavedChangesOfEntry` applies, asked as a question,
+ * for whoever must warn the user before the tab is closed.
+ */
+export function isEntryRemovedWhenItsTabCloses(entry: Entry): boolean {
+    return entry.saveState === 'new';
 }
 
 /**
@@ -419,17 +528,18 @@ export function expandFoldersAroundTreeItem(treeItemsById: TreeItemsById, treeIt
  *
  *   - an entry that was never saved ('new') is removed from the tree altogether;
  *   - an entry that was saved before and changed since ('modified') goes back to how it was saved;
- *   - an entry with nothing to save ('saved') stays as it is, and so does a folder, which never has
- *     anything to save. The very same object is returned then.
+ *   - an entry with nothing to save ('saved') stays as it is. The very same object is returned then.
  *
  * (Nothing can be saved in the prototype yet, so today every entry is a 'new' one, and is removed.)
  */
-export function discardUnsavedChangesOfEntry(treeItemsById: TreeItemsById, entryId: string): TreeItemsById {
-    const entry = getTreeItemById(treeItemsById, entryId);
-    if (isFolder(entry) || entry.saveState === 'saved') {
-        return treeItemsById;
+export function discardUnsavedChangesOfEntry(treeItemsById: TreeItemsById, entryId: EntryId): TreeItemsById {
+    const entry = getEntryById(treeItemsById, entryId);
+    switch (entry.saveState) {
+        case 'saved':
+            return treeItemsById;
+        case 'new':
+            return removeTreeItemAndItsContents(treeItemsById, entryId);
+        case 'modified':
+            return addOrReplaceTreeItem(treeItemsById, { ...entry, saveState: 'saved' });
     }
-    return entry.saveState === 'new'
-        ? removeTreeItemAndItsContents(treeItemsById, entryId)
-        : addOrReplaceTreeItem(treeItemsById, { ...entry, saveState: 'saved' });
 }

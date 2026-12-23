@@ -8,9 +8,19 @@
  * These views know nothing about layers or entries. Whoever uses them says what happens when a tab
  * is selected, by passing functions (`onSelected`, ...).
  */
-import { htmlElement, withEventListeners, type ElementChild } from '../dom/build-elements';
+import {
+    htmlElement, htmlElementBuiltOnlyWhenInputsChange, htmlElementWithEventListeners, type ElementChild,
+} from '../dom/build-elements';
 import { getKeyPressedWithoutModifiers } from '../dom/keyboard-events';
 import type { TabNavigationDirection } from '../state/actions';
+import type { TabSelection } from '../state/application-state';
+import type { EntryTabId, LayerTabId } from '../state/focus-request-element-ids';
+
+/** The id of a tab: the id of a layer's tab, or the id of an entry's tab. Tabs get the keyboard focus by it. */
+export type TabId = LayerTabId | EntryTabId;
+
+/** The id of the panel of a tab: the tab's id, then "-Content". */
+type TabPanelId = `${TabId}-Content`;
 
 /**
  * The id of the panel that a tab shows when it is selected, made from the tab's id: "Schema-Tab-Content".
@@ -20,12 +30,12 @@ import type { TabNavigationDirection } from '../state/actions';
  * together: the tab says which panel it controls (`aria-controls`), and the panel says which tab
  * names it (`aria-labelledby`). Both are drawn by the views of this file, so nothing else needs this id.
  */
-function getTabPanelId(tabId: string): string {
+function getTabPanelId(tabId: TabId): TabPanelId {
     return `${tabId}-Content`;
 }
 
 /** The key that leads to each direction, when pressed on a tab. */
-const TAB_NAVIGATION_DIRECTION_BY_KEY: Record<string, TabNavigationDirection> = {
+const TAB_NAVIGATION_DIRECTION_BY_KEY: Readonly<Record<string, TabNavigationDirection>> = {
     ArrowLeft: 'previous',
     ArrowRight: 'next',
     Home: 'first',
@@ -35,9 +45,9 @@ const TAB_NAVIGATION_DIRECTION_BY_KEY: Record<string, TabNavigationDirection> = 
 /** What a tab needs to be drawn, and what it does. */
 export interface TabViewOptions {
     /** The id of the tab's element. The tab's panel must be built with the same id: see `tabPanelView`. */
-    readonly tabId: string;
+    readonly tabId: TabId;
     /** Whether this is the selected tab of its row. */
-    readonly isSelected: boolean;
+    readonly tabSelection: TabSelection;
     /**
      * The name that assistive technology announces for the tab.
      * Leave it out when the tab's own text says it all, as for the layer tabs.
@@ -63,10 +73,11 @@ export interface TabViewOptions {
  *
  * @param children what is shown inside the tab: its text, and for entry tabs an icon and the unsaved dot.
  */
-export function tabView(options: TabViewOptions, ...children: ElementChild[]): HTMLElement {
-    const { tabId, isSelected, accessibleName, onSelected, onNavigationKeyPressed, onCloseKeyPressed } = options;
+export function tabView(options: TabViewOptions, ...children: readonly ElementChild[]): HTMLElement {
+    const { tabId, tabSelection, accessibleName, onSelected, onNavigationKeyPressed, onCloseKeyPressed } = options;
+    const isSelected = tabSelection === 'selected';
 
-    const tabElement = htmlElement('button', {
+    return htmlElementWithEventListeners('button', {
         type: 'button',
         role: 'tab',
         id: tabId,
@@ -76,9 +87,7 @@ export function tabView(options: TabViewOptions, ...children: ElementChild[]): H
         // Tells assistive technology which keys close the tab
         'aria-keyshortcuts': onCloseKeyPressed && 'Delete Backspace',
         tabindex: isSelected ? '0' : '-1',
-    }, ...children);
-
-    return withEventListeners(tabElement, {
+    }, {
         click: onSelected,
         keydown: event => {
             const key = getKeyPressedWithoutModifiers(event);
@@ -97,7 +106,7 @@ export function tabView(options: TabViewOptions, ...children: ElementChild[]): H
                 }
             }
         },
-    });
+    }, ...children);
 }
 
 /**
@@ -107,23 +116,30 @@ export function tabView(options: TabViewOptions, ...children: ElementChild[]): H
  * @param tabListItemViews one <li> per tab, each holding a tab built with `tabView`. The caller builds
  *                         the <li> elements, because the two rows put different things in them.
  */
-export function tabListView(accessibleName: string, tabListItemViews: HTMLElement[]): HTMLElement {
+export function tabListView(accessibleName: string, tabListItemViews: readonly HTMLElement[]): HTMLElement {
     return htmlElement('div', { class: 'tab-panel--tab-row' },
         htmlElement('ul', { role: 'tablist', 'aria-label': accessibleName }, tabListItemViews));
 }
 
+/**
+ * What the Tab key stops on, when it comes to the panel of a tab:
+ *
+ *   - 'the-panel-itself':              for a panel that has nothing inside it that can take the keyboard focus.
+ *                                      The panel is then a stop for the Tab key itself; otherwise the Tab key
+ *                                      would jump over it, and a keyboard user would have no way to get to
+ *                                      its content.
+ *   - 'only-what-the-panel-contains':  for a panel with buttons, fields or tree items inside it.
+ *                                      The Tab key goes to those, and the panel is not one more stop.
+ */
+export type TabKeyStopOfTabPanel = 'the-panel-itself' | 'only-what-the-panel-contains';
+
 /** What the panel of a tab needs to be drawn. */
 export interface TabPanelViewOptions {
     /** The id of the tab that shows this panel: the same `tabId` that was given to `tabView`. */
-    readonly tabId: string;
+    readonly tabId: TabId;
     /** Whether the panel's tab is the selected one. Only the selected tab's panel is visible. */
-    readonly isSelected: boolean;
-    /**
-     * True for a panel that has nothing inside it that can take the keyboard focus. The panel is then made
-     * a stop for the Tab key itself; otherwise the Tab key would jump over the panel, and a keyboard user
-     * would have no way to get to its content.
-     */
-    readonly isReachableWithTabKey?: boolean;
+    readonly tabSelection: TabSelection;
+    readonly tabKeyStop: TabKeyStopOfTabPanel;
 }
 
 /**
@@ -134,14 +150,37 @@ export interface TabPanelViewOptions {
  * if the panel exists. It also keeps what the page itself remembers about a panel, such as the text
  * being typed in it, while the user looks at another tab.
  */
-export function tabPanelView(options: TabPanelViewOptions, ...children: ElementChild[]): HTMLElement {
-    const { tabId, isSelected, isReachableWithTabKey = false } = options;
+export function tabPanelView(options: TabPanelViewOptions, ...children: readonly ElementChild[]): HTMLDivElement {
+    const { tabId, tabSelection, tabKeyStop } = options;
 
     return htmlElement('div', {
-        class: isSelected ? 'tab-panel--tab-content tab-panel--tab-content_selected' : 'tab-panel--tab-content',
+        class: tabSelection === 'selected' ? 'tab-panel--tab-content tab-panel--tab-content_selected' : 'tab-panel--tab-content',
         id: getTabPanelId(tabId),
         role: 'tabpanel',
         'aria-labelledby': tabId, // the panel is announced with the name of its tab
-        tabindex: isReachableWithTabKey && '0',
+        tabindex: tabKeyStop === 'the-panel-itself' && '0',
     }, ...children);
+}
+
+/**
+ * The panel that a tab shows, built only when what it is built from has changed
+ * (see `htmlElementBuiltOnlyWhenInputsChange` in src/dom/build-elements.ts).
+ *
+ * It is for a panel whose content is costly to build and often stays the same from one drawing of the page
+ * to the next: the panel of a layer, which holds the layer's whole tree.
+ *
+ * @param inputsOfChildren everything that `buildChildren` reads to build what the panel contains.
+ * @param buildChildren    builds what the panel contains. It is called only when an input has changed.
+ */
+export function tabPanelViewBuiltOnlyWhenInputsChange(
+    options: TabPanelViewOptions,
+    inputsOfChildren: readonly unknown[],
+    buildChildren: () => readonly ElementChild[],
+): HTMLElement {
+    return htmlElementBuiltOnlyWhenInputsChange(
+        'div',
+        getTabPanelId(options.tabId),
+        [options.tabSelection, options.tabKeyStop, ...inputsOfChildren],
+        () => tabPanelView(options, ...buildChildren()),
+    );
 }

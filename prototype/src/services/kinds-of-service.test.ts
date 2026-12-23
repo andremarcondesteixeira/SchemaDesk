@@ -34,7 +34,7 @@ describe('the page that has been drawn', () => {
     it('is what every service is started with, except the page rendering service, which returns it', () => {
         expectTypeOf<Parameters<StateFollowingServiceStarter>[1]>().toEqualTypeOf<DrawnPage>();
         expectTypeOf<Parameters<BrowserListeningServiceStarter>[1]>().toEqualTypeOf<DrawnPage>();
-        expectTypeOf<Parameters<PageRenderingServiceStarter>[1]>().toEqualTypeOf<Element>();
+        expectTypeOf<Parameters<PageRenderingServiceStarter>[1]>().toEqualTypeOf<HTMLElement>();
         expectTypeOf<ReturnType<PageRenderingServiceStarter>>().toEqualTypeOf<DrawnPage>();
     });
 

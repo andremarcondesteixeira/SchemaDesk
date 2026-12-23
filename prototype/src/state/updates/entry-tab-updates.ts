@@ -2,76 +2,104 @@
  * How the state changes when the user uses the entry tabs, at the top of the main panel:
  * selecting a tab, moving between tabs with the keyboard, and closing a tab.
  *
- * `selectEntryTab` is also how an entry gets OPENED, so the files that handle a new tree item
+ * `showEntryInSelectedTab` is also how an entry gets OPENED, so the files that handle a new tree item
  * (new-tree-item-naming-updates.ts) and a click in a tree (tree-item-updates.ts) call it too.
+ *
+ * WHERE THE TABS ARE: in the trees. An entry that is open carries its tab, and nothing else says which
+ * entries are open or which tab is selected (see src/domain/entry-tabs.ts). So every function here
+ * changes a tree, and asks `getOpenEntries` (state-selectors.ts) for the row of tabs that the trees make.
  *
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
-import { discardUnsavedChangesOfEntry, expandFoldersAroundTreeItem } from '../../domain/tree-items';
-import { LAYERS } from '../../domain/layers';
+import { closeTabOfEntry, selectTabOfEntry } from '../../domain/entry-tabs';
+import {
+    discardUnsavedChangesOfEntry, expandFoldersAroundTreeItem, getEntryById, type EntryId,
+} from '../../domain/tree-items';
+import { LAYERS, type Layer } from '../../domain/layers';
 import type { TabNavigationDirection } from '../actions';
-import type { ApplicationState, TreeState } from '../application-state';
+import type { ApplicationState } from '../application-state';
 import { getEntryTabId, NO_ENTRY_OPEN_MESSAGE_ID } from '../focus-request-element-ids';
-import { changeTreeState, getTabReachedByNavigation, requestFocusOnElement } from './shared-update-helpers';
+import { getNextTabNumber, getOpenEntries, getOpenEntryOfSelectedTab } from '../state-selectors';
+import { announce, changeTreeState, requestFocusOnElement } from './common-state-changes';
 
 /**
- * Selects an entry's tab, opening a tab for the entry first if it has none.
- *
- * The trees follow the selected tab, so that the user always sees where the open entry is:
- *   - the tree that has the entry highlights it, and opens the folders around it;
- *   - the other tree highlights nothing.
- *
- * The keyboard focus is not moved here. Callers decide where it goes.
- *
- * @param entryId the entry to show; `null` selects no tab at all, for when the last tab has closed.
+ * Handles a click on the tab of an open entry: the tab becomes the selected one.
+ * The keyboard focus is not moved: the browser has already put it on the tab that was clicked.
  */
-export function selectEntryTab(state: ApplicationState, entryId: string | null): ApplicationState {
-    return {
-        ...state,
-        // A new tab goes at the end of the row. An entry never has two tabs.
-        openEntryIds: entryId === null || state.openEntryIds.includes(entryId)
-            ? state.openEntryIds
-            : [...state.openEntryIds, entryId],
-        selectedEntryId: entryId,
-        treeByLayer: {
-            Schema: highlightEntryIfInTree(state.treeByLayer.Schema, entryId),
-            Data: highlightEntryIfInTree(state.treeByLayer.Data, entryId),
-        },
-    };
+export function selectEntryTab(state: ApplicationState, entryId: EntryId): ApplicationState {
+    const openEntry = getOpenEntries(state.treeByLayer).find(openEntryInRow => openEntryInRow.entry.id === entryId);
+    if (!openEntry) {
+        return state; // the click was on a tab that is no longer open
+    }
+    return showEntryInSelectedTab(state, openEntry.layer, entryId);
 }
 
 /**
- * One tree, following the selected tab: if the entry is in this tree, it is highlighted and the folders
- * around it are opened; if it is in the other tree (or there is no entry), this tree highlights nothing.
+ * Shows an entry in the main panel: its tab becomes the selected one, and is opened first if the entry
+ * has none. A new tab goes at the end of the row. An entry never has two tabs.
+ *
+ * The trees follow the selected tab (see `makeTreesFollowSelectedTab`).
+ * The keyboard focus is not moved here. Callers decide where it goes.
+ *
+ * @param layer the layer whose tree has the entry.
  */
-function highlightEntryIfInTree(treeState: TreeState, entryId: string | null): TreeState {
-    const isEntryInThisTree = entryId !== null && treeState.treeItemsById[entryId] !== undefined;
-    if (!isEntryInThisTree) {
-        return { ...treeState, highlightedTreeItemId: null };
-    }
-    return {
-        ...treeState,
-        highlightedTreeItemId: entryId,
-        treeItemsById: expandFoldersAroundTreeItem(treeState.treeItemsById, entryId),
-    };
+export function showEntryInSelectedTab(state: ApplicationState, layer: Layer, entryId: EntryId): ApplicationState {
+    const treeItemsById = selectTabOfEntry(state.treeByLayer[layer].treeItemsById, entryId, getNextTabNumber(state.treeByLayer));
+    return makeTreesFollowSelectedTab(changeTreeState(state, layer, { treeItemsById }));
+}
+
+/**
+ * Makes the trees follow the selected tab, so that the user always sees where the open entry is:
+ *
+ *   - the tree that has the entry of the selected tab highlights it, and opens the folders around it;
+ *   - the other tree highlights nothing;
+ *   - when no tab is open, neither tree highlights anything.
+ */
+function makeTreesFollowSelectedTab(state: ApplicationState): ApplicationState {
+    const openEntryOfSelectedTab = getOpenEntryOfSelectedTab(state.treeByLayer);
+
+    return LAYERS.reduce((stateSoFar, layer) => {
+        if (openEntryOfSelectedTab?.layer !== layer) {
+            return changeTreeState(stateSoFar, layer, { highlightedTreeItemId: null });
+        }
+        const entryId = openEntryOfSelectedTab.entry.id;
+        return changeTreeState(stateSoFar, layer, {
+            highlightedTreeItemId: entryId,
+            treeItemsById: expandFoldersAroundTreeItem(stateSoFar.treeByLayer[layer].treeItemsById, entryId),
+        });
+    }, state);
 }
 
 /**
  * Handles an arrow key, Home or End pressed on an entry's tab: the tab the key leads to is selected,
  * and the keyboard focus follows it.
  *
+ * The row of entry tabs wraps around: 'next' on the last tab leads to the first, 'previous' on the first
+ * to the last. (The row of layer tabs does the same, in layer-tab-updates.ts. The two are written out
+ * separately on purpose: they are two rows of two different things, and each is free to change.)
+ *
  * @param fromEntryId the entry whose tab had the keyboard focus when the key was pressed.
  */
 export function selectEntryTabReachedByNavigationKey(
     state: ApplicationState,
-    fromEntryId: string,
+    fromEntryId: EntryId,
     direction: TabNavigationDirection,
 ): ApplicationState {
-    const entryIdReached = getTabReachedByNavigation(state.openEntryIds, fromEntryId, direction);
-    if (entryIdReached === undefined) {
+    const openEntries = getOpenEntries(state.treeByLayer);
+    const indexOfTabWithFocus = openEntries.findIndex(openEntry => openEntry.entry.id === fromEntryId);
+    const indexOfLastTab = openEntries.length - 1;
+    const indexReachedByDirection: Readonly<Record<TabNavigationDirection, number>> = {
+        next: indexOfTabWithFocus === indexOfLastTab ? 0 : indexOfTabWithFocus + 1,
+        previous: indexOfTabWithFocus === 0 ? indexOfLastTab : indexOfTabWithFocus - 1,
+        first: 0,
+        last: indexOfLastTab,
+    };
+    const openEntryReached = indexOfTabWithFocus < 0 ? undefined : openEntries[indexReachedByDirection[direction]];
+    if (!openEntryReached) {
         return state; // the key was pressed on a tab that is no longer open
     }
-    return requestFocusOnElement(selectEntryTab(state, entryIdReached), getEntryTabId(entryIdReached));
+    const stateWithTabSelected = showEntryInSelectedTab(state, openEntryReached.layer, openEntryReached.entry.id);
+    return requestFocusOnElement(stateWithTabSelected, getEntryTabId(openEntryReached.entry.id));
 }
 
 /**
@@ -84,56 +112,68 @@ export function selectEntryTabReachedByNavigationKey(
  *     Without this, the focus would be lost with the closed tab, and keyboard users would have to start
  *     again from the top of the page.
  */
-export function closeEntryTab(state: ApplicationState, closedEntryId: string): ApplicationState {
-    const closedTabIndex = state.openEntryIds.indexOf(closedEntryId);
-    if (closedTabIndex < 0) {
+export function closeEntryTab(state: ApplicationState, closedEntryId: EntryId): ApplicationState {
+    const openEntries = getOpenEntries(state.treeByLayer);
+    const indexOfClosedTab = openEntries.findIndex(openEntry => openEntry.entry.id === closedEntryId);
+    const closedOpenEntry = openEntries[indexOfClosedTab];
+    if (!closedOpenEntry) {
         return state; // this entry has no tab
     }
-    const remainingEntryIds = state.openEntryIds.filter(entryId => entryId !== closedEntryId);
-    let nextState: ApplicationState = { ...state, openEntryIds: remainingEntryIds };
+    const layerOfClosedEntry = closedOpenEntry.layer;
+    const stateWithTabClosed = changeTreeState(state, layerOfClosedEntry, {
+        treeItemsById: closeTabOfEntry(state.treeByLayer[layerOfClosedEntry].treeItemsById, closedEntryId),
+    });
 
-    if (state.selectedEntryId === closedEntryId) {
-        // After the tab is taken out, the tab that was to its right is at the same position in the row
-        const neighborEntryId = remainingEntryIds[closedTabIndex] ?? remainingEntryIds[closedTabIndex - 1] ?? null;
-        nextState = selectEntryTab(nextState, neighborEntryId);
+    // Once the tab is taken out of the row, the tab that was to its right is at the same position
+    const remainingOpenEntries = openEntries.filter(openEntry => openEntry !== closedOpenEntry);
+    const neighborOpenEntry = remainingOpenEntries[indexOfClosedTab] ?? remainingOpenEntries[indexOfClosedTab - 1];
+
+    let stateWithTabSelected = stateWithTabClosed;
+    if (closedOpenEntry.tabSelection === 'selected') {
+        stateWithTabSelected = neighborOpenEntry
+            ? showEntryInSelectedTab(stateWithTabClosed, neighborOpenEntry.layer, neighborOpenEntry.entry.id)
+            : makeTreesFollowSelectedTab(stateWithTabClosed); // no tab is left: nothing is highlighted any more
     }
-    nextState = discardUnsavedChangesOfClosedEntry(nextState, closedEntryId);
+    const stateWithoutUnsavedChanges =
+        discardUnsavedChangesOfClosedEntry(stateWithTabSelected, layerOfClosedEntry, closedEntryId);
 
-    const elementIdToFocus = nextState.selectedEntryId === null
-        ? NO_ENTRY_OPEN_MESSAGE_ID
-        : getEntryTabId(nextState.selectedEntryId);
-    return requestFocusOnElement(nextState, elementIdToFocus);
+    const openEntryOfSelectedTab = getOpenEntryOfSelectedTab(stateWithoutUnsavedChanges.treeByLayer);
+    return requestFocusOnElement(
+        stateWithoutUnsavedChanges,
+        openEntryOfSelectedTab ? getEntryTabId(openEntryOfSelectedTab.entry.id) : NO_ENTRY_OPEN_MESSAGE_ID,
+    );
 }
 
 /**
- * Throws away what was not saved in an entry whose tab is closing.
+ * Throws away what was not saved in an entry whose tab has just closed.
  *
  * WHAT that does to the entry is a rule about tree items, so it is not written here: the domain's
  * `discardUnsavedChangesOfEntry` (src/domain/tree-items.ts) removes an entry that was never saved,
  * and puts a modified one back as it was saved.
  *
- * What is decided here is what the tree shows afterwards, when the entry was removed:
- * it can no longer be the highlighted tree item or the current item.
+ * What is decided here is what the page does afterwards, when the entry was removed:
+ *   - the entry can no longer be the current tree item or the cut item of its tree;
+ *   - assistive technology is told that the entry is gone. A sighted user sees its row disappear.
+ *
+ * (The entry is not the HIGHLIGHTED tree item of its tree at this point, so the highlight needs no care here.
+ * An entry is only ever highlighted while its tab is the selected one, and `closeEntryTab` has already
+ * selected another tab, or none, which moved the highlight: see `makeTreesFollowSelectedTab`.)
  */
-function discardUnsavedChangesOfClosedEntry(state: ApplicationState, entryId: string): ApplicationState {
-    for (const layer of LAYERS) {
-        const treeState = state.treeByLayer[layer];
-        const entry = treeState.treeItemsById[entryId];
-        if (!entry) {
-            continue; // the entry is in the other layer's tree
-        }
-        const treeItemsById = discardUnsavedChangesOfEntry(treeState.treeItemsById, entryId);
-        const wasEntryRemoved = treeItemsById[entryId] === undefined;
-        if (!wasEntryRemoved) {
-            return changeTreeState(state, layer, { treeItemsById });
-        }
-        return changeTreeState(state, layer, {
-            treeItemsById,
-            highlightedTreeItemId: treeState.highlightedTreeItemId === entryId ? null : treeState.highlightedTreeItemId,
-            // If the removed entry was the current tree item, the folder it was in becomes the current item,
-            // so that the next new tree item still goes into that same folder
-            currentTreeItemId: treeState.currentTreeItemId === entryId ? entry.parentFolderId : treeState.currentTreeItemId,
-        });
+function discardUnsavedChangesOfClosedEntry(state: ApplicationState, layer: Layer, entryId: EntryId): ApplicationState {
+    const treeState = state.treeByLayer[layer];
+    const entry = getEntryById(treeState.treeItemsById, entryId);
+    const treeItemsById = discardUnsavedChangesOfEntry(treeState.treeItemsById, entryId);
+
+    const wasEntryRemoved = treeItemsById[entryId] === undefined;
+    if (!wasEntryRemoved) {
+        return changeTreeState(state, layer, { treeItemsById });
     }
-    return state;
+    const stateWithoutEntry = changeTreeState(state, layer, {
+        treeItemsById,
+        // If the removed entry was the current tree item, the folder it was in becomes the current item,
+        // so that the next new tree item still goes into that same folder
+        currentTreeItemId: treeState.currentTreeItemId === entryId ? entry.parentFolderId : treeState.currentTreeItemId,
+        cutTreeItemId: treeState.cutTreeItemId === entryId ? null : treeState.cutTreeItemId,
+    });
+    return announce(stateWithoutEntry, `"${entry.name}" was never saved, and is gone.`);
 }

@@ -24,9 +24,3 @@
         color: var(--font-color-default);
     }
 }
-
-/* While dragging the resize handle: keep the resize cursor everywhere and don't select text */
-.application.is-resizing {
-    cursor: col-resize;
-    user-select: none;
-}

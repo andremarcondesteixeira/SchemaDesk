@@ -11,7 +11,9 @@
     --chevron-slot-width: calc(var(--nesting-indent-width) - var(--icon-size) / 2 + var(--chevron-width) / 2);
 
     /* Fill the panel, so clicking the empty space below the tree items is a click in the tree */
+    display: flex;
     flex: 1;
+    flex-direction: column;
     margin-top: var(--space-small);
     /* A long tree scrolls on its own, so the "+" buttons above it stay in view */
     min-height: 0;
@@ -46,6 +48,16 @@
 
         &[aria-selected="true"] > .folder-tree--row {
             background-color: var(--background-color-active);
+
+            /*
+             * Windows high contrast (and every other forced-colors mode) drops background colors, so the
+             * highlighted row would look like the others. There it takes the system's colors for a selection.
+             */
+            @media (forced-colors: active) {
+                background-color: Highlight;
+                color: HighlightText;
+                forced-color-adjust: none;
+            }
         }
 
         &[aria-expanded="true"] > .folder-tree--row .folder-tree--chevron {
@@ -62,6 +74,12 @@
         outline-offset: calc(-1 * var(--border-width));
     }
 
+    /* The tree item that was cut with the keyboard, and waits to be moved: dimmed, as in a file explorer */
+    .folder-tree--cut-tree-item > .folder-tree--row {
+        font-style: italic;
+        opacity: 0.6;
+    }
+
     /* A folder that can't take the dragged entry, with the reason under its row */
     &.folder-tree--drop-refused,
     .folder-tree--drop-refused {
@@ -75,6 +93,7 @@
         border-radius: var(--border-radius-inner);
         display: flex;
         gap: var(--space-extra-small);
+        min-height: var(--pointer-target-minimum-size);
         padding-left: var(--chevron-slot-width);
     }
 
@@ -112,6 +131,25 @@
         font-size: 0.875em;
         /* Align with the input: chevron slot + icon + gap */
         padding-left: calc(var(--chevron-slot-width) + var(--icon-size) + var(--space-extra-small));
+    }
+
+    /*
+     * The messages under the tree items, about the tree as a whole: the explanation of a drop that the root
+     * folder refuses, and the reminder that a tree item is cut. They stay at the bottom of the part of the tree
+     * that is in sight, however long the tree is, and they take their room there without moving any row.
+     */
+    > .folder-tree--refused-drop-explanation,
+    > .folder-tree--cut-tree-item-reminder {
+        background-color: Canvas;
+        bottom: 0;
+        margin: auto 0 0;
+        position: sticky;
+    }
+
+    .folder-tree--cut-tree-item-reminder {
+        color: var(--font-color-muted);
+        font-size: 0.875em;
+        padding: var(--space-extra-small) var(--space-small);
     }
 
     .folder-tree--empty-tree-message {

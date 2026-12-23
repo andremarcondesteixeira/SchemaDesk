@@ -9,6 +9,8 @@
  *   - An ENTRY is any tree item that is not a folder: a composite, an enumeration, a collection or a chart.
  *     An entry opens in a tab of the main panel, and can have unsaved changes.
  *
+ * Which kinds each layer's tree can contain is in layers.ts.
+ *
  * This file is pure data: it has no logic and it never touches the page.
  */
 
@@ -24,7 +26,7 @@ export type TreeItemKind = 'folder' | EntryKind;
  *
  * The icon of a kind is not here: it is the <symbol id="icon-<kind>"> at the top of prototype.html.
  */
-export const TREE_ITEM_KIND_LABELS: Record<TreeItemKind, string> = {
+export const TREE_ITEM_KIND_LABELS: Readonly<Record<TreeItemKind, string>> = {
     folder: 'Folder',
     composite: 'Composite',
     enumeration: 'Enumeration',

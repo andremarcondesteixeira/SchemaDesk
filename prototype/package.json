@@ -8,8 +8,8 @@
     "start": "vite --open /prototype.html",
     "build": "npm run check && vite build",
     "preview": "vite preview --open /prototype.html",
-    "test": "npm run check && vitest run && playwright test",
-    "test:unit": "vitest run",
+    "test": "npm run check && vitest run --coverage && playwright test",
+    "test:unit": "vitest run --coverage",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:update-snapshots": "playwright test --update-snapshots",
@@ -18,8 +18,10 @@
     "lint": "oxlint"
   },
   "devDependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.0.1",
     "oxlint": "^1.98.0",
     "typescript": "^7.0.2",

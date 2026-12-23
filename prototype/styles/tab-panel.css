@@ -64,6 +64,17 @@
             &:has([aria-selected="true"]) {
                 background-color: var(--background-color-active);
                 border-color: var(--border-color-active);
+
+                /* See the same rule on `[role="tab"]`, below: here the selected look is on this element */
+                @media (forced-colors: active) {
+                    background-color: Highlight;
+                    forced-color-adjust: none;
+
+                    [role="tab"],
+                    .tab-panel--close-button {
+                        color: HighlightText;
+                    }
+                }
             }
 
             [role="tab"] {
@@ -73,6 +84,13 @@
                 gap: var(--space-extra-small);
                 min-width: 0;
                 padding-right: var(--space-extra-small);
+                /*
+                 * Room kept around the tab when it is brought into sight after it became the selected one
+                 * (src/services/state-following/entry-tab-scrolling-service.ts): the border that the element
+                 * around it draws, and the focus outline, come into sight with it. It is the padding of the
+                 * rows of tabs, so a tab of the first or the last row comes to rest where that row starts or ends.
+                 */
+                scroll-margin: var(--space-extra-small);
 
                 &[aria-selected="true"] {
                     background-color: transparent;
@@ -82,10 +100,14 @@
 
         /* After the unsaved dot, at the right end of the tab */
         .tab-panel--close-button {
+            align-items: center;
             border: none;
             color: var(--font-color-muted);
             display: flex;
             flex: none;
+            justify-content: center;
+            min-height: var(--pointer-target-minimum-size);
+            min-width: var(--pointer-target-minimum-size);
             padding: 0;
 
             &:hover {
@@ -118,6 +140,16 @@
         &[aria-selected="true"] {
             background-color: var(--background-color-active);
             border-color: var(--border-color-active);
+
+            /*
+             * Windows high contrast (and every other forced-colors mode) drops background colors, so the
+             * selected tab would look like the others. There it takes the system's colors for a selection.
+             */
+            @media (forced-colors: active) {
+                background-color: Highlight;
+                color: HighlightText;
+                forced-color-adjust: none;
+            }
         }
     }
 

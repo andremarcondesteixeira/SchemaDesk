@@ -3,7 +3,7 @@
  * and changed by `Action`s through `updateApplicationState`.
  */
 import type { Action } from './actions';
-import { INITIAL_APPLICATION_STATE, type ApplicationState } from './application-state';
+import { createInitialApplicationState, type ApplicationState, type MeasuredPanelWidths } from './application-state';
 import { createStore, type Store } from './store';
 import { updateApplicationState } from './update-application-state';
 
@@ -14,7 +14,12 @@ import { updateApplicationState } from './update-application-state';
  */
 export type ApplicationStore = Store<ApplicationState, Action>;
 
-/** Creates the application's store, holding the state the application starts with. */
-export function createApplicationStore(): ApplicationStore {
-    return createStore(INITIAL_APPLICATION_STATE, updateApplicationState);
+/**
+ * Creates the application's store, holding the state the application starts with.
+ *
+ * @param measuredPanelWidths the widths of the two panels, measured in the page while they are still empty
+ *                            (see `createInitialApplicationState`).
+ */
+export function createApplicationStore(measuredPanelWidths: MeasuredPanelWidths): ApplicationStore {
+    return createStore(createInitialApplicationState(measuredPanelWidths), updateApplicationState);
 }

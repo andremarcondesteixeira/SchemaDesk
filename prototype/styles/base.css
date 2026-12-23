@@ -19,6 +19,12 @@ body {
     display: flex;
     height: 100%;
     padding: var(--space-small);
+
+    /* While the resize handle is dragged: keep the resize cursor everywhere and don't select text */
+    &.is-resizing {
+        cursor: col-resize;
+        user-select: none;
+    }
 }
 
 button {
@@ -51,6 +57,24 @@ button {
     stroke-linejoin: round;
     stroke-width: 1.25;
     width: var(--icon-size);
+}
+
+/* The <svg> of prototype.html that only holds the drawings of the icons: it takes no room in the page */
+.icon-definitions {
+    position: absolute;
+}
+
+/*
+ * In the page, but not shown: for what is only said to assistive technology (src/views/application-view.ts).
+ * It is not `display: none`, which would hide it from assistive technology too.
+ */
+.visually-hidden {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
 }
 
 /* Marks an entry with changes that aren't saved yet */

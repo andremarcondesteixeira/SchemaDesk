@@ -62,10 +62,11 @@ import type { DrawnPage } from './drawn-page';
  * since drawing it is its job.
  *
  * @param store              the application's store.
- * @param applicationElement the element that the application is drawn into, still empty.
+ * @param applicationElement the element that the application is drawn into. It holds the two panels, still
+ *                           empty: they were drawn to be measured, before the store was created.
  * @returns the page it has drawn, which every other service is started with.
  */
-export type PageRenderingServiceStarter = (store: ApplicationStore, applicationElement: Element) => DrawnPage;
+export type PageRenderingServiceStarter = (store: ApplicationStore, applicationElement: HTMLElement) => DrawnPage;
 
 /**
  * The type of a function that starts a state-following service (any of them but the page rendering service).

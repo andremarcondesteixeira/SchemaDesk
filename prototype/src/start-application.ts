@@ -29,6 +29,8 @@
 import { startNameInputLeavingService } from './services/browser-listening/name-input-leaving-service';
 import { startPanelWidthMeasuringAfterSizeChangeService } from './services/browser-listening/panel-width-measuring-after-size-change-service';
 import type { BrowserListeningServiceStarter, StateFollowingServiceStarter } from './services/kinds-of-service';
+import { measureWidthsOfEmptyPanels } from './services/panel-width-measurement';
+import { startEntryTabScrollingService } from './services/state-following/entry-tab-scrolling-service';
 import { startFolderAutoOpeningService } from './services/state-following/folder-auto-opening-service';
 import { startKeyboardFocusService } from './services/state-following/keyboard-focus-service';
 import { startPageRenderingService } from './services/state-following/page-rendering-service';
@@ -42,12 +44,13 @@ import { createApplicationStore, type ApplicationStore } from './state/applicati
  * by itself, because the others are started with the page that it returns (see `startApplication` below).
  *
  * After each action, the store tells the services in the order they were started: the page rendering
- * service first, then these, in the order of this list. None of these three depends on another of them.
+ * service first, then these, in the order of this list. None of these four depends on another of them.
  *
  * The type of the list is what keeps a browser-listening service out of it: see src/services/kinds-of-service.ts.
  */
 const STATE_FOLLOWING_SERVICE_STARTERS_AFTER_PAGE_RENDERING: readonly StateFollowingServiceStarter[] = [
     startKeyboardFocusService,
+    startEntryTabScrollingService,
     startFolderAutoOpeningService,
     startPanelWidthMeasuringAfterWidthRequestService,
 ];
@@ -69,8 +72,11 @@ const BROWSER_LISTENING_SERVICE_STARTERS: readonly BrowserListeningServiceStarte
  * @param applicationElement the element that the application is drawn into: the <div id="app"> of prototype.html.
  * @returns the store. The page itself has no use for it; the tests use it to look at the state.
  */
-export function startApplication(applicationElement: Element): ApplicationStore {
-    const store = createApplicationStore();
+export function startApplication(applicationElement: HTMLElement): ApplicationStore {
+    // THE PANELS ARE MEASURED BEFORE THERE IS A STATE. The state holds the widths that the panels have on
+    // screen, and it has no way to say "not known yet": so the panels are drawn empty, measured, and
+    // the first state is made with what was measured.
+    const store = createApplicationStore(measureWidthsOfEmptyPanels(applicationElement));
 
     // THE PAGE RENDERING SERVICE IS STARTED FIRST, and these lines can't be written in another order.
     // Every other service works on the page that this one draws, so every other service is started with

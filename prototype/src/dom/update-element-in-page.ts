@@ -21,25 +21,106 @@
  *
  * So the rule for the views is: GIVE AN ID TO EVERY CHILD OF A LIST WHOSE CHILDREN COME, GO OR MOVE
  * (the tree items, the tabs). Children that are always there, in the same order, need none.
+ *
+ * PARTS OF THE PAGE THAT ARE LEFT ALONE
+ *
+ * A newly built element may be a stand-in for a part of the page that is only built when the values
+ * it is built from have changed (see `htmlElementBuiltOnlyWhenInputsChange` in build-elements.ts).
+ * When they have not, the element in the page is not compared with anything: it is left as it is,
+ * with everything in it.
  */
-import { getEventListeners, replaceEventListeners } from './build-elements';
+import {
+    getElementToBuildWhenInputsChange, getEventListeners, replaceEventListeners, setAttributeOfElement,
+    type ElementToBuildWhenInputsChange,
+} from './build-elements';
+
+/**
+ * The values that each element of the page was last built from, for the elements that are built only
+ * when those values change. A WeakMap, so that an element that left the page is forgotten with its inputs.
+ */
+const inputsLastBuiltFromByElementInPage = new WeakMap<Element, readonly unknown[]>();
 
 /**
  * Changes `elementInPage` until it is the same as `wantedElement`: same attributes, same event listeners,
  * same children (and their children, at every depth).
  *
  * @param elementInPage an element that is in the page. It is changed in place, never replaced.
- * @param wantedElement a freshly built element of the same tag, describing what it should be.
+ * @param wantedElement a freshly built element of the same tag, describing what it should be, or a stand-in
+ *                      for one (see the top of this file).
  *                      It is used up: its new children are moved into the page, so it must not be reused.
  */
-export function updateElementInPage(elementInPage: Element, wantedElement: Element): void {
+export function updateElementInPage(elementInPage: HTMLElement | SVGElement, wantedElement: HTMLElement | SVGElement): void {
+    const elementToBuild = getElementToBuildWhenInputsChange(wantedElement);
+    if (!elementToBuild) {
+        makeElementInPageTheSameAs(elementInPage, wantedElement);
+        return;
+    }
+    // `wantedElement` is a stand-in: the real element is built only if what it is built from has changed
+    const inputsLastBuiltFrom = inputsLastBuiltFromByElementInPage.get(elementInPage);
+    if (inputsLastBuiltFrom && areInputsTheVerySame(inputsLastBuiltFrom, elementToBuild.inputs)) {
+        return; // nothing it is built from has changed: this part of the page is left alone
+    }
+    makeElementInPageTheSameAs(elementInPage, buildElementStoodInFor(wantedElement, elementToBuild));
+    inputsLastBuiltFromByElementInPage.set(elementInPage, elementToBuild.inputs);
+}
+
+/** Whether two lists of inputs have the same length and, at each place, the very same value. */
+function areInputsTheVerySame(firstInputs: readonly unknown[], secondInputs: readonly unknown[]): boolean {
+    return firstInputs.length === secondInputs.length
+        && firstInputs.every((input, index) => Object.is(input, secondInputs[index]));
+}
+
+/**
+ * Builds the real element that a stand-in stands for.
+ *
+ * @throws when the element that was built has another tag or another id than its stand-in. The stand-in was
+ *         matched with an element of the page by those two, so the page would be given the content of
+ *         another element: a mistake in the view that made the stand-in.
+ */
+function buildElementStoodInFor(standInElement: Element, elementToBuild: ElementToBuildWhenInputsChange): HTMLElement {
+    const builtElement = elementToBuild.buildElement();
+    if (builtElement.nodeName !== standInElement.nodeName || builtElement.id !== standInElement.id) {
+        throw new Error(
+            `An element that is built only when its inputs change was announced as <${standInElement.nodeName.toLowerCase()} `
+            + `id="${standInElement.id}">, but what was built is <${builtElement.nodeName.toLowerCase()} id="${builtElement.id}">. `
+            + 'The view must build an element with the tag and the id that it gave to htmlElementBuiltOnlyWhenInputsChange.',
+        );
+    }
+    return builtElement;
+}
+
+/**
+ * A newly built node, ready to go into the page as it is: the same node, in which every stand-in
+ * (see the top of this file) has been replaced by the real element, which is built now.
+ * Nothing in the page stands for this node yet, so there are no earlier inputs to compare with.
+ */
+function getNodeWithStandInsBuilt(wantedNode: Node): Node {
+    if (!isHtmlOrSvgElement(wantedNode)) {
+        return wantedNode; // a piece of text
+    }
+    const elementToBuild = getElementToBuildWhenInputsChange(wantedNode);
+    const element = elementToBuild ? buildElementStoodInFor(wantedNode, elementToBuild) : wantedNode;
+    if (elementToBuild) {
+        inputsLastBuiltFromByElementInPage.set(element, elementToBuild.inputs);
+    }
+    for (const child of Array.from(element.children)) {
+        const childWithStandInsBuilt = getNodeWithStandInsBuilt(child);
+        if (childWithStandInsBuilt !== child) {
+            element.replaceChild(childWithStandInsBuilt, child);
+        }
+    }
+    return element;
+}
+
+/** Gives `elementInPage` the attributes, the event listeners and the children of `wantedElement`. */
+function makeElementInPageTheSameAs(elementInPage: HTMLElement | SVGElement, wantedElement: HTMLElement | SVGElement): void {
     updateAttributes(elementInPage, wantedElement);
     replaceEventListeners(elementInPage, getEventListeners(wantedElement));
     updateChildren(elementInPage, wantedElement);
 }
 
 /** Removes the attributes that are no longer wanted, and sets the ones that are new or have another value. */
-function updateAttributes(elementInPage: Element, wantedElement: Element): void {
+function updateAttributes(elementInPage: HTMLElement | SVGElement, wantedElement: Element): void {
     for (const { name } of Array.from(elementInPage.attributes)) {
         if (!wantedElement.hasAttribute(name)) {
             elementInPage.removeAttribute(name);
@@ -48,7 +129,7 @@ function updateAttributes(elementInPage: Element, wantedElement: Element): void 
     for (const { name, value } of Array.from(wantedElement.attributes)) {
         // Only written when it differs, so that the browser is never told about a change that is not one
         if (elementInPage.getAttribute(name) !== value) {
-            elementInPage.setAttribute(name, value);
+            setAttributeOfElement(elementInPage, name, value);
         }
     }
 }
@@ -75,14 +156,16 @@ function updateChildren(elementInPage: Element, wantedElement: Element): void {
         // found "in the wrong place" (after the one that is going away) and moved for nothing; and moving
         // an element takes the keyboard focus away from it.
         while (nodeAtCurrentPosition instanceof Element && nodeAtCurrentPosition.id && !wantedChildIds.has(nodeAtCurrentPosition.id)) {
-            nodeAtCurrentPosition = removeNodeAndGetNextSibling(nodeAtCurrentPosition);
+            const nodeNoLongerWanted = nodeAtCurrentPosition;
+            nodeAtCurrentPosition = nodeNoLongerWanted.nextSibling;
+            nodeNoLongerWanted.remove();
         }
 
         const matchingNodeInPage = findMatchingNodeInPage(wantedChild, nodeAtCurrentPosition, childrenInPageById);
 
         if (!matchingNodeInPage) {
             // Nothing in the page stands for this child: the newly built node itself goes into the page
-            elementInPage.insertBefore(wantedChild, nodeAtCurrentPosition);
+            elementInPage.insertBefore(getNodeWithStandInsBuilt(wantedChild), nodeAtCurrentPosition);
         } else if (matchingNodeInPage === nodeAtCurrentPosition) {
             // It is already in the right place: step over it
             nodeAtCurrentPosition = nodeAtCurrentPosition.nextSibling;
@@ -92,8 +175,8 @@ function updateChildren(elementInPage: Element, wantedElement: Element): void {
         }
 
         // A child that was kept is brought up to date in turn
-        if (matchingNodeInPage instanceof Element) {
-            updateElementInPage(matchingNodeInPage, wantedChild as Element);
+        if (isHtmlOrSvgElement(matchingNodeInPage) && isHtmlOrSvgElement(wantedChild)) {
+            updateElementInPage(matchingNodeInPage, wantedChild);
         } else if (matchingNodeInPage && matchingNodeInPage.nodeValue !== wantedChild.nodeValue) {
             matchingNodeInPage.nodeValue = wantedChild.nodeValue; // a piece of text whose text changed
         }
@@ -101,8 +184,15 @@ function updateChildren(elementInPage: Element, wantedElement: Element): void {
 
     // Whatever is left in the page after the last wanted child is no longer wanted
     while (nodeAtCurrentPosition) {
-        nodeAtCurrentPosition = removeNodeAndGetNextSibling(nodeAtCurrentPosition);
+        const nodeNoLongerWanted = nodeAtCurrentPosition;
+        nodeAtCurrentPosition = nodeNoLongerWanted.nextSibling;
+        nodeNoLongerWanted.remove();
     }
+}
+
+/** Whether a node is an element that the views build: an HTML element or an SVG element, and not a piece of text. */
+function isHtmlOrSvgElement(node: Node | null): node is HTMLElement | SVGElement {
+    return node instanceof HTMLElement || node instanceof SVGElement;
 }
 
 /**
@@ -129,11 +219,4 @@ function findMatchingNodeInPage(
         return null;
     }
     return nodeAtCurrentPosition.nodeName === wantedNode.nodeName ? nodeAtCurrentPosition : null;
-}
-
-/** Takes a node out of the page, and returns the node that came right after it (`null` if it was the last). */
-function removeNodeAndGetNextSibling(node: ChildNode): ChildNode | null {
-    const nextSibling = node.nextSibling;
-    node.remove();
-    return nextSibling;
 }

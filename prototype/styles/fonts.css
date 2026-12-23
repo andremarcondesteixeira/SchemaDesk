@@ -1,0 +1,11 @@
+/*
+ * The font of the page: Atkinson Hyperlegible, in the four styles that the page uses.
+ *
+ * The font files are part of the project (the npm package @fontsource/atkinson-hyperlegible), and are served
+ * with the page. Nothing is loaded from another site: the page works without the network, the tests
+ * always get the same font, and no third party is told who opens the page.
+ */
+@import '@fontsource/atkinson-hyperlegible/400.css';
+@import '@fontsource/atkinson-hyperlegible/400-italic.css';
+@import '@fontsource/atkinson-hyperlegible/700.css';
+@import '@fontsource/atkinson-hyperlegible/700-italic.css';

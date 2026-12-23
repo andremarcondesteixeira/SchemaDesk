@@ -21,6 +21,9 @@
     /* Icons */
     --icon-size: 16px;
 
+    /* The smallest height and width of what the pointer is aimed at: a row of a tree, a small button (WCAG 2.5.8) */
+    --pointer-target-minimum-size: 24px;
+
     /* Spacing */
     --space-extra-small: 0.25rem;
     --space-small: 0.5rem;

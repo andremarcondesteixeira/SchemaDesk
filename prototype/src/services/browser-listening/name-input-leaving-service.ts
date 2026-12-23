@@ -59,7 +59,7 @@ import type { BrowserListeningServiceStarter } from '../kinds-of-service';
  * Mouse events are enough for a finger or a pen too: for those, browsers send the mouse events of a tap
  * (mousedown, mouseup, click) as well.
  */
-const EVENT_TYPES_THAT_END_A_PRESS = ['mouseup', 'dragend', 'drop', 'contextmenu'];
+const EVENT_TYPES_THAT_END_A_PRESS = ['mouseup', 'dragend', 'drop', 'contextmenu'] as const;
 
 /**
  * The last argument of `addEventListener` that makes a listener run in the "capture" phase: before the
@@ -105,7 +105,7 @@ export const startNameInputLeavingService: BrowserListeningServiceStarter = (dis
             const isUserBackInNameInput = nameInputNowInPage !== null && nameInputNowInPage === document.activeElement;
             if (!isUserBackInNameInput) {
                 // (If the naming is over already, because the name was accepted, this action changes nothing.)
-                dispatchAction({ type: 'cancelNamingNewTreeItem', layer, returnFocusToAddTreeItemButton: false });
+                dispatchAction({ type: 'cancelNamingNewTreeItem', layer, keyboardFocus: 'stays-where-the-user-put-it' });
             }
         });
     });

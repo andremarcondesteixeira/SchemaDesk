@@ -1,39 +1,66 @@
 /**
  * Selectors: values worked out from the state.
  *
- * The state stores each fact once, in its simplest form (for example, the ids of the open entries).
- * A selector answers a question that needs several of those facts put together (for example, the open
- * entries themselves, which live in the trees). Keeping these answers out of the state means they can
- * never disagree with it.
+ * The state stores each fact once, in its simplest form (for example, the tab of an open entry is stored
+ * on the entry, in its tree). A selector answers a question that needs several of those facts put together
+ * (for example, the row of tabs of the main panel, which holds the open entries of both trees).
+ * Keeping these answers out of the state means they can never disagree with it.
  *
  * Selectors are pure functions: they read the state they are given and change nothing.
  */
+import { getEntriesWithTab, getHighestTabNumber, type EntryWithTab } from '../domain/entry-tabs';
 import {
-    canTreeItemMoveToFolder, getVisibleTreeItemsFromTopToBottom, isFolder, isTreeItemInsideOrSameAs, ROOT_FOLDER,
-    type Entry, type ParentFolderId,
+    canTreeItemMoveToFolder, getVisibleTreeItemsFromTopToBottom, isTreeItemInsideOrSameAs, ROOT_FOLDER,
+    type FolderId, type ParentFolderId, type TreeItemId,
 } from '../domain/tree-items';
-import { LAYERS } from '../domain/layers';
-import { POINTER_OUTSIDE_TREE, type ApplicationState, type RefusedDrop, type TreeState } from './application-state';
+import { LAYERS, type Layer } from '../domain/layers';
+import {
+    POINTER_OUTSIDE_TREE, type RefusedDrop, type TabSelection, type TreeState, type TreeStateByLayer,
+} from './application-state';
+
+/** An entry that is open in the main panel, with what its tab needs to be drawn. */
+export interface OpenEntry {
+    /** The layer whose tree has the entry. */
+    readonly layer: Layer;
+    readonly entry: EntryWithTab;
+    /** Whether the entry's tab is the selected one of the row. */
+    readonly tabSelection: TabSelection;
+}
 
 /**
- * The entries that have a tab in the main panel, in the order of the tabs.
+ * The entries that have a tab in the main panel, in the order of the tabs, each with whether its tab
+ * is the selected one.
  *
- * The state only keeps their ids (`openEntryIds`); the entries themselves are in the tree of their layer,
- * so each id is looked up in both trees.
- *
- * Throws if an open entry is in neither tree: `updateApplicationState` always closes an entry's tab
- * when it removes the entry, so that would be a bug.
+ * Nothing but the trees says which entries are open (see src/domain/entry-tabs.ts): the open entries of
+ * both trees are put in one row, in the order their tabs were opened, and the selected tab is the one
+ * that was selected last. So while any tab is open, exactly one is selected.
  */
-export function getOpenEntries(state: ApplicationState): Entry[] {
-    return state.openEntryIds.map(entryId => {
-        const treeItem = LAYERS
-            .map(layer => state.treeByLayer[layer].treeItemsById[entryId])
-            .find(treeItemFound => treeItemFound !== undefined);
-        if (!treeItem || isFolder(treeItem)) {
-            throw new Error(`The open entry "${entryId}" is in no tree.`);
-        }
-        return treeItem;
-    });
+export function getOpenEntries(treeByLayer: TreeStateByLayer): readonly OpenEntry[] {
+    const openEntriesInTabOrder = LAYERS
+        .flatMap(layer => getEntriesWithTab(treeByLayer[layer].treeItemsById).map(entry => ({ layer, entry })))
+        .toSorted((firstOpenEntry, secondOpenEntry) => firstOpenEntry.entry.tab.openingNumber - secondOpenEntry.entry.tab.openingNumber);
+
+    const highestSelectionNumber = Math.max(...openEntriesInTabOrder.map(({ entry }) => entry.tab.selectionNumber));
+
+    return openEntriesInTabOrder.map(({ layer, entry }) => ({
+        layer,
+        entry,
+        tabSelection: entry.tab.selectionNumber === highestSelectionNumber ? 'selected' : 'not-selected',
+    }));
+}
+
+/** The open entry whose tab is the selected one, or `undefined` when no tab is open. */
+export function getOpenEntryOfSelectedTab(treeByLayer: TreeStateByLayer): OpenEntry | undefined {
+    return getOpenEntries(treeByLayer).find(openEntry => openEntry.tabSelection === 'selected');
+}
+
+/**
+ * The number to give to the tab that is opened or selected next: one more than every number that a tab
+ * of either tree has, so that this tab becomes the last of the row, or the selected one, or both
+ * (see `EntryTab` in src/domain/tree-items.ts).
+ */
+export function getNextTabNumber(treeByLayer: TreeStateByLayer): number {
+    return 1 + Math.max(...LAYERS.map(layer => getHighestTabNumber(treeByLayer[layer].treeItemsById)));
 }
 
 /**
@@ -46,7 +73,7 @@ export function getOpenEntries(state: ApplicationState): Entry[] {
  * The dragged folder itself, and anything inside it, never counts: a tree item can't be dropped into itself,
  * so there is nothing in there to reach.
  */
-export function getIdOfClosedFolderUnderDraggedTreeItem(treeState: TreeState): string | null {
+export function getIdOfClosedFolderUnderDraggedTreeItem(treeState: TreeState): FolderId | null {
     const { treeItemDrag, treeItemsById } = treeState;
     if (!treeItemDrag) {
         return null; // nothing is being dragged
@@ -56,7 +83,7 @@ export function getIdOfClosedFolderUnderDraggedTreeItem(treeState: TreeState): s
         return null; // the pointer is outside the tree, or over the root folder, which is always open
     }
     const folder = treeItemsById[folderId];
-    if (!folder || !isFolder(folder) || folder.isExpanded) {
+    if (!folder || folder.isExpanded) {
         return null; // the folder is gone, or open already
     }
     return isTreeItemInsideOrSameAs(treeItemsById, folder.id, treeItemDrag.draggedTreeItemId) ? null : folder.id;
@@ -113,7 +140,7 @@ export function getRefusedDropToShow(treeState: TreeState): RefusedDrop | null {
  * or it is hidden inside a closed folder, the stop is the first tree item of the tree: there must always be one,
  * or the tree could not be reached with the keyboard at all.
  */
-export function getIdOfTreeItemReachableWithTabKey(treeState: TreeState): string | undefined {
+export function getIdOfTreeItemReachableWithTabKey(treeState: TreeState): TreeItemId | undefined {
     const visibleTreeItems = getVisibleTreeItemsFromTopToBottom(treeState.treeItemsById);
     const currentTreeItemIfVisible = visibleTreeItems.find(treeItem => treeItem.id === treeState.currentTreeItemId);
     return (currentTreeItemIfVisible ?? visibleTreeItems[0])?.id;

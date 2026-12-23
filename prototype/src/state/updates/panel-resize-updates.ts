@@ -16,43 +16,34 @@
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
 import type { NavigationPanelWidthChange } from '../actions';
-import type { ApplicationState } from '../application-state';
+import type { ApplicationState, MeasuredPanelWidths } from '../application-state';
+import { toPixelWidth, type PixelPosition, type PixelWidth } from '../pixels';
 
 /**
  * Neither panel can be made narrower than this.
  * The stylesheet enforces the same minimum: the application view hands it this number (application-view.ts).
  */
-export const MINIMUM_PANEL_WIDTH_IN_PIXELS = 160;
+export const MINIMUM_PANEL_WIDTH = toPixelWidth(160);
 
-/** How much one press of ArrowLeft or ArrowRight on the resize handle changes the navigation panel's width. */
+/** How much one press of ArrowLeft or ArrowRight on the resize handle changes the navigation panel's width, in pixels. */
 export const NAVIGATION_PANEL_WIDTH_KEY_STEP_IN_PIXELS = 16;
 
 /**
  * Records the widths that a panel width measuring service read from the page.
- *
- * @param navigationPanelWidth the navigation panel's width on screen.
- * @param bothPanelsWidth      the navigation panel's width plus the main panel's.
  */
-export function recordMeasuredPanelWidths(
-    state: ApplicationState,
-    navigationPanelWidth: number,
-    bothPanelsWidth: number,
-): ApplicationState {
+export function recordMeasuredPanelWidths(state: ApplicationState, measuredPanelWidths: MeasuredPanelWidths): ApplicationState {
     const measuredBefore = state.measuredPanelWidths;
-    if (measuredBefore?.navigationPanel === navigationPanelWidth && measuredBefore.bothPanels === bothPanelsWidth) {
-        return state; // the same widths as last time: nothing changes, so the page is not drawn again
-    }
-    return { ...state, measuredPanelWidths: { navigationPanel: navigationPanelWidth, bothPanels: bothPanelsWidth } };
+    const areWidthsTheSameAsBefore = measuredBefore.navigationPanel === measuredPanelWidths.navigationPanel
+        && measuredBefore.bothPanels === measuredPanelWidths.bothPanels;
+    // The same widths as last time: nothing changes, so the page is not drawn again
+    return areWidthsTheSameAsBefore ? state : { ...state, measuredPanelWidths };
 }
 
 /**
  * Starts a drag of the resize handle: remembers where the pointer is and how wide the navigation panel is.
  * While the drag lasts, the width follows the pointer from these two starting values.
  */
-export function startResizeHandleDrag(state: ApplicationState, pointerX: number): ApplicationState {
-    if (!state.measuredPanelWidths) {
-        return state; // the page has not been measured yet, so the panel's width is not known
-    }
+export function startResizeHandleDrag(state: ApplicationState, pointerX: PixelPosition): ApplicationState {
     return {
         ...state,
         resizeHandleDrag: {
@@ -66,13 +57,13 @@ export function startResizeHandleDrag(state: ApplicationState, pointerX: number)
  * Makes the navigation panel's width follow the pointer while the resize handle is dragged:
  * the panel is as much wider (or narrower) as the pointer is to the right (or left) of where the drag started.
  */
-export function resizeNavigationPanelToFollowPointer(state: ApplicationState, pointerX: number): ApplicationState {
+export function resizeNavigationPanelToFollowPointer(state: ApplicationState, pointerX: PixelPosition): ApplicationState {
     const resizeHandleDrag = state.resizeHandleDrag;
     if (!resizeHandleDrag) {
         return state; // the handle is not being dragged: the pointer is only passing over it
     }
-    const distanceDragged = pointerX - resizeHandleDrag.pointerXAtStart;
-    return requestNavigationPanelWidth(state, resizeHandleDrag.navigationPanelWidthAtStart + distanceDragged);
+    const distanceDraggedInPixels = pointerX - resizeHandleDrag.pointerXAtStart;
+    return requestNavigationPanelWidth(state, resizeHandleDrag.navigationPanelWidthAtStart + distanceDraggedInPixels);
 }
 
 /** Ends the drag of the resize handle. The navigation panel keeps the width it has now. */
@@ -88,18 +79,15 @@ export function endResizeHandleDrag(state: ApplicationState): ApplicationState {
  * of ArrowLeft would only bring the requested width down to the real one, and nothing would move on screen.
  */
 export function resizeNavigationPanelWithKey(state: ApplicationState, widthChange: NavigationPanelWidthChange): ApplicationState {
-    if (!state.measuredPanelWidths) {
-        return state; // the page has not been measured yet, so the panel's width is not known
-    }
-    const currentWidth = state.measuredPanelWidths.navigationPanel;
-    const widthAfterChange: Record<NavigationPanelWidthChange, number> = {
-        narrower: currentWidth - NAVIGATION_PANEL_WIDTH_KEY_STEP_IN_PIXELS,
-        wider: currentWidth + NAVIGATION_PANEL_WIDTH_KEY_STEP_IN_PIXELS,
+    const measuredNavigationPanelWidth = state.measuredPanelWidths.navigationPanel;
+    const wantedWidthInPixelsAfterChange: Readonly<Record<NavigationPanelWidthChange, number>> = {
+        narrower: measuredNavigationPanelWidth - NAVIGATION_PANEL_WIDTH_KEY_STEP_IN_PIXELS,
+        wider: measuredNavigationPanelWidth + NAVIGATION_PANEL_WIDTH_KEY_STEP_IN_PIXELS,
         // As far as it goes: requestNavigationPanelWidth brings these two back within the limits
         narrowest: 0,
         widest: Infinity,
     };
-    return requestNavigationPanelWidth(state, widthAfterChange[widthChange]);
+    return requestNavigationPanelWidth(state, wantedWidthInPixelsAfterChange[widthChange]);
 }
 
 /**
@@ -107,12 +95,17 @@ export function resizeNavigationPanelWithKey(state: ApplicationState, widthChang
  * than the minimum, and never so wide that the main panel would be narrower than the minimum.
  *
  * In a window too narrow for two panels at their minimum, the navigation panel's minimum wins.
+ *
+ * When the width within the limits is the one already asked for, the very same state is returned, so that
+ * the page is not drawn again: that is the case for every move of the pointer once a limit is reached.
+ *
+ * @param wantedWidthInPixels the width that the pointer or the key leads to, before the limits are applied.
  */
-function requestNavigationPanelWidth(state: ApplicationState, wantedWidth: number): ApplicationState {
-    if (!state.measuredPanelWidths) {
-        return state;
-    }
-    const widestAllowed = state.measuredPanelWidths.bothPanels - MINIMUM_PANEL_WIDTH_IN_PIXELS;
-    const widthWithinLimits = Math.max(MINIMUM_PANEL_WIDTH_IN_PIXELS, Math.min(wantedWidth, widestAllowed));
-    return { ...state, requestedNavigationPanelWidth: widthWithinLimits };
+function requestNavigationPanelWidth(state: ApplicationState, wantedWidthInPixels: number): ApplicationState {
+    const widestAllowed = state.measuredPanelWidths.bothPanels - MINIMUM_PANEL_WIDTH;
+    const widthWithinLimits: PixelWidth = toPixelWidth(Math.max(MINIMUM_PANEL_WIDTH, Math.min(wantedWidthInPixels, widestAllowed)));
+
+    return widthWithinLimits === state.requestedNavigationPanelWidth
+        ? state
+        : { ...state, requestedNavigationPanelWidth: widthWithinLimits };
 }

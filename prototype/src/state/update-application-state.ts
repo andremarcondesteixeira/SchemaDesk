@@ -21,9 +21,10 @@
 import type { Action } from './actions';
 import type { ApplicationState } from './application-state';
 import { closeEntryTab, selectEntryTab, selectEntryTabReachedByNavigationKey } from './updates/entry-tab-updates';
+import { cancelCutOfTreeItem, cutTreeItem, moveCutTreeItemIntoFolder } from './updates/tree-item-cut-and-move-updates';
 import {
-    dropDraggedTreeItemIntoFolder, endTreeItemDrag, expandFolderUnderDraggedTreeItem, moveTreeItemDragOutOfTree,
-    moveTreeItemDragOverFolder, removeExplanationOfRefusedDropWhenUserDoesSomethingElse, startTreeItemDrag,
+    dropDraggedTreeItemIntoFolder, endTreeItemDrag, expandFolderUnderDraggedTreeItem, recordDraggedTreeItemLeftTree,
+    recordFolderUnderDraggedTreeItem, removeExplanationOfRefusedDropWhenUserDoesSomethingElse, startTreeItemDrag,
 } from './updates/tree-item-drag-updates';
 import { selectLayer, selectLayerReachedByNavigationKey } from './updates/layer-tab-updates';
 import {
@@ -62,13 +63,13 @@ export function updateApplicationState(stateBeforeAction: ApplicationState, acti
 
         // Naming a new tree item (updates/new-tree-item-naming-updates.ts)
         case 'startNamingNewTreeItem':
-            return startNamingNewTreeItem(state, action.layer, action.treeItemKind);
+            return startNamingNewTreeItem(state, action);
         case 'clearNewTreeItemNameError':
             return clearNewTreeItemNameError(state, action.layer);
         case 'addTreeItemWithSubmittedName':
-            return addTreeItemWithSubmittedName(state, action.layer, action.name);
+            return addTreeItemWithSubmittedName(state, action.layer, action.typedName);
         case 'cancelNamingNewTreeItem':
-            return cancelNamingNewTreeItem(state, action.layer, action.returnFocusToAddTreeItemButton);
+            return cancelNamingNewTreeItem(state, action.layer, action.keyboardFocus);
 
         // Focusing the items of a tree (updates/tree-item-updates.ts)
         case 'makeTreeItemCurrent':
@@ -80,19 +81,27 @@ export function updateApplicationState(stateBeforeAction: ApplicationState, acti
         case 'clearCurrentAndHighlightedTreeItems':
             return clearCurrentAndHighlightedTreeItems(state, action.layer);
 
+        // Moving a tree item with the keyboard (updates/tree-item-cut-and-move-updates.ts)
+        case 'cutTreeItem':
+            return cutTreeItem(state, action.layer, action.treeItemId);
+        case 'moveCutTreeItemIntoFolder':
+            return moveCutTreeItemIntoFolder(state, action.layer, action.destinationFolderId);
+        case 'cancelCutOfTreeItem':
+            return cancelCutOfTreeItem(state, action.layer);
+
         // Dragging a tree item (updates/tree-item-drag-updates.ts)
         case 'startTreeItemDrag':
             return startTreeItemDrag(state, action.layer, action.treeItemId);
-        case 'moveTreeItemDragOverFolder':
-            return moveTreeItemDragOverFolder(state, action.layer, action.destinationFolderId);
-        case 'moveTreeItemDragOutOfTree':
-            return moveTreeItemDragOutOfTree(state, action.layer);
+        case 'recordFolderUnderDraggedTreeItem':
+            return recordFolderUnderDraggedTreeItem(state, action.layer, action.destinationFolderId);
+        case 'recordDraggedTreeItemLeftTree':
+            return recordDraggedTreeItemLeftTree(state, action.layer);
         case 'expandFolderUnderDraggedTreeItem':
             return expandFolderUnderDraggedTreeItem(state, action.layer, action.folderId);
         case 'dropDraggedTreeItemIntoFolder':
             return dropDraggedTreeItemIntoFolder(state, action.layer, action.destinationFolderId);
         case 'endTreeItemDrag':
-            return endTreeItemDrag(state, action.layer, action.endedInsideTree);
+            return endTreeItemDrag(state, action.layer, action.placeWhereDragEnded);
 
         // Navigating the entry tabs (updates/entry-tab-updates.ts)
         case 'selectEntryTab':
@@ -104,7 +113,7 @@ export function updateApplicationState(stateBeforeAction: ApplicationState, acti
 
         // Resizing the panels (updates/panel-resize-updates.ts)
         case 'recordMeasuredPanelWidths':
-            return recordMeasuredPanelWidths(state, action.navigationPanelWidth, action.bothPanelsWidth);
+            return recordMeasuredPanelWidths(state, action.measuredPanelWidths);
         case 'startResizeHandleDrag':
             return startResizeHandleDrag(state, action.pointerX);
         case 'resizeNavigationPanelToFollowPointer':

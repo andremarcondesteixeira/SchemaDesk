@@ -1,6 +1,7 @@
 /**
- * The panel width measuring after size change service: measures the two panels when the application
- * starts, and again whenever the browser gives one of them another size.
+ * The panel width measuring after size change service: measures the two panels whenever the browser gives
+ * one of them another size. (The application starts with widths that were measured before it had a state:
+ * see `measureWidthsOfEmptyPanels` in src/services/panel-width-measurement.ts.)
  *
  * A panel gets another size for many reasons that the state knows nothing about: the window was resized,
  * the user changed the size of the text, the user zoomed. WHATEVER THE REASON, the browser reports it
@@ -22,15 +23,13 @@
 import type { BrowserListeningServiceStarter } from '../kinds-of-service';
 import { measurePanelWidthsAndReportThem } from '../panel-width-measurement';
 
-/** Starts measuring the panels: once now, and again each time the browser gives one of them another size. */
+/** Starts measuring the panels each time the browser gives one of them another size. */
 export const startPanelWidthMeasuringAfterSizeChangeService: BrowserListeningServiceStarter = (dispatchAction, drawnPage) => {
     const panelElements = drawnPage.panelElements;
     const measurePanelWidths = () => measurePanelWidthsAndReportThem(panelElements, dispatchAction);
 
-    // When the application starts, the state does not know any width yet
-    measurePanelWidths();
-
-    // The browser calls `measurePanelWidths` each time the size of an observed element has changed
+    // The browser calls `measurePanelWidths` each time the size of an observed element has changed,
+    // and once right after an element starts being observed
     const panelSizeObserver = new ResizeObserver(measurePanelWidths);
     panelSizeObserver.observe(panelElements.navigationPanelElement);
     panelSizeObserver.observe(panelElements.mainPanelElement);

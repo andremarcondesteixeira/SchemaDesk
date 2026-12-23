@@ -7,8 +7,8 @@
  * listens inside the application's element. Those elements are not in the page until the page rendering
  * service has drawn it once. A service started before that would find nothing.
  *
- * That used to be a rule to remember ("start the page rendering service first"), and an error thrown when
- * the application started if someone forgot. Now it is something that can't be written:
+ * "Start the page rendering service first" is therefore not a rule to remember.
+ * Starting another service first is something that can't be written:
  *
  *   - a `DrawnPage` can only be had from the page rendering service, which returns one when it starts,
  *     after it has drawn the page;
@@ -56,7 +56,7 @@ export interface PanelElements {
  */
 export interface DrawnPage {
     /** The element that the application is drawn into: the <div id="app"> of prototype.html. */
-    readonly applicationElement: Element;
+    readonly applicationElement: HTMLElement;
     /** The two panels. */
     readonly panelElements: PanelElements;
     /** What keeps a `DrawnPage` from being written by hand. It carries no information. */
@@ -70,21 +70,39 @@ export interface DrawnPage {
  * refuses the import of this function anywhere else.
  *
  * @param applicationElement the element that the application was drawn into.
- * @throws when the panels are not in the page. Since the page has been drawn, that can only mean that
- *         the views no longer draw them with the ids that are imported at the top of this file.
+ * @throws when the panels are not in the page (see `findPanelElements`).
  */
-export function createDrawnPage(applicationElement: Element): DrawnPage {
+export function createDrawnPage(applicationElement: HTMLElement): DrawnPage {
+    return {
+        applicationElement,
+        panelElements: findPanelElements(),
+        [PROOF_THAT_THE_PAGE_WAS_DRAWN]: true,
+    };
+}
+
+/**
+ * Finds the two panels in the page, by the ids that their views give them.
+ *
+ * It is for the two moments at which the panels are known to be in the page: right after the page rendering
+ * service has drawn the page (`createDrawnPage`, above), and right after the panels were drawn empty to be
+ * measured, before the application has a state (`measureWidthsOfEmptyPanels`, in panel-width-measurement.ts).
+ * Every service gets the panels from its `DrawnPage` instead.
+ *
+ * @throws when a panel is not in the page. At those two moments, that can only mean that the views
+ *         no longer draw the panels with the ids that are imported at the top of this file.
+ */
+export function findPanelElements(): PanelElements {
     const navigationPanelElement = document.getElementById(NAVIGATION_PANEL_ID);
     const mainPanelElement = document.getElementById(MAIN_PANEL_ID);
     if (!navigationPanelElement || !mainPanelElement) {
+        const idsOfMissingPanels = [
+            !navigationPanelElement && NAVIGATION_PANEL_ID,
+            !mainPanelElement && MAIN_PANEL_ID,
+        ].filter(Boolean).join('" and "');
         throw new Error(
-            `The page was drawn, but it has no element with the id "${NAVIGATION_PANEL_ID}" or none with the id `
-            + `"${MAIN_PANEL_ID}". The views must draw the two panels with these ids.`,
+            `The page has no element with the id "${idsOfMissingPanels}". `
+            + 'The views must draw the two panels with the ids that src/services/drawn-page.ts imports.',
         );
     }
-    return {
-        applicationElement,
-        panelElements: { navigationPanelElement, mainPanelElement },
-        [PROOF_THAT_THE_PAGE_WAS_DRAWN]: true,
-    };
+    return { navigationPanelElement, mainPanelElement };
 }

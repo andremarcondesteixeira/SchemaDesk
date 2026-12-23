@@ -3,10 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!--
+        The page loads nothing from another site, and runs nothing that is written in the page itself:
+        scripts, stylesheets and fonts all come from this server ('self'), and a `style` attribute or
+        a <script> written in the markup is refused. The font is part of the project (styles/fonts.css).
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
     <title>SchemaDesk</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&display=swap">
+    <link rel="stylesheet" href="styles/fonts.css">
     <link rel="stylesheet" href="styles/tokens.css">
     <link rel="stylesheet" href="styles/base.css">
     <link rel="stylesheet" href="styles/tab-panel.css">
@@ -17,7 +21,7 @@
 </head>
 <body>
     <!-- Icon definitions, referenced with <use href="#icon-..."> -->
-    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <svg class="icon-definitions" width="0" height="0" aria-hidden="true">
         <symbol id="icon-chevron" viewBox="4 0 8 16">
             <path d="M6 4l4 4-4 4" />
         </symbol>

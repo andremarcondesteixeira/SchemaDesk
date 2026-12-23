@@ -5,10 +5,24 @@ A prototype of the SchemaDesk GUI interface, in plain TypeScript: no framework, 
 ```
 npm install
 npm start          # opens the page (Vite dev server)
-npm test           # type check and lint, unit tests (Vitest), end-to-end tests (Playwright)
-npm run test:unit  # the unit tests alone: a second or two
-npm run check      # type check and lint alone
+npm test           # type check and lint, unit tests with coverage (Vitest), end-to-end tests (Playwright)
 ```
+
+Every command, in the order of `package.json`:
+
+| Command | What it does |
+| --- | --- |
+| `npm start` | Starts the Vite dev server and opens the page. The page follows the files as they are saved. |
+| `npm run build` | Type check and lint, then builds the page into `dist/`: the scripts and stylesheets bundled, the font files next to them. |
+| `npm run preview` | Serves `dist/` and opens it, to look at the page as it was built. Run `npm run build` first. |
+| `npm test` | Everything that can fail: `check`, then the unit tests with coverage, then the end-to-end tests. |
+| `npm run test:unit` | The unit tests alone, once, with coverage: a few seconds. It fails when a test fails, or when a line of `src/` is run by no test (see "Tests" below). |
+| `npm run test:watch` | The unit tests, run again each time a file is saved, without coverage. For while a change is being written. |
+| `npm run test:e2e` | The end-to-end tests alone: the page in a real browser (see [tests/README.md](tests/README.md)). |
+| `npm run test:update-snapshots` | The end-to-end tests, replacing the reference screenshots by what the page looks like now. |
+| `npm run check` | `typecheck`, then `lint`. |
+| `npm run typecheck` | The TypeScript compiler alone, producing nothing: it only reports. |
+| `npm run lint` | The linter (oxlint) alone. It prints nothing when it has nothing to say. |
 
 ## Where the documentation is
 
@@ -46,11 +60,13 @@ Everything the page shows is in **one object, the state**. Data goes one way onl
 ```
 
 1. **The state** (`src/state/application-state.ts`) is plain data: the tree items of each tree, which folders
-   are open, which tabs are open, what is being dragged. Nothing in it is ever changed in place.
+   are open, which entries have a tab, what is being dragged. Nothing in it is ever changed in place,
+   and every fact is in it once: which tabs are open is written on the entries themselves, and the row
+   of tabs is worked out from them.
 2. **The views** (`src/views/`) are functions that take the state and build a description of the whole
    page. They decide nothing. When the user clicks, types or drags, a view dispatches an **action**:
    a small object that asks for something to be done to the state, like
-   `{ type: 'closeEntryTab', entryId: 'tree-item-3' }`.
+   `{ type: 'closeEntryTab', entryId: 'entry-3' }`.
 3. **`updateApplicationState`** (`src/state/update-application-state.ts`) takes the state and an action,
    and returns the next state. It hands each action to the function of `src/state/updates/` that has
    the action's name (`closeEntryTab`), which decides
@@ -68,7 +84,11 @@ dispatch an action for it, which enters the loop at step 3 like any other.
 
 Drawing "the whole page again" would lose the keyboard focus and the text being typed. So the views only
 build a description, and **`updateElementInPage`** (`src/dom/update-element-in-page.ts`) changes only what
-differs between the page and that description. Elements that stay are never rebuilt.
+differs between the page and that description. Elements that stay are never rebuilt. And the costly parts
+of the description (each tree, the main panel) are only built when what they are drawn from has changed.
+
+**The first thing `startApplication` does is measure the two panels**, drawn empty, before there is a
+state: the state holds their widths, and so never has to say "not measured yet".
 
 This is the idea behind Redux and Elm, without the library: one state, one function that updates it,
 and actions as the only way in.
@@ -88,8 +108,8 @@ There are two sorts of rule, and each sort has one place.
 | Would it still hold with a completely different interface? | Yes. | No. |
 | Where it is written | **`src/domain/`, and nowhere else.** | `src/state/updates/`, and nowhere else. |
 
-So an update function never states a business rule: it asks the domain (`getNameErrorMessage`,
-`canTreeItemMoveToFolder`, `createNewTreeItem`, `discardUnsavedChangesOfEntry`) and decides what the page does
+So an update function never states a business rule: it asks the domain (`parseNameOfNewTreeItem`,
+`getReasonTreeItemCannotMoveToFolder`, `createNewTreeItem`, `discardUnsavedChangesOfEntry`) and decides what the page does
 with the answer. And the views decide nothing at all: what they need to know about tree items, they ask
 the domain too.
 
@@ -154,6 +174,22 @@ page is drawn, and a service that needs the panels is handed them and never has 
 
 The details of all three are in [src/services/README.md](src/services/README.md).
 
+## What the types rule out
+
+A rule that the compiler can check is not left to a comment or to a review. Besides the two about services
+above:
+
+| What can't be written | Because |
+| --- | --- |
+| An id of a folder where an entry's is expected, or any text where an id is. | `FolderId` is `` `folder-${number}` `` and `EntryId` is `` `entry-${number}` ``: two different types, and neither is `string`. |
+| A name that was not checked and trimmed, given to a tree item. | `TreeItemName` can only be had from `parseTypedName`, which does both. |
+| A width where a position of the pointer is expected, or a bare number where either is. | `PixelWidth` and `PixelPosition` are two different types (`src/state/pixels.ts`). |
+| An action that asks the Data layer for a composite. | The actions about a layer are `SchemaLayerAction` and `DataLayerAction`: each only takes the kinds its layer can hold. |
+| A tab that is open and whose entry is gone, or two selected tabs. | There is no list of open tabs to get out of step: a tab is a field of its entry, and the row of tabs is worked out from the entries. |
+| A panel width that is not known yet. | The panels are measured before the first state is made. |
+| A change to a table of the domain, or to an array of the state, from where it is read. | Every exported table is `Readonly`, and every array `readonly`. |
+| A view called with `true, false`. | A choice between two things is a named union: `'selected' \| 'not-selected'`. |
+
 ## Which folder may use which
 
 ```
@@ -183,6 +219,8 @@ Inside `services`:
 ```
 
 - `domain` and `state` never touch the page. Nothing in them uses `document`, `window`, or a timer.
+- A file named `…-for-tests.ts` is only imported by test files (`src/domain/build-tree-items-for-tests.ts`
+  builds the trees that the tests start from).
 - `dom` knows nothing about SchemaDesk: it could be used for any other page.
 - Views do not import services. There is no exception.
 
@@ -204,8 +242,10 @@ used. These are the words they are built from.
 | **highlighted tree item** | The item drawn with a darker background: the entry of the selected tab, or the item clicked last. ARIA calls it "selected". |
 | **current tree item** | The item of a tree that the keyboard focus was on last. The Tab key stops on it, and new items go into its folder. Not always the highlighted one. |
 | **new tree item being named** | The item the user is typing a name for, after pressing a "+" button. It does not exist yet. |
-| **open entry** | An entry that has a tab in the main panel. |
-| **selected entry** | The open entry whose tab is selected: the one the main panel shows. |
+| **open entry** | An entry that has a tab in the main panel (`entry.tab` is not `NO_TAB`). |
+| **selected tab** | The tab of the open entry that the main panel shows: the one that was selected last. |
+| **cut tree item** | The tree item that the user cut with Ctrl+X, and that waits to be moved with Ctrl+V: the way to move an item with the keyboard. |
+| **announcement** | A sentence that the state asks to have said to assistive technology: "Order was moved to Sales". |
 | **tree item drag** | A tree item being dragged to another folder. |
 | **drop target** | The folder that would take the dragged tree item if it were dropped now. |
 | **refused drop** | A drop that a folder does not accept because it already has a tree item with that name, and the sentence that explains it. |
@@ -213,7 +253,7 @@ used. These are the words they are built from.
 | **focus request** | The state's way of asking for the keyboard focus to go to an element. |
 | **action** | A small object that asks for something to be done to the state: `{ type: 'selectLayer', layer: 'Data' }`. |
 | **update function** | A pure function that returns the next state: `selectLayer(state, layer)`. |
-| **selector** | A pure function that works a value out from the state: `getOpenEntries(state)`. |
+| **selector** | A pure function that works a value out from the state: `getOpenEntries(treeByLayer)`. |
 | **element in page** / **wanted element** | In `src/dom/`: an element that is really in the page, and a freshly built one that describes what it should become. |
 
 ### How names are formed
@@ -227,21 +267,28 @@ used. These are the words they are built from.
   and a name in the past would say that it has.
 - A **view** ends in `View`; a **service** is started by `start…Service`, and the type of that function
   says which kind of service it is.
-- A number says its unit: `MINIMUM_PANEL_WIDTH_IN_PIXELS`,
-  `DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS`.
-- A value that stands for "nothing" in a particular sense has a name: `ROOT_FOLDER`, `POINTER_OUTSIDE_TREE`,
-  `NO_DROP_TARGET`.
+- A number says its unit, in its type (`MINIMUM_PANEL_WIDTH` is a `PixelWidth`) or, when it is a bare
+  number, in its name: `DELAY_BEFORE_OPENING_FOLDER_UNDER_DRAGGED_TREE_ITEM_IN_MILLISECONDS`.
+- A value that stands for "nothing" in a particular sense has a name: `ROOT_FOLDER`, `NO_TAB`,
+  `POINTER_OUTSIDE_TREE`, `NO_DROP_TARGET`.
+- A file is named after what is in it, never "helpers" or "utils": `common-state-changes.ts`,
+  `tests/application-page.ts`.
 
 ## The files of `src/` itself
 
 | File | What it is |
 | --- | --- |
 | `src/main.ts` | The script that `prototype.html` loads. It finds the element the application is drawn into and calls `startApplication`. Nothing else. |
-| `src/start-application.ts` | `startApplication(applicationElement)`: creates the store and starts the six services. The page rendering service is first, and returns the `DrawnPage` that the others are started with, from two lists, one per kind. Returns the store, which the tests use to look at the state. Its header has the diagram of the loop. |
+| `src/start-application.ts` | `startApplication(applicationElement)`: measures the empty panels, creates the store with their widths, and starts the seven services. The page rendering service is first, and returns the `DrawnPage` that the others are started with, from two lists, one per kind. Returns the store, which the tests use to look at the state. Its header has the diagram of the loop. |
 | `src/start-application.test.ts` | Tests of the whole loop on a simulated page (jsdom). See "Tests" below. |
 
 `prototype.html` is the page. It holds one empty element, which the application is drawn into, and the
 drawings of the icons (as SVG `<symbol>`s, which the icon views refer to by name).
+
+It also states the page's **Content-Security-Policy**: scripts, stylesheets and fonts come from the
+page's own server and from nowhere else, and a `<script>`, a `<style>` or a `style` attribute written in
+the markup is refused. Nothing is loaded from another site: the font is an npm package
+(see [styles/README.md](styles/README.md#fontscss)).
 
 ## To change something
 
@@ -276,8 +323,9 @@ drawings of the icons (as SVG `<symbol>`s, which the icon views refer to by name
 - What the page already knows stays in the page: the text in the name input is read when Enter is pressed.
 - When an update function wants the keyboard focus somewhere, it says so in the state (`focusRequest`),
   and the keyboard focus service moves it.
-- Sizes are the stylesheet's to decide. The two panel width measuring services read them into the state;
-  nothing else measures the page.
+- Sizes are the stylesheet's to decide. `src/services/panel-width-measurement.ts` reads them into the
+  state, once before the first state and then through the two panel width measuring services; nothing
+  else measures the page.
 - An element that comes and goes among elements that stay has an `id`: that is how the page updater
   tells them apart (see [src/dom/README.md](src/dom/README.md)).
 
@@ -285,17 +333,31 @@ drawings of the icons (as SVG `<symbol>`s, which the icon views refer to by name
 
 | Where | What they test | How |
 | --- | --- | --- |
-| `src/domain/tree-items.test.ts` | The business rules: order, names, new tree items, moves, unsaved changes. | Pure functions, no page. |
+| `src/domain/*.test.ts` | The business rules: order, names, new tree items, moves, unsaved changes, the tabs of entries. | Pure functions, no page. |
 | `src/state/update-application-state.test.ts` | What every action does to the state, and the selectors. **Most behavior is tested here.** | Pure functions, no page. |
 | `src/state/store.test.ts` | The store. | With a number as the state. |
 | `src/dom/update-element-in-page.test.ts` | Building elements and updating the page. | On jsdom's simulated page. |
 | `src/services/kinds-of-service.test.ts` | That the two kinds of service stay two different types, and that a `DrawnPage` can't be written by hand. | By the type check: nothing runs. |
+| `src/services/drawn-page.test.ts`, `src/views/main-panel-view.test.ts` | Two things that the whole page can't be brought to show: a panel that is missing, and the close button of a saved entry. | On jsdom's simulated page. |
 | `src/start-application.test.ts` | The whole loop: which actions the views dispatch, and that the page and the focus follow the state. | On jsdom's simulated page. |
-| `tests/*.spec.ts` | What only a real browser can show: layout, real dragging, screenshots. | Chromium, through Playwright. See [tests/README.md](tests/README.md). |
+| `tests/*.spec.ts` | What only a real browser can show: layout, real dragging, real keys, scrolling, forced colors, screenshots. | Chromium, through Playwright. See [tests/README.md](tests/README.md). |
 
 A rule is tested at the lowest level that can show it: in the update tests if it is about the state,
 on the simulated page if it is about which events lead to which actions, in the browser only if it is
 about what the browser does.
+
+### Coverage
+
+The unit tests measure which lines of `src/` they run (Vitest, with V8's coverage), and **the run fails
+below 100 %** of statements, branches, functions and lines. So code that no unit test runs can't be
+added without the run saying so. The table is printed after the tests; `coverage/index.html` shows each
+file with the lines that were not run. `coverage/` is not kept in git.
+
+Only `src/main.ts` is left out: it is the few lines that find the page's element and start the
+application, and it runs the moment it is imported. The end-to-end tests run it.
+
+Full coverage says that every line was run by a test, not that every line is right: the tests above
+still have to assert what matters.
 
 ## Tools
 
@@ -304,5 +366,5 @@ about what the browser does.
 | `package.json` | The commands above. There are development dependencies only. |
 | `tsconfig.json` | TypeScript, with the strict options on. |
 | `.oxlintrc.json` | The linter (oxlint). It also holds the rules about services that the compiler can't check: what each kind may use, and who may create a `DrawnPage`. |
-| `vite.config.ts` | The dev server and the build (Vite), and where the unit tests are (Vitest). |
+| `vite.config.ts` | The dev server and the build (Vite), where the unit tests are (Vitest), and how their coverage is measured. |
 | `playwright.config.ts` | The end-to-end tests: one browser, the dev server they run against, how screenshots are compared. |

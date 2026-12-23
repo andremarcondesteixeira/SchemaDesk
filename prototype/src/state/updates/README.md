@@ -19,17 +19,20 @@ When and by whom each action is dispatched is in [../README.md](../README.md#eve
 - **No business rule is written here.** These functions decide how the page behaves: what is selected,
   highlighted, open, focused. A rule that would still hold with a completely different interface (is this
   name allowed? what is a new tree item like? can this item go there? what happens to what was not saved?)
-  is asked of `src/domain/tree-items.ts`, which is the only place where it is written.
+  is asked of `src/domain/`, which is the only place where it is written.
+- **What a sighted user sees happen is also said to assistive technology** (`announce`): a tree item was
+  added, was moved, could not be moved, or went away with its tab.
 
 | File | The part of the page it is about |
 | --- | --- |
 | [`layer-tab-updates.ts`](#layer-tab-updatests) | The "Schema" and "Data" tabs of the navigation panel. |
 | [`new-tree-item-naming-updates.ts`](#new-tree-item-naming-updatests) | Adding a tree item to a tree: the "+" buttons and the name input. |
 | [`tree-item-updates.ts`](#tree-item-updatests) | The tree items of a tree: focus, activation, the arrow keys. |
-| [`tree-item-drag-updates.ts`](#tree-item-drag-updatests) | Dragging a tree item to another folder. |
+| [`tree-item-cut-and-move-updates.ts`](#tree-item-cut-and-move-updatests) | Moving a tree item to another folder with the keyboard. |
+| [`tree-item-drag-updates.ts`](#tree-item-drag-updatests) | Moving a tree item to another folder by dragging it. |
 | [`entry-tab-updates.ts`](#entry-tab-updatests) | The tabs of the open entries, in the main panel. |
 | [`panel-resize-updates.ts`](#panel-resize-updatests) | The width of the two panels, and the resize handle. |
-| [`shared-update-helpers.ts`](#shared-update-helpersts) | Small building blocks that several of these files use. |
+| [`common-state-changes.ts`](#common-state-changests) | The changes of the state that several of these files make. |
 
 All of them are tested together, action by action, in `../update-application-state.test.ts`.
 
@@ -40,7 +43,10 @@ All of them are tested together, action by action, in `../update-application-sta
 | Function | What it does |
 | --- | --- |
 | `selectLayer(state, layer)` | The layer's tab becomes the selected one: its "+" buttons and its tree are the ones on screen. |
-| `selectLayerReachedByNavigationKey(state, direction)` | Selects the layer that an arrow key, Home or End leads to, and asks for the focus on its tab. |
+| `selectLayerReachedByNavigationKey(state, direction)` | Selects the layer that an arrow key, Home or End leads to, and asks for the focus on its tab. The row wraps around at both ends. |
+
+(The row of entry tabs is navigated in the same way, in `entry-tab-updates.ts`. The two are written out
+separately on purpose: they are two rows of two different things, and each is free to change.)
 
 ---
 
@@ -50,10 +56,10 @@ The steps of adding a tree item: a "+" button is pressed, a name is typed, then 
 
 | Function | What it does |
 | --- | --- |
-| `startNamingNewTreeItem(state, layer, treeItemKind)` | An input row appears in the tree, and the focus goes into it. Where the tree item will go is decided now, from the tree's current item: into it if it is a folder, next to it if it is an entry, directly into the root folder if there is none. That folder is opened. |
+| `startNamingNewTreeItem(state, { layer, treeItemKind })` | An input row appears in the tree, and the focus goes into it. Where the tree item will go is decided now, from the tree's current item: into it if it is a folder, next to it if it is an entry, directly into the root folder if there is none. That folder is opened. The kind is one that the layer has: the types allow no other. |
 | `clearNewTreeItemNameError(state, layer)` | The error under the input goes away: it was about a name that is no longer the one typed. |
-| `addTreeItemWithSubmittedName(state, layer, submittedName)` | If the domain refuses the name, the reason is shown and the input stays. Otherwise the tree item that the domain creates is added to the tree, the focus goes back to the "+" button, and a new entry is opened in a tab. A new folder opens no tab. |
-| `cancelNamingNewTreeItem(state, layer, returnFocusToAddTreeItemButton)` | The input row goes away and nothing is created. After Escape the focus goes back to the "+" button; after a click or a Tab elsewhere it stays where the user put it. |
+| `addTreeItemWithSubmittedName(state, layer, typedName)` | Asks the domain to make a name of the text as typed (`parseNameOfNewTreeItem`). If it is refused, the reason is shown and the input stays. Otherwise the tree item that the domain creates is added to the tree, the focus goes back to the "+" button, the addition is announced, and a new entry is opened in a tab. A new folder opens no tab. |
+| `cancelNamingNewTreeItem(state, layer, keyboardFocus)` | The input row goes away and nothing is created. After Escape the focus returns to the "+" button; after a click or a Tab elsewhere it stays where the user put it. |
 
 ---
 
@@ -66,9 +72,23 @@ a tab changes it.
 | Function | What it does |
 | --- | --- |
 | `makeTreeItemCurrent(state, layer, treeItemId)` | Records that the keyboard focus is on this tree item. This is how the state learns of a focus change it did not ask for (a click, the Tab key). |
-| `activateTreeItem(state, layer, treeItemId)` | The tree item becomes highlighted and current. A folder is opened or closed. An entry is shown in the main panel: its tab is selected, and created first if it has none. |
+| `activateTreeItem(state, layer, treeItemId)` | The tree item becomes highlighted and current. A folder is opened or closed. An entry is shown in the main panel: its tab is selected, and opened first if it has none. |
 | `navigateTreeWithKey(state, layer, fromTreeItemId, direction)` | Moves the current tree item up, down, to the first or the last visible item; opens a folder or goes into it; closes a folder or goes out to the folder around. It never highlights anything and never opens a tab. |
 | `clearCurrentAndHighlightedTreeItems(state, layer)` | The tree has no current and no highlighted tree item any more, so the next new item is created directly in the root folder. |
+
+---
+
+## `tree-item-cut-and-move-updates.ts`
+
+The keyboard's way of doing what a drag does with the mouse: Control+X cuts the tree item the keyboard is
+on, and Control+V moves it to where the keyboard is then. Each step is announced, since nothing but the
+look of the cut tree item tells a sighted user what is going on either.
+
+| Function | What it does |
+| --- | --- |
+| `cutTreeItem(state, layer, treeItemId)` | Marks the tree item as the one that the next move will move. A tree has one cut item at most. |
+| `moveCutTreeItemIntoFolder(state, layer, destinationFolderId)` | Moves the cut tree item into the folder, as a drop does. When the domain refuses the move, the item stays cut, so that another folder can be tried: a folder that has an item of that name explains it under its row, exactly as for a refused drop; the two other reasons are only announced. |
+| `cancelCutOfTreeItem(state, layer)` | The tree item is no longer cut, and stays where it is. |
 
 ---
 
@@ -79,11 +99,11 @@ The life of a drag, in order:
 | Function | What it does |
 | --- | --- |
 | `startTreeItemDrag(state, layer, draggedTreeItemId)` | Remembers which tree item is being dragged. An explanation left by an earlier drag goes away. |
-| `moveTreeItemDragOverFolder(state, layer, destinationFolderId)` | Records the folder that a drop would go into now. If that folder already has a tree item with the dragged item's name, the refusal is explained at once. |
+| `recordFolderUnderDraggedTreeItem(state, layer, destinationFolderId)` | Records the folder that a drop would go into now. If that folder already has a tree item with the dragged item's name, the refusal is explained at once. |
 | `expandFolderUnderDraggedTreeItem(state, layer, folderId)` | Opens the closed folder the tree item has been resting on, if the pointer is still on it. |
-| `moveTreeItemDragOutOfTree(state, layer)` | Records that the pointer left the tree. |
-| `dropDraggedTreeItemIntoFolder(state, layer, destinationFolderId)` | Moves the tree item, opens the destination folder, makes the item current and asks for the focus on it. The drag is over. A drop where the item can't go changes nothing. |
-| `endTreeItemDrag(state, layer, endedInsideTree)` | Ends the drag, however it ended. An explanation stays on screen if the tree item was released inside the tree, and goes away if it was released outside. |
+| `recordDraggedTreeItemLeftTree(state, layer)` | Records that the pointer left the tree. |
+| `dropDraggedTreeItemIntoFolder(state, layer, destinationFolderId)` | Moves the tree item, opens the destination folder, makes the item current and asks for the focus on it. The drag is over. A drop where the item can't go changes nothing: the view does not check before it asks, the decision is made here. |
+| `endTreeItemDrag(state, layer, placeWhereDragEnded)` | Ends the drag, however it ended. An explanation stays on screen if the tree item was released inside the tree, and goes away if it was released outside. |
 
 ### When the explanation of a refused drop goes away
 
@@ -99,12 +119,18 @@ could end up false (the entry that was in the way is removed when its tab is clo
 | --- | --- | --- |
 | `removeExplanationOfRefusedDropWhenUserDoesSomethingElse(state, action)` | by `updateApplicationState`, for every action, before the action is handled | Removes the explanation from both trees if the action is the user doing something else. Otherwise returns the state as it is. |
 
-"The user does something else" is every action, except those of two lists, which are in the file:
+What each action is to the explanation is said in one table of the file,
+`WHAT_EACH_ACTION_IS_TO_A_REFUSED_DROP`, which gives every action one of three answers:
 
-| List | The actions in it | Why they leave the explanation alone |
+| Answer | The actions that have it | What it means for the explanation |
 | --- | --- | --- |
-| `TYPES_OF_ACTION_THAT_ARE_STEPS_OF_DRAGGING_A_TREE_ITEM` | The six actions of the table above. | The user is not doing something else: they are dragging. The functions of the table above decide what happens to the explanation at each step. |
-| `TYPES_OF_ACTION_THAT_ARRIVE_WITHOUT_THE_USER_DOING_ANYTHING_NEW` | `recordMeasuredPanelWidths`, `cancelNamingNewTreeItem` | They have nothing to do with dragging, but a service can dispatch either right after a drop was refused, and the explanation would be gone before the user has read it. The panels are measured whenever the browser gives them another size. And a name being typed is given up when the drag that took the focus away from its input is over. |
+| `'step-of-dragging-a-tree-item'` | The six actions of the table above. | It is left alone here. The user is not doing something else: they are dragging, and the functions of the table above decide what happens to the explanation at each step. |
+| `'arrives-without-the-user-doing-anything-new'` | `recordMeasuredPanelWidths`, `cancelNamingNewTreeItem` | It is left alone. These have nothing to do with dragging, but a service can dispatch either right after a drop was refused, and the explanation would be gone before the user has read it. The panels are measured whenever the browser gives them another size. And a name being typed is given up when the drag that took the focus away from its input is over. |
+| `'the-user-doing-something-else'` | Every other action. | It is removed. |
+
+**Every action is in that table, and the compiler sees to it.** The table is typed by the types of all the
+actions, so an action added to `actions.ts` is a compile error there until someone has decided which of the
+three it is. A step of the drag can't be forgotten and counted as "the user doing something else".
 
 It is one function called for every action, and not a line in each update function, so that a new update
 function can't forget it.
@@ -115,9 +141,16 @@ function can't forget it.
 
 | Function | What it does |
 | --- | --- |
-| `selectEntryTab(state, entryId)` | Selects the entry's tab, opening one first if the entry has none: **this is how an entry gets opened**, so the two files above call it too. The tree that has the entry highlights it and opens the folders around it; the other tree highlights nothing. `null` selects no tab. |
-| `selectEntryTabReachedByNavigationKey(state, fromEntryId, direction)` | Selects the tab that an arrow key, Home or End leads to, and asks for the focus on it. |
-| `closeEntryTab(state, closedEntryId)` | Closes the tab without saving: what was not saved in the entry is thrown away, as the domain's `discardUnsavedChangesOfEntry` says (an entry that was never saved is removed from its tree). If the closed tab was the selected one, its neighbor is selected. The focus goes to the selected tab, or to the "no entry open" message when no tab is left. |
+The tabs are not stored beside the trees: an open entry carries its tab, in its tree (see
+[../README.md](../README.md#where-the-tabs-are)). These functions change the trees, with the functions
+of `src/domain/entry-tabs.ts`.
+
+| Function | What it does |
+| --- | --- |
+| `selectEntryTab(state, entryId)` | Selects the tab of an entry that is open: what a click on the tab asks for. |
+| `showEntryInSelectedTab(state, layer, entryId)` | Selects the entry's tab, opening one first if the entry has none: **this is how an entry gets opened**, so the files about the tree items call it too. The tree that has the entry highlights it and opens the folders around it; the other tree highlights nothing. It carries out no action of its own. |
+| `selectEntryTabReachedByNavigationKey(state, fromEntryId, direction)` | Selects the tab that an arrow key, Home or End leads to, and asks for the focus on it. The row wraps around at both ends. |
+| `closeEntryTab(state, closedEntryId)` | Closes the tab without saving: what was not saved in the entry is thrown away, as the domain's `discardUnsavedChangesOfEntry` says (an entry that was never saved is removed from its tree, and that is announced). If the closed tab was the selected one, its neighbor is selected. The focus goes to the selected tab, or to the "no entry open" message when no tab is left. |
 
 ---
 
@@ -129,23 +162,29 @@ when the window is too narrow; the panel width measuring services report the res
 
 | Export | What it is or does |
 | --- | --- |
-| `MINIMUM_PANEL_WIDTH_IN_PIXELS` | Neither panel can be narrower than this (160). The stylesheet is given the same number by the application view. |
+| `MINIMUM_PANEL_WIDTH` | Neither panel can be narrower than this (160 pixels, a `PixelWidth`). The stylesheet is given the same number by the application view. |
 | `NAVIGATION_PANEL_WIDTH_KEY_STEP_IN_PIXELS` | How much one press of an arrow key changes the width (16). |
-| `recordMeasuredPanelWidths(state, navigationPanelWidth, bothPanelsWidth)` | Records the widths read from the page. |
+| `recordMeasuredPanelWidths(state, measuredPanelWidths)` | Records the widths read from the page. The very same state when they are the widths it already has. |
 | `startResizeHandleDrag(state, pointerX)` | Remembers where the pointer is and how wide the navigation panel is. |
 | `resizeNavigationPanelToFollowPointer(state, pointerX)` | Requests the width the panel had at the start of the drag, plus the distance dragged. |
 | `endResizeHandleDrag(state)` | Ends the drag. The panel keeps its width. |
 | `resizeNavigationPanelWithKey(state, widthChange)` | One step narrower or wider than the width the panel really has, or as narrow or as wide as it can be. |
 
 Every requested width is kept within the limits: the navigation panel is never narrower than the
-minimum, and never so wide that the main panel would be narrower than the minimum.
+minimum, and never so wide that the main panel would be narrower than the minimum. A request for the
+width that is already requested changes nothing: the very same state is returned, and the page is not
+drawn again. (A pointer that moves up and down along the handle asks for the same width many times a second.)
 
 ---
 
-## `shared-update-helpers.ts`
+## `common-state-changes.ts`
+
+The changes of the state that several files of this folder make. None carries out an action by itself.
 
 | Function | What it returns |
 | --- | --- |
 | `changeTreeState(state, layer, changedProperties)` | The state, with some properties of one layer's tree replaced. The rest is untouched. |
 | `requestFocusOnElement(state, elementId)` | The state, asking for the keyboard focus on the element with this id. The keyboard focus service moves it after the page is drawn. |
-| `getTabReachedByNavigation(tabsInOrder, currentTab, direction)` | The tab that a navigation key leads to in a row of tabs, which wraps around at both ends. Used for the layer tabs and the entry tabs alike. |
+| `announce(state, text)` | The state, with a sentence for assistive technology to read out. The application view puts it in a part of the page that screen readers read whenever it changes. |
+| `getNameOfFolderForUser(state, layer, folderId)` | The name of a folder as the user knows it: the folder's own name, or the name of the layer for the root folder. For the sentences that are announced. |
+| `moveTreeItemIntoFolderAndShowIt(state, layer, movedTreeItemId, destinationFolderId)` | The state after a tree item was moved into a folder, by a drop or with the keyboard: the folder is opened, the item is the current one and gets the focus, no drag and no cut is left, and the move is announced. It does not check that the move is allowed. |

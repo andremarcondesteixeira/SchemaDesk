@@ -31,6 +31,7 @@ What a service is, and how this kind differs from the other one, is in
 | --- | --- | --- |
 | [`page-rendering-service.ts`](#page-rendering-servicets) | Keeps the page showing the current state. | nothing itself (it gives `dispatch` to the views) |
 | [`keyboard-focus-service.ts`](#keyboard-focus-servicets) | Moves the keyboard focus where the state asks. | nothing |
+| [`entry-tab-scrolling-service.ts`](#entry-tab-scrolling-servicets) | Brings the selected entry tab into sight when another tab becomes the selected one. | nothing |
 | [`folder-auto-opening-service.ts`](#folder-auto-opening-servicets) | Opens a closed folder that a dragged tree item rests on. | `expandFolderUnderDraggedTreeItem` |
 | [`panel-width-measuring-after-width-request-service.ts`](#panel-width-measuring-after-width-request-servicets) | Measures the panels right after the user asked for another width. | `recordMeasuredPanelWidths` |
 
@@ -43,10 +44,16 @@ action that changed the state.
 
 Drawing is two steps: `applicationView` (in `src/views/`) builds the elements that describe the whole
 page for the new state, and `updateElementInPage` (in `src/dom/`) changes the real page until it matches,
-touching only what differs.
+touching only what differs. The costly parts of the page (each tree, the main panel) are only built when
+what they are drawn from has changed: see
+[src/dom/README.md](../../dom/README.md#elements-built-only-when-their-inputs-change).
+
+The store only tells its listeners of an action that changed the state, so an action that changes
+nothing draws nothing.
 
 `applicationElement` must be the element that `applicationView` describes: the `<div id="app">` of
-`prototype.html`.
+`prototype.html`. When the service starts, that element already holds the two empty panels that were
+drawn to be measured; the first drawing fills them.
 
 It returns a `DrawnPage`: the page it has just drawn, with the elements that the other services work
 on. Every other service is started with it, which is what makes this service the first one. See
@@ -68,6 +75,25 @@ for the focus" from "the last action asked for nothing, and the old request is s
 
 It is told of each change after the page rendering service, which it relies on: the element to focus
 often does not exist until the page has been drawn for the new state.
+
+---
+
+## `entry-tab-scrolling-service.ts`
+
+`startEntryTabScrollingService(store)` brings the selected entry tab into sight, each time another
+entry's tab becomes the selected one.
+
+The main panel shows the entry tabs in rows, and the rows scroll when there are more of them than there
+is room for. A tab that is opened, or selected from a tree, may be in a row that is scrolled out of
+sight: the user would see the content change and not see which tab it belongs to.
+
+Scrolling is done to the page, and update functions never touch the page. So the service compares the
+entry of the selected tab before and after each change (the selector `getOpenEntryOfSelectedTab`) and,
+when it is another one, calls `scrollIntoView` on the tab, with `'nearest'`: it scrolls as little as it
+takes, and not at all when the tab is in sight already.
+
+It is told of each change after the page rendering service, which it relies on: a tab that was just
+opened is not in the page until the page has been drawn for the new state.
 
 ---
 

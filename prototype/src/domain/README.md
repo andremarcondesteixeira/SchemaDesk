@@ -1,8 +1,8 @@
 # `src/domain/` — what SchemaDesk is about
 
-This folder describes the things the application deals with (layers, kinds of tree item, trees of items)
-and the rules about them. It is the part of the code that would stay the same if the page were drawn
-in a completely different way.
+This folder describes the things the application deals with (layers, kinds of tree item, names, trees of
+items, the tabs of the entries) and the rules about them. It is the part of the code that would stay the
+same if the page were drawn in a completely different way.
 
 **Every business rule is in this folder, and nowhere else.** A business rule is one that would still hold
 with a completely different interface: which names are allowed, what a new tree item is like, what can be moved
@@ -14,15 +14,27 @@ behaves, and ask this folder whenever such a rule is involved; they never state 
 - It imports nothing from the other folders, and nothing in it touches the page.
 - Every function is pure: it reads its arguments and returns a result. A function that "changes" a tree
   returns a new tree and leaves the one it was given as it was.
-- It knows nothing about the screen: no tab, no focus, no drag. (Sentences shown to the user, such as
-  "Enter a name.", are here because they state a rule about tree items.)
+- It knows nothing about the screen: no focus, no drag, no panel. (Sentences shown to the user, such as
+  "Enter a name.", are here because they state a rule about tree items. That an entry is open in a tab is
+  here too: it is a fact about the entry, and the rule about what closing it does is a business rule.)
+
+**The types say what the values are.** A text is never just a `string` here when it is known to be more:
+
+| Type | What a value of it is known to be | How one is had |
+| --- | --- | --- |
+| `FolderId`, `EntryId` | The id of a folder (`folder-3`), the id of an entry (`entry-3`). The one can't be used for the other, and no other text can be used as an id. | `createNewTreeItem` makes them; every other id comes from a tree item. |
+| `TreeItemName` | A name: at least one character that is not a space, and no spaces around it. | Only from `parseTypedName`, which checks it. |
+| `LayerAndTreeItemKind` | A layer with one of *its* kinds of tree item: never the Schema layer with a chart. | From `LAYER_DEFINITIONS`, or written out (`{ layer: 'Schema', treeItemKind: 'composite' }`). |
 
 | File | In one sentence |
 | --- | --- |
 | [`layers.ts`](#layersts) | The two layers, and what each tree may contain. |
 | [`tree-item-kinds.ts`](#tree-item-kindsts) | The kinds of tree item, and the word shown for each. |
+| [`tree-item-names.ts`](#tree-item-namests) | What a name is, how a typed text becomes one, and when two names are the same. |
 | [`tree-items.ts`](#tree-itemsts) | A tree of tree items: how it is stored, read, checked and changed. |
-| `tree-items.test.ts` | The tests of `tree-items.ts`. |
+| [`entry-tabs.ts`](#entry-tabsts) | The tabs of the entries of one tree: which entries are open, and how a tab is opened, selected and closed. |
+| `*.test.ts` | The tests of the file of the same name. |
+| `build-tree-items-for-tests.ts` | For the tests of this folder only: builds a tree from names, and finds tree items in it by name. Nothing of the application imports it. |
 
 ---
 
@@ -35,11 +47,14 @@ A **layer** is one of the two halves of SchemaDesk: `Schema` (how the data is sh
 | --- | --- |
 | `LAYERS` | The names of the layers, in the order of their tabs: `['Schema', 'Data']`. |
 | `Layer` | The type of a layer's name: `'Schema' \| 'Data'`. |
-| `LayerDefinition` | What is specific to a layer: `treeItemKindsThatCanBeAdded` (the kinds its "+" buttons offer, in the order of the buttons) and `emptyTreeMessage` (shown while its tree has no tree item). |
+| `TreeItemKindByLayer` | The kinds of tree item that the tree of each layer can contain: `Schema` has enumerations, composites and folders; `Data` has folders, collections and charts. The types below are built from it. |
+| `LayerAndTreeItemKindOf<SomeLayer>` | One layer with one of its kinds: `{ layer, treeItemKind }`. |
+| `LayerAndTreeItemKind` | The same for any layer. `{ layer: 'Schema', treeItemKind: 'chart' }` does not compile. |
+| `LayerDefinition<SomeLayer>` | What is specific to a layer: `newTreeItemsThatCanBeAdded` (one `LayerAndTreeItemKindOf` per "+" button, in the order of the buttons) and `emptyTreeMessage` (shown while its tree has no tree item). |
 | `LAYER_DEFINITIONS` | The `LayerDefinition` of each layer. |
 
 To add a layer, or to change what a layer offers, this is the only file to change: the views draw
-whatever is listed here.
+whatever is listed here, and the compiler points at every place that must learn about a new layer.
 
 Used by: almost everything, since most actions and most views are about one layer.
 
@@ -58,6 +73,32 @@ A kind is also the name of its icon: the icon of a `chart` is the `<symbol id="i
 
 ---
 
+## `tree-item-names.ts`
+
+A name is required. The spaces around a name are not part of it: " Order " is the name "Order", and
+spaces alone are no name.
+
+**A typed text is turned into a name once, in one place.** `parseTypedName` takes the text exactly as the
+user typed it and returns either the name or the reason it is refused. What it returns is a `TreeItemName`,
+and nothing else gives one: so whatever holds a `TreeItemName` never checks it again and never trims it again.
+
+Two names are the same when they differ at most by upper and lower case: "order" and "Order" are the same,
+"Cafe" and "Café" are not. The same letter stored in two different ways (é as one character, or as e plus
+an accent) is the same letter.
+
+| Export | What it is |
+| --- | --- |
+| `TreeItemName` | The name of a tree item. It is used as a `string` wherever a string is needed; a plain `string` can't be used as one. |
+| `TypedNameParsingResult` | What comes of a typed text: `{ outcome: 'accepted', name }`, or `{ outcome: 'refused', errorMessage }` with a sentence for the user. |
+| `parseTypedName(typedName)` | Makes a name of a text as typed, or refuses it (`"Enter a name."`). |
+| `areNamesTheSame(firstName, secondName)` | Whether two names are the same name. |
+| `compareNamesForDisplayOrder(firstName, secondName)` | Which of two names comes first where names are listed. Upper and lower case are mixed, and numbers count as numbers: "Item 2" comes before "Item 10". |
+
+That two tree items of one folder can't share a name is a rule about a tree, so it is in `tree-items.ts`
+(`parseNameOfNewTreeItem`).
+
+---
+
 ## `tree-items.ts`
 
 The tree items of one layer's tree, and everything that can be asked about them or done to them.
@@ -68,26 +109,33 @@ A tree is **not** stored as tree items nested inside items. It is a flat table, 
 item is found by its id, and each item says which folder it is in:
 
 ```
-Outer                 { id: 'tree-item-1', name: 'Outer', kind: 'folder',    parentFolderId: null,     isExpanded: true }
-└─ Order              { id: 'tree-item-2', name: 'Order', kind: 'composite', parentFolderId: 'tree-item-1', saveState: 'new' }
-Status                { id: 'tree-item-3', name: 'Status', kind: 'enumeration', parentFolderId: null,  saveState: 'new' }
+Outer         { id: 'folder-1', name: 'Outer',  kind: 'folder',      parentFolderId: null,       isExpanded: true }
+└─ Order      { id: 'entry-2',  name: 'Order',  kind: 'composite',   parentFolderId: 'folder-1', saveState: 'new', tab: { openingNumber: 1, selectionNumber: 2 } }
+Status        { id: 'entry-3',  name: 'Status', kind: 'enumeration', parentFolderId: null,       saveState: 'new', tab: null }
 ```
 
 This makes the common operations simple: finding a tree item is one lookup, and moving an item (with
 everything inside it) is changing one `parentFolderId`. The order on screen is not stored at all:
-it is worked out from the names every time (`getFolderContents`).
+it is worked out from the names (`getFolderContents`).
+
+The id of a tree item says whether it is a folder or an entry, and the table is typed accordingly: what
+is stored under a `FolderId` is a `Folder`, what is stored under an `EntryId` is an `Entry`. Looking up
+the id of an entry gives an entry, with no check to write.
 
 ### Types and constants
 
 | Export | What it is |
 | --- | --- |
+| `FolderId`, `EntryId`, `TreeItemId` | The id of a folder (`folder-3`), of an entry (`entry-3`), of either. Unique among the tree items of both layers, and never given again. |
 | `ROOT_FOLDER` | The root folder of a tree: the folder that every tree item is inside, directly or through the folders it is in. It is the value of `parentFolderId` for an item that is directly in the root folder. It is `null`; the name says what the `null` means. See "The root folder" below. |
-| `ParentFolderId` | The folder a tree item is directly in: the id of a `Folder`, or `ROOT_FOLDER`. |
+| `ParentFolderId` | The folder a tree item is directly in: a `FolderId`, or `ROOT_FOLDER`. |
 | `SaveState` | `'new'` (never saved), `'modified'` (saved, then changed) or `'saved'`. |
+| `EntryTab`, `NO_TAB` | The tab of an entry that is open in the main panel (two numbers: see [`entry-tabs.ts`](#entry-tabsts)), and what `Entry.tab` holds while the entry is not open (`null`, under a name). |
 | `Folder` | A tree item of kind `folder`. It has `isExpanded`: whether it is open. |
-| `Entry` | A tree item of any other kind. It has `saveState`. |
-| `TreeItem` | `Folder \| Entry`. Both have `id`, `name` and `parentFolderId`. |
+| `Entry` | A tree item of any other kind. It has `saveState`, and `tab`. |
+| `TreeItem` | `Folder \| Entry`. Both have `id`, `name` (a `TreeItemName`) and `parentFolderId`. |
 | `TreeItemsById` | The whole tree: every tree item, by its id. |
+| `NO_TREE_ITEMS` | A tree with no tree item in it. |
 | `FolderContents` | What is directly inside a folder, in display order: `folders`, then `entries`. |
 | `ReasonTreeItemCannotMove` | Why a tree item can't go into a folder: `'already-in-that-folder'`, `'folder-into-itself'` or `'name-already-exists'`. |
 
@@ -118,43 +166,39 @@ holds one tree, so there is never a doubt about which tree is meant.
 
 | Function | What it answers |
 | --- | --- |
-| `isFolder(treeItem)` | Is it a folder? (TypeScript then knows it has `isExpanded`.) |
+| `isFolder(treeItem)`, `isEntry(treeItem)` | Is it a folder? Is it an entry? (TypeScript then knows which properties it has.) |
 | `hasUnsavedChanges(treeItem)` | Is it an entry that is `new` or `modified`? Never true for a folder. |
 | `getAccessibleTreeItemName(treeItem)` | The name read by a screen reader: `"Order, Composite, unsaved"`. |
-| `getTreeItemById(treeItemsById, treeItemId)` | The tree item with this id. Throws if there is none: asking for an item that does not exist is a bug. |
+| `getTreeItemById(treeItemsById, treeItemId)` | The tree item with this id. Throws if there is none, and says which ids the tree has: asking for an item that does not exist is a bug. |
+| `getEntryById(treeItemsById, entryId)` | The same for an entry: what it returns is an `Entry`. |
 
 ### Questions about the tree
 
 | Function | What it answers |
 | --- | --- |
-| `getFolderContents(treeItemsById, parentFolderId)` | What is directly inside a folder (the root folder included), folders first, each group sorted by name. Upper and lower case are mixed, and numbers count as numbers: "tree item 2" comes before "Item 10". |
+| `getFolderContents(treeItemsById, parentFolderId)` | What is directly inside a folder (the root folder included), folders first, each group sorted by name (see `compareNamesForDisplayOrder`). The contents of every folder of a tree are worked out once per tree, and remembered for as long as the tree exists. |
 | `getVisibleTreeItemsFromTopToBottom(treeItemsById)` | Every tree item the user can see, in one list from top to bottom. What is inside a closed folder is left out. The arrow keys move through this list. |
-| `getDestinationFolderId(treeItemsById, targetTreeItemId)` | The folder that something aimed at this tree item goes into: the item itself if it is a folder, otherwise the folder it is in. Used for new items (aimed at the current item) and for drops (aimed at the item under the pointer). |
+| `getDestinationFolderId(treeItemsById, targetTreeItemId)` | The folder that something aimed at this tree item goes into: the item itself if it is a folder, otherwise the folder it is in. Used for new items (aimed at the current item), for drops (aimed at the item under the pointer) and for moves with the keyboard (aimed at the item with the focus). |
 | `isTreeItemInsideOrSameAs(treeItemsById, treeItemId, possibleContainerId)` | Is the tree item the container itself, or inside it at any depth? |
 
-### The rules about names
+### The rules about names in a folder
 
-A name is required. The spaces around a name are not part of it: " Order " is the name "Order", and
-spaces alone are no name. Callers pass names exactly as the user typed them; removing the spaces is done
-here, so that no other part of the code has to know this rule.
-
-Two tree items in the same folder can't have the same name, whatever their kinds. Two names are the same
-when they differ at most by upper and lower case: "order" and "Order" are the same, "Cafe" and "Café"
-are not. The same letter stored in two different ways (é as one character, or as e plus an accent)
-is the same letter.
+Two tree items in the same folder can't have the same name, whatever their kinds (see
+[`tree-item-names.ts`](#tree-item-namests) for what "the same name" means). The same name in two folders is fine.
 
 | Function | What it does |
 | --- | --- |
-| `getNameErrorMessage(treeItemsById, parentFolderId, typedName)` | Why this name can't be used in this folder, as a sentence for the user (`"Enter a name."`, or that it already exists), or `null` if the name is fine. It is given the name exactly as typed. |
+| `parseNameOfNewTreeItem(treeItemsById, parentFolderId, typedName)` | Makes the name of a new tree item of this folder out of the text exactly as typed, or refuses it with a sentence for the user: `"Enter a name."`, or that the name already exists in the folder. |
+| `isNameUsedInFolder(treeItemsById, parentFolderId, name)` | Whether the folder already has a tree item of that name. |
 | `getNameAlreadyExistsMessage(name)` | The sentence for a name that is already used: `"Order" already exists in this folder.` |
 
 ### The rules about a new tree item
 
-A new entry has never been saved, so its save state is `new`. A new folder starts closed.
+A new entry has never been saved, so its save state is `new`, and it has no tab yet. A new folder starts closed.
 
 | Function | What it does |
 | --- | --- |
-| `createNewTreeItem(id, treeItemKind, typedName, parentFolderId)` | The new tree item, named with the name typed, without the spaces around it. It is not in a tree yet (`addOrReplaceTreeItem` puts it in one), and the name is not checked: ask `getNameErrorMessage` first. The caller chooses the id. |
+| `createNewTreeItem(treeItemNumber, treeItemKind, name, parentFolderId)` | The new tree item. Its id is made of its number: `folder-3` for a folder, `entry-3` for an entry. It is not in a tree yet (`addOrReplaceTreeItem` puts it in one). The name is a `TreeItemName`, which callers get from `parseNameOfNewTreeItem`. The caller chooses the number, because it is the one that knows which numbers were given already. |
 
 ### The rules about moving a tree item
 
@@ -166,6 +210,16 @@ inside itself, and a folder that already has an item with its name.
 | `getReasonTreeItemCannotMoveToFolder(treeItemsById, treeItemId, destinationFolderId)` | Which of the three reasons applies, or `null` if the tree item can move there. |
 | `canTreeItemMoveToFolder(treeItemsById, treeItemId, destinationFolderId)` | The same, as yes or no. |
 
+### The rules about what was not saved
+
+Closing the tab of an entry throws away what was not saved in it: an entry that was never saved is
+removed from its tree altogether, and an entry that was saved and changed since goes back to how it was saved.
+
+| Function | What it does |
+| --- | --- |
+| `isEntryRemovedWhenItsTabCloses(entry)` | Whether closing the entry's tab removes the entry: true for an entry that was never saved. For whoever must warn the user before the tab is closed. |
+| `discardUnsavedChangesOfEntry(treeItemsById, entryId)` | The tree with what was not saved in the entry thrown away: a `new` entry is removed, a `modified` one goes back to `saved`. The very same tree for a `saved` entry. |
+
 ### Changes
 
 Each returns a new `TreeItemsById`. The one it is given is never changed.
@@ -175,9 +229,39 @@ Each returns a new `TreeItemsById`. The one it is given is never changed.
 | `addOrReplaceTreeItem(treeItemsById, treeItem)` | With this tree item added, or put in place of the item that has the same id. |
 | `removeTreeItemAndItsContents(treeItemsById, treeItemId)` | Without this tree item, and without anything inside it. |
 | `moveTreeItemToFolder(treeItemsById, treeItemId, destinationFolderId)` | With the tree item in that folder. It does not check that the move is allowed: ask `canTreeItemMoveToFolder` first. |
-| `setFolderExpanded(treeItemsById, folderId, isExpanded)` | With the folder open or closed. The same tree if it already was, or if the id is not a folder's. |
+| `openFolder(treeItemsById, folderId)` | With the folder open. The very same tree if it already was, if the id is `ROOT_FOLDER` (always open), or if the tree has no such folder. |
+| `closeFolder(treeItemsById, folderId)` | With the folder closed. The very same tree if it already was, or if the tree has no such folder. |
 | `expandFoldersAroundTreeItem(treeItemsById, treeItemId)` | With every folder around the tree item open, so that the item can be seen. |
-| `discardUnsavedChangesOfEntry(treeItemsById, entryId)` | With what was not saved in the entry thrown away: an entry that was never saved (`new`) is removed, a `modified` one goes back to `saved`. The same tree for a `saved` entry, and for a folder. |
 
 Used by: the update functions (`src/state/updates/`), the selectors (`src/state/state-selectors.ts`),
 and the views, which only ask questions and never call a change.
+
+---
+
+## `entry-tabs.ts`
+
+An entry that is open in the main panel has a tab, and **the tab is stored in the entry** (`Entry.tab`),
+and nowhere else. There is no list of open tabs beside the trees, and no "selected tab" beside them: so
+nothing can disagree with the trees. A tab can't be open for an entry that is gone, and a tab can't be
+selected without being open.
+
+Everything about the tabs is worked out from the two numbers of each tab (`EntryTab`):
+
+- the **order** of the tabs is the order of their `openingNumber`;
+- the **selected** tab is the one with the highest `selectionNumber`.
+
+The two numbers come from one count that only goes up, shared by the tabs of both trees (the main panel
+shows them in one row). This file handles one tree at a time, like the rest of the folder: the function
+that needs a new number is given it by its caller (`getNextTabNumber` in `src/state/state-selectors.ts`).
+
+| Export | What it is |
+| --- | --- |
+| `EntryWithTab` | An entry that is open: its `tab` is an `EntryTab`, not `NO_TAB`. |
+| `hasTab(entry)` | Is the entry open? (TypeScript then knows it is an `EntryWithTab`.) |
+| `getEntriesWithTab(treeItemsById)` | The entries of the tree that are open, in no particular order. |
+| `getHighestTabNumber(treeItemsById)` | The highest number that a tab of the tree has; zero when no entry is open. |
+| `selectTabOfEntry(treeItemsById, entryId, nextTabNumber)` | The tree with the tab of this entry selected. The tab is opened first if the entry has none, at the end of the row; a tab that was open keeps its place. |
+| `closeTabOfEntry(treeItemsById, entryId)` | The tree with the tab of this entry closed. The entry itself stays as it is: what happens to what was not saved in it is `discardUnsavedChangesOfEntry`. |
+
+Used by: `src/state/state-selectors.ts`, which puts the tabs of the two trees together, and
+`src/state/updates/entry-tab-updates.ts`.

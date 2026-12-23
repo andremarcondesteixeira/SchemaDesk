@@ -2,18 +2,14 @@
 
 ## Accessibility
 
-- **Keyboard alternative to drag and drop.** Entries can only be moved between folders by dragging,
-  so keyboard and screen reader users can't move them. Add a non-drag way, e.g. a "Move to…"
-  command on the focused entry that lets the user pick the destination folder.
 - **Focus ring on a highlighted row.** The ring is `#888` on the highlight's `#e6e6e6`: a contrast of 2.8:1,
   where 3:1 is asked for. The selected tab's border has the same pair. Needs a design decision.
-- **Small targets.** Tree rows are 20px tall and a tab's close button is 16px; WCAG 2.5.8 asks for 24px.
-  Needs a design decision: taller rows change the look of the tree.
-- **Forced colors (Windows high contrast).** That mode drops background colors, so the highlighted row
-  and the selected tab look like the others. They need the system's highlight colors there.
-- **Announcements.** Screen reader users aren't told that a tree item was added or moved, or that an unsaved entry
-  went away with its tab. The message of a refused drop is put in the page with its text already in it,
-  which some screen readers don't announce. One live region for all of these would do.
+- **The explanation of a refused drop, for screen readers.** While dragging, it is put in the page with
+  its text already in it, which some screen readers don't announce. It could go through the announcement
+  region, as the refusals of a move made with the keyboard do.
+- **A menu for moving a tree item.** A tree item is moved with Ctrl+X and Ctrl+V, which the user has to
+  know; the line under the tree only recalls them once an item is cut. A "Move to…" command would be
+  found without knowing.
 - **Type-ahead in the trees.** Typing a letter should move to the next tree item that starts with it.
 - **Activating a tree item from assistive technology.** Some screen readers click the item's `<li>`;
   only its row handles a click.
@@ -22,28 +18,22 @@ The `svelte-prototype` branch has an implementation of most of these, for refere
 
 ## Drag and drop
 
-- **A refused drop on the root folder moves the rows.** Its message is put above the tree, which pushes
-  every row down, so the pointer may now be over another folder: the message goes away, the rows move back,
-  and so on. The message must not move what is under the pointer.
 - **Escape during a drag over a folder that refuses the tree item** leaves the message as if a drop had been refused.
-
-## Entry tabs
-
-- **A newly selected tab may be out of sight.** With more rows of tabs than fit, the rows scroll, and nothing
-  scrolls them to the tab that was just opened or selected from the tree.
 
 ## Saving
 
 - **Save entries.** Nothing can be saved yet, so every entry stays new, keeps its unsaved dot,
-  and is removed from the tree when its tab closes.
+  and is removed from the tree when its tab closes. The close button says so; once entries hold real
+  work, closing one that was never saved should ask first.
 - **Moving a saved entry marks it modified.** Once saving exists, dragging a saved entry to another
   folder must count as an unsaved change (save state `modified`), like any other edit.
 
 ## Tests and tools
 
-- **The tests need the network.** The page loads its font from Google Fonts, and the screenshots assume it.
-  Keep the font in the repository instead.
 - **Screenshots exist for Chromium on Windows only.** They would all be missing on Linux or macOS, so on most CI.
 - **Most end-to-end tests of the trees run twice,** once per layer, though both layers are drawn by the same code
   and the rules are unit-tested. One layer plus a few checks of the other would be faster.
 - **ESLint.** oxlint is used because typescript-eslint doesn't support TypeScript 7 yet.
+- **The dev server's error overlay.** The page's Content-Security-Policy refuses styles written in the
+  markup, which Vite's overlay for build errors uses: the overlay may show unstyled during development.
+  The built page is not concerned.

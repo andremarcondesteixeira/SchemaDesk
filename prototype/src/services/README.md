@@ -4,7 +4,8 @@ A **service** is something that is started once, when the application starts, an
 job for as long as the page is open.
 
 Services are where the application meets the browser outside of describing elements: putting the
-elements in the page, moving the keyboard focus, running a timer, measuring the page, watching the mouse.
+elements in the page, moving the keyboard focus, scrolling, running a timer, measuring the page, watching
+the mouse.
 None of that can be done by a view (a view only returns elements and remembers nothing) or by an update
 function (it is pure, and never touches the page).
 
@@ -78,6 +79,7 @@ So "the page has been drawn" is a value, a [`DrawnPage`](#drawn-pagets), and:
 - every other service **is started with** one.
 
 ```ts
+const store = createApplicationStore(measureWidthsOfEmptyPanels(applicationElement));
 const drawnPage = startPageRenderingService(store, applicationElement);
 startKeyboardFocusService(store, drawnPage);
 startNameInputLeavingService(store.dispatch, drawnPage);
@@ -119,13 +121,15 @@ Ask what makes it do its job again.
 | --- | --- | --- | --- |
 | [`page-rendering-service.ts`](state-following/README.md#page-rendering-servicets) | state-following | Keeps the page showing the current state. | nothing itself (it gives `dispatch` to the views) |
 | [`keyboard-focus-service.ts`](state-following/README.md#keyboard-focus-servicets) | state-following | Moves the keyboard focus where the state asks. | nothing |
+| [`entry-tab-scrolling-service.ts`](state-following/README.md#entry-tab-scrolling-servicets) | state-following | Brings the selected entry tab into sight when another tab becomes the selected one. | nothing |
 | [`folder-auto-opening-service.ts`](state-following/README.md#folder-auto-opening-servicets) | state-following | Opens a closed folder that a dragged tree item rests on. | `expandFolderUnderDraggedTreeItem` |
 | [`panel-width-measuring-after-width-request-service.ts`](state-following/README.md#panel-width-measuring-after-width-request-servicets) | state-following | Measures the panels right after the user asked for another width. | `recordMeasuredPanelWidths` |
-| [`panel-width-measuring-after-size-change-service.ts`](browser-listening/README.md#panel-width-measuring-after-size-change-servicets) | browser-listening | Measures the panels at the start, and when the browser gives one another size. | `recordMeasuredPanelWidths` |
+| [`panel-width-measuring-after-size-change-service.ts`](browser-listening/README.md#panel-width-measuring-after-size-change-servicets) | browser-listening | Measures the panels when the browser gives one another size. | `recordMeasuredPanelWidths` |
 | [`name-input-leaving-service.ts`](browser-listening/README.md#name-input-leaving-servicets) | browser-listening | Gives up the naming of a new tree item when the user leaves the name input. | `cancelNamingNewTreeItem` |
 
-The services have no test file of their own. They are tested with everything else running, on a
-simulated page, in `src/start-application.test.ts`.
+The services are tested with everything else running, on a simulated page, in
+`src/start-application.test.ts`. The two test files of this folder check what that page can't show: the
+types of the start functions, and what `findPanelElements` says when a panel is missing.
 
 ## The files of this folder itself
 
@@ -136,7 +140,8 @@ None of them is a service.
 | [`kinds-of-service.ts`](#kinds-of-servicets) | The two kinds of service, as the types of their start functions. |
 | [`drawn-page.ts`](#drawn-pagets) | `DrawnPage`: the page once it has been drawn, which every service but the page rendering service is started with. |
 | `kinds-of-service.test.ts` | Checks that the types stay different, and that a `DrawnPage` can't be written by hand. |
-| [`panel-width-measurement.ts`](#panel-width-measurementts) | What the two panel width measuring services have in common. |
+| `drawn-page.test.ts` | Checks that `findPanelElements` finds the panels, and names the missing one when it does not. |
+| [`panel-width-measurement.ts`](#panel-width-measurementts) | Measuring the panels: before there is a state, and what the two panel width measuring services have in common. |
 
 ---
 
@@ -164,6 +169,7 @@ fails with a sentence that says which rule was broken.
 | `DrawnPage` | The page, once it has been drawn for the first time: `applicationElement` (the element the application is drawn into) and `panelElements`. Having one is the proof that those elements exist. |
 | `PanelElements` | The two panels, as the elements of the page that show them: `navigationPanelElement`, `mainPanelElement`. |
 | `createDrawnPage(applicationElement)` | Finds the panels in the page that was just drawn, and returns the `DrawnPage`. **For the page rendering service only.** |
+| `findPanelElements()` | Finds the two panels in the page, by the ids that their views give them. For the two moments at which the panels are known to be there: inside `createDrawnPage`, and right after the panels were drawn empty to be measured (`measureWidthsOfEmptyPanels`). Every service gets the panels from its `DrawnPage` instead. |
 
 **Why a `DrawnPage` can't be written by hand.** TypeScript compares objects by their properties, so any
 object with those two properties would pass for one. A `DrawnPage` therefore has a third property,
@@ -173,11 +179,11 @@ the only way to get a `DrawnPage` is `createDrawnPage`; and the linter refuses t
 
 What this keeps out is the mistake, not the determined: a cast (`as DrawnPage`) still compiles.
 
-**What `createDrawnPage` still checks when the application starts.** That the two panels are in the page.
-Looking for an element by its id can always find nothing, so one check remains. It is made once, here,
-and if it fails it no longer means "the services were started in the wrong order" (which can't happen)
-but "the views do not draw the panels with the ids that `drawn-page.ts` looks for" (`NAVIGATION_PANEL_ID`
-and `MAIN_PANEL_ID`, each defined in the view that draws the panel).
+**What `findPanelElements` checks.** That the two panels are in the page. Looking for an element by its
+id can always find nothing, so one check remains. The services can't be started in the wrong order, so
+when it fails it means one thing: the views do not draw the panels with the ids that `drawn-page.ts`
+looks for (`NAVIGATION_PANEL_ID` and `MAIN_PANEL_ID`, each defined in the view that draws the panel).
+The error names the id that was not found.
 
 **What the elements of a `DrawnPage` rely on.** That they stay in the page. `updateElementInPage` keeps
 the elements that are already there from one drawing to the next (see
@@ -190,17 +196,25 @@ the elements that are already there from one drawing to the next (see
 The stylesheet lays the panels out, and only the browser knows the result. The state needs it: resizing
 starts from the width the navigation panel really has, and the resize handle reports the navigation
 panel's share of the width to assistive technology. So the widths of the two panels are read from the
-page and dispatched as `recordMeasuredPanelWidths`.
+page.
 
-There are two moments to measure, and they are heard about from two different places. That makes two
-services, one of each kind:
+**The first measurement is made before the application has a state.** `startApplication` calls
+`measureWidthsOfEmptyPanels`, which draws the two panels with nothing in them
+(`applicationWithEmptyPanelsView`) and measures them, and the first state is made with those widths. What
+a panel contains does not change how wide it is, so the empty panels are as wide as the full ones. The
+state therefore always holds measured widths: `measuredPanelWidths` has no "not measured yet" value, and
+nothing that reads it has to handle one.
+
+After that there are two moments to measure, and they are heard about from two different places. That
+makes two services, one of each kind, which both dispatch what they measured as
+`recordMeasuredPanelWidths`:
 
 | Service | Measures | Hears about it from |
 | --- | --- | --- |
 | [`state-following/panel-width-measuring-after-width-request-service.ts`](state-following/README.md#panel-width-measuring-after-width-request-servicets) | Right after the user asks for another width, so that the next key press on the resize handle already starts from the new width. | The state: `requestedNavigationPanelWidth` changed. |
-| [`browser-listening/panel-width-measuring-after-size-change-service.ts`](browser-listening/README.md#panel-width-measuring-after-size-change-servicets) | When the application starts, and whenever the browser gives a panel another size, whatever the reason. | The browser: a `ResizeObserver` on the two panels. |
+| [`browser-listening/panel-width-measuring-after-size-change-service.ts`](browser-listening/README.md#panel-width-measuring-after-size-change-servicets) | Whenever the browser gives a panel another size, whatever the reason. | The browser: a `ResizeObserver` on the two panels. |
 
-Both measure in the same way, so measuring is written once, in this file. It is not a service: nothing
+All three measure in the same way, so measuring is written once, in this file. It is not a service: nothing
 in it is started, keeps running or remembers anything.
 
 Neither service looks for the panels in the page: each is handed them in the `DrawnPage` it is started
@@ -208,4 +222,5 @@ with.
 
 | Export | What it is |
 | --- | --- |
-| `measurePanelWidthsAndReportThem(panelElements, dispatchAction)` | Reads the two widths from the page and dispatches `recordMeasuredPanelWidths`. `panelElements` comes from `DrawnPage.panelElements`. |
+| `measureWidthsOfEmptyPanels(applicationElement)` | Draws the two panels empty in the application's element, and returns their widths. Called once, by `startApplication`, before the store exists. |
+| `measurePanelWidthsAndReportThem(panelElements, dispatchAction)` | Reads the two widths from the page and dispatches `recordMeasuredPanelWidths`. `panelElements` comes from `DrawnPage.panelElements`. When the widths are the ones the state already has, the action changes nothing, and nothing is drawn again. |

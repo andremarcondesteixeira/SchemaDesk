@@ -10,9 +10,10 @@ applicationView
 │     ├─ the "+" buttons
 │     └─ folderTreeView                the layer's tree
 ├─ resizeHandleView                    the bar between the two panels
-└─ mainPanelView                       the panel on the right
-   ├─ tabListView / tabView            one tab per open entry, each with a close button
-   └─ tabPanelView                     one per open entry
+├─ mainPanelView                       the panel on the right
+│  ├─ tabListView / tabView            one tab per open entry, each with a close button
+│  └─ tabPanelView                     one per open entry
+└─ the announcement region             what is said to assistive technology, not shown
 ```
 
 **Rules of this folder**
@@ -31,6 +32,9 @@ applicationView
   and it calls no service. When what happened can only be known later, or by remembering something,
   the job is a service's: that is why the name input has no listener for losing the keyboard focus
   (see [name-input-leaving-service.ts](../services/browser-listening/README.md#name-input-leaving-servicets)).
+- **A view takes the parts of the state it draws from, and no more.** The resize handle is given the drag
+  of the handle and the measured widths, not the whole state. What a view is given is also what tells
+  whether it must be built again (see "Parts that are built only when they change" below).
 - Everything in this folder returns elements. Code that does not is not a view: helpers about events
   are in `src/dom/`, and whatever is started once and keeps running is in `src/services/`.
 - A view function's name ends in `View`. It takes what it draws from, and `dispatchAction` if the user
@@ -42,6 +46,9 @@ applicationView
   that an update function asks the keyboard focus for: the state folder needs those, and can't import
   from here, so they are in
   [src/state/focus-request-element-ids.ts](../state/README.md#focus-request-element-idsts).
+- **A choice between two things is a named union, not a boolean**: a tab is `'selected'` or
+  `'not-selected'` (`TabSelection`), a tab's panel says what the Tab key stops on with
+  `TabKeyStopOfTabPanel`. A call then reads without the declaration next to it.
 
 | File | The part of the page it draws |
 | --- | --- |
@@ -52,36 +59,75 @@ applicationView
 | [`resize-handle-view.ts`](#resize-handle-viewts) | The handle between the two panels. |
 | [`tab-views.ts`](#tab-viewsts) | A tab, a row of tabs, a tab's panel. Shared by the two panels. |
 | [`icon-views.ts`](#icon-viewsts) | The icons. |
+| `main-panel-view.test.ts` | The one thing of the views that the page as a whole can't show: see below. |
 
-The views have no test file of their own. They are tested through the page they produce: on a simulated
-page in `src/start-application.test.ts`, and in a real browser in `tests/`.
+The views are tested through the page they produce: on a simulated page in
+`src/start-application.test.ts`, and in a real browser in `tests/`. `main-panel-view.test.ts` is the one
+test file of this folder. It checks the wording of a tab's close button for an entry that is saved, which
+the prototype can't reach from the page: nothing saves an entry yet.
+
+### Parts that are built only when they change
+
+The views describe the whole page again after every change of the state. Two parts are costly to build
+and usually the same as the last time: a layer's panel, with its whole tree, and the main panel. Those
+are built with `htmlElementBuiltOnlyWhenInputsChange`
+(see [src/dom/README.md](../dom/README.md#elements-built-only-when-their-inputs-change)): the view says
+what the part is drawn from, and the part is built only when one of those things is another object than
+the last time. The state is never changed in place, so "another object" means "changed".
+
+| The part | It is built again when... |
+| --- | --- |
+| A layer's panel (`layerTabPanelView`) | the layer's tree state changed, or its tab was selected or left. |
+| The main panel (`mainPanelView`) | the tree items of a layer changed: the open entries are in the trees. |
+
+A move of the resize handle builds neither.
 
 ---
 
 ## `application-view.ts`
 
 `applicationView(state, dispatchAction)` returns the element of the whole application: the navigation
-panel, the resize handle and the main panel, side by side.
+panel, the resize handle and the main panel, side by side, and the announcement region.
 
 It also hands two things to the stylesheet, on the element itself:
 
-- the CSS variable `--panel-minimum-width`, from `MINIMUM_PANEL_WIDTH_IN_PIXELS`. The number is defined
+- the CSS variable `--panel-minimum-width`, from `MINIMUM_PANEL_WIDTH`. The number is defined
   once, in TypeScript, because the update functions need it; the stylesheet receives it here;
 - the class `is-resizing` while the resize handle is dragged, which keeps the resize cursor over the
   whole page.
 
+**The announcement region** is an element that is not shown (`visually-hidden`) and has
+`aria-live="polite"`: a screen reader reads out what is put in it. It shows `state.announcement`, the
+sentence an update function asked to have said ("Order was cut…", "Order was moved to Sales"). The
+element is in the page from the start, empty, because a screen reader only reads out changes in a live
+region that was already there. Each announcement is a new element inside it, so that the same sentence
+said twice is read out twice.
+
+`applicationWithEmptyPanelsView()` returns the page as it is drawn once, **before the application has a
+state**: the two panels with nothing in them, and the handle. The state holds the widths of the panels,
+which are only known by measuring them in the page; so the panels are drawn empty, measured, and the
+first state is made with what was measured
+(see [panel-width-measurement.ts](../services/README.md#panel-width-measurementts)). It is built from
+`emptyNavigationPanelView`, `resizeHandleBeforeFirstMeasurementView` and `emptyMainPanelView`, each
+defined next to the view of the full part, so that both use the same id and the same classes.
+
 `APPLICATION_ELEMENT_ID` (`app`) is the id of that element. `prototype.html` holds an empty element with
 this id, and `src/main.ts` looks for it there when the page loads.
 
-Used by: the page rendering service, which calls it after every change of the state.
+Used by: `startApplication`, for the empty page, and the page rendering service, which calls
+`applicationView` after every change of the state.
 
 ---
 
 ## `navigation-panel-view.ts`
 
-`navigationPanelView(state, dispatchAction)` returns the panel on the left: a row with one tab per
+`navigationPanelView(options, dispatchAction)` returns the panel on the left: a row with one tab per
 layer, and one panel per layer, holding the layer's "+" buttons and its tree. Only the selected layer's
 panel is visible.
+
+`NavigationPanelViewOptions` is what it draws from: `selectedLayer`, `treeByLayer` and
+`requestedNavigationPanelWidth`. The state has those three fields under those names, so
+`applicationView` passes the state itself.
 
 When the user has resized the panel, the view sets the CSS variable `--navigation-panel-width` on it;
 until then the stylesheet's default applies.
@@ -90,11 +136,16 @@ until then the stylesheet's default applies.
 as the element it resizes, and `src/services/drawn-page.ts` finds the panel by it, for the services
 that measure it.
 
+`emptyNavigationPanelView()` is the panel with nothing in it, for the page before the first measurement.
+
 | The user... | Action dispatched |
 | --- | --- |
 | clicks a layer's tab | `selectLayer` |
 | presses an arrow key, Home or End on a layer tab | `selectLayerReachedByNavigationKey` |
 | presses a "+" button | `startNamingNewTreeItem` |
+
+A "+" button is drawn from a `LayerAndTreeItemKind` taken from the layer's definition, and passes it on
+whole in its action: the compiler then knows that the kind is one the layer can hold.
 
 A "+" button ignores the repeats of a held Enter key: after a name is accepted the focus comes back to
 the button, and a key still held would press it again and again.
@@ -108,12 +159,13 @@ same view.
 
 ```
 <div class="folder-tree">                    the element around the tree
-  <div class="…refused-drop-explanation">    only while the root folder refuses a drop
   <ul role="tree">                           the tree itself
     <li role="treeitem">                     one tree item
       <div class="folder-tree--row">         its row: chevron, icon, name, unsaved dot
       <div class="…refused-drop-explanation">  only while this folder refuses a drop
       <ul role="group">                      for an open folder: what it contains, the same way
+  <div class="…refused-drop-explanation">    only while the root folder refuses a drop
+  <p class="…cut-tree-item-reminder">        only while a tree item is cut
 ```
 
 While the tree has no tree item, a message is shown in place of the `<ul>`. While a new item is being named,
@@ -133,23 +185,39 @@ one tree item only that the Tab key stops on, the others being reached with the 
 | presses Escape in the name input | `cancelNamingNewTreeItem` |
 | leaves the name input by clicking or tabbing elsewhere | `cancelNamingNewTreeItem`, dispatched by the name input leaving service, not by this view |
 | starts dragging a row | `startTreeItemDrag` |
-| drags over a tree item, or over the tree's empty space | `moveTreeItemDragOverFolder` |
-| drags out of the tree | `moveTreeItemDragOutOfTree` |
+| drags over a tree item, or over the tree's empty space | `recordFolderUnderDraggedTreeItem` |
+| drags out of the tree | `recordDraggedTreeItemLeftTree` |
 | releases the tree item where a drop is allowed | `dropDraggedTreeItemIntoFolder` |
 | ends the drag, in any way | `endTreeItemDrag` |
+| presses Ctrl+X on a tree item (Cmd+X on a Mac) | `cutTreeItem` |
+| presses Ctrl+V on a tree item | `moveCutTreeItemIntoFolder`, into that folder, or into the folder that entry is in |
+| presses Ctrl+Shift+V on a tree item | `moveCutTreeItemIntoFolder`, into the root folder |
+| presses Escape on a tree item | `cancelCutOfTreeItem` |
+
+**Moving a tree item with the keyboard.** Dragging takes a mouse, so the same move can be made with the
+keys that cut and paste in a file explorer. While a tree item is cut, its row is drawn dimmed and in
+italics, as in a file explorer, and a line under the tree items names it and recalls the keys. That line is for sighted
+users of the keyboard: assistive technology was told the same through the announcement region when the
+item was cut, so the line is hidden from it. Every tree item lists the keys in `aria-keyshortcuts`.
 
 Things in this file that are not obvious, each explained where it is written:
 
 - The **row**, not the whole tree item, is what is dragged, and it is also what listens for the end of the
   drag: the browser sends that event to the element that was dragged, even if it has left the page.
 - **"dragover" must be answered** with `preventDefault()` where a drop is allowed; that is how the
-  browser knows to allow it.
+  browser knows to allow it. It is the one place where the view asks the domain whether a move is
+  allowed. The "drop" listener asks nothing: it dispatches, and the update function decides.
+- **The root folder's refusal is explained under the tree items**, not above them. Above, the explanation
+  would push every row down the moment it appears, the pointer would be over another row, the explanation
+  would go away, and the rows would jump back.
 - The name input **has no listener for losing the keyboard focus**. Giving up the name when the user
   leaves the input takes waiting for the end of the click, so the name input leaving service does it.
 - Keys that confirm a character composed with an **input method editor** (IME) are left alone.
+- A listener reads the element its event arrived on through `event.currentTarget`, which is typed
+  (see `EventListenersOf` in [src/dom/README.md](../dom/README.md#event-listeners)): there is no cast.
 
 Private views of this file: `folderContentsViews`, `treeItemView`, `treeItemRowView`,
-`refusedDropExplanationView`, `newTreeItemNameInputView`.
+`refusedDropExplanationView`, `cutTreeItemReminderView`, `newTreeItemNameInputView`.
 
 The ids defined in this file:
 
@@ -159,13 +227,20 @@ The ids defined in this file:
 | `getNewTreeItemNameErrorId(layer)` | The message under the name input. | `Schema-Tree-new-tree-item-error` |
 | `getNewTreeItemNameInputRowId(layer, treeItemKind)` | The row that holds the name input. The kind is in the id so that pressing another "+" button gives a new row, with an empty input. | `Schema-Tree-new-tree-item-composite-row` |
 | `getRefusedDropExplanationId(layer)` | The explanation of a refused drop. | `Schema-Refused-Drop-Explanation` |
+| `getCutTreeItemReminderId(layer)` | The line that recalls that a tree item is cut. | `Schema-Cut-Tree-Item-Reminder` |
+
+The element of a tree item has the tree item's own id (`folder-1`, `entry-3`).
 
 ---
 
 ## `main-panel-view.ts`
 
-`mainPanelView(state, dispatchAction)` returns the panel on the right: a row with one tab per open
+`mainPanelView(treeByLayer, dispatchAction)` returns the panel on the right: a row with one tab per open
 entry, and one panel per open entry. While no entry is open it shows a "No entry open." message instead.
+
+It is given the trees and nothing else: the open entries, their order and the selected tab are all
+worked out from the trees, by the selector `getOpenEntries`
+(see [src/state/README.md](../state/README.md#where-the-tabs-are)).
 
 The panel of an entry will hold the entry's editor. The editors don't exist yet, so each panel shows
 a placeholder with the entry's kind and name.
@@ -174,9 +249,16 @@ An entry's tab and its close button sit side by side in one `<li>`, which draws 
 so that together they look like one tab. The close button is not inside the tab: a button can't be
 inside another one.
 
+**Closing the tab of an entry that was never saved removes the entry** (a rule of the domain:
+`isEntryRemovedWhenItsTabCloses`). The close button of such an entry says so before it is pressed: its
+tooltip is "Close and remove: it was never saved (Delete)", and its accessible name ends in
+"and remove it: it was never saved".
+
 `MAIN_PANEL_ID` (`Main-Panel`) is the id of the panel's element: `src/services/drawn-page.ts` finds the
 panel by it, for the services that measure it. The `<li>` of a tab has an id too
-(`tree-item-3-Tab-With-Close-Button`), which nothing outside this file refers to.
+(`entry-3-Tab-With-Close-Button`), which nothing outside this file refers to.
+
+`emptyMainPanelView()` is the panel with nothing in it, for the page before the first measurement.
 
 | The user... | Action dispatched |
 | --- | --- |
@@ -188,14 +270,19 @@ panel by it, for the services that measure it. The `<li>` of a tab has an id too
 
 ## `resize-handle-view.ts`
 
-`resizeHandleView(state, dispatchAction)` returns the thin bar with six dots between the two panels.
+`resizeHandleView(resizeHandleDrag, measuredPanelWidths, dispatchAction)` returns the thin bar with six
+dots between the two panels. It is given the two parts of the state it reads, not the state.
 
 It follows the ARIA "window splitter" pattern: a `separator` that can take the focus and has a value.
 The value it reports to assistive technology is the share of the width that the navigation panel takes,
-in percent, worked out from the measured widths in the state.
+in percent, worked out from the measured widths. Those are always known: the panels are measured before
+the first state is made.
 
 The view computes no width. It reports where the pointer is, or which key was pressed, and the update
 functions work the width out.
+
+`resizeHandleBeforeFirstMeasurementView()` is the bar and its dots with nothing that can be used yet,
+for the page before the first measurement.
 
 | The user... | Action dispatched |
 | --- | --- |
@@ -203,6 +290,9 @@ functions work the width out.
 | moves the pointer while pressing | `resizeNavigationPanelToFollowPointer` |
 | releases | `endResizeHandleDrag` |
 | presses ArrowLeft, ArrowRight, Home or End on the handle | `resizeNavigationPanelWithKey` |
+
+The browser sends a pointer move once per picture it draws at most, so the view dispatches every move
+it gets, with no throttling of its own.
 
 ---
 
@@ -220,11 +310,14 @@ is private to this file.
 
 | Export | What it is |
 | --- | --- |
-| `tabView(options, ...children)` | One tab: a `<button role="tab">`. Only the selected tab of a row is a stop for the Tab key; the arrow keys reach the others. |
-| `TabViewOptions` | `tabId`, `isSelected`, `accessibleName` (optional), and what to do: `onSelected` (a click), `onNavigationKeyPressed` (an arrow key, Home or End), `onCloseKeyPressed` (Delete or Backspace; only for tabs that can be closed). |
+| `TabId` | The id of a tab: a layer tab's (`Schema-Tab`) or an entry tab's (`entry-3-Tab`). |
+| `tabView(options, ...children)` | One tab: a `<button role="tab">`. Only the selected tab of a row is a stop for the Tab key; the arrow keys reach the others. A tab that can be closed lists the keys that close it in `aria-keyshortcuts`. |
+| `TabViewOptions` | `tabId`, `tabSelection` (`'selected'` or `'not-selected'`), `accessibleName` (optional), and what to do: `onSelected` (a click), `onNavigationKeyPressed` (an arrow key, Home or End), `onCloseKeyPressed` (Delete or Backspace; only for tabs that can be closed). |
 | `tabListView(accessibleName, tabListItemViews)` | A row of tabs. The caller builds the `<li>` of each tab, because the two rows put different things in them. |
 | `tabPanelView(options, ...children)` | The panel that a tab shows. The panels of all the tabs of a row are in the page; the stylesheet hides those whose tab is not selected. |
-| `TabPanelViewOptions` | `tabId` (the same as the tab's), `isSelected`, and `isReachableWithTabKey` for a panel with nothing inside that can take the focus. |
+| `TabPanelViewOptions` | `tabId` (the same as the tab's), `tabSelection`, and `tabKeyStop`. |
+| `TabKeyStopOfTabPanel` | What the Tab key stops on at a panel: `'the-panel-itself'`, for a panel with nothing inside that can take the focus, or `'only-what-the-panel-contains'`. |
+| `tabPanelViewBuiltOnlyWhenInputsChange(options, inputsOfChildren, buildChildren)` | The same panel, built only when its options or one of the inputs has changed. For a layer's panel, which holds the whole tree. |
 
 ---
 

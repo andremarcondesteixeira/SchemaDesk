@@ -4,7 +4,8 @@ These tests use the real page in a real browser (Chromium, driven by Playwright)
 they click, type, press keys and drag, and then look at what the page shows.
 
 They are the slowest tests of the project (about a minute for all of them), so they only test what
-needs a real browser: **layout, real dragging, real keyboard focus, and what the page looks like.**
+needs a real browser: **layout, real dragging, real keys and keyboard focus, scrolling, and what the page
+looks like.**
 The rules of the application are tested without a browser, in `src/` (see "Tests" in the
 [main README](../README.md#tests)).
 
@@ -22,28 +23,34 @@ Playwright starts the Vite dev server by itself, or uses the one that `npm start
 
 - **Nothing here imports from `src/`.** The tests look at the page from the outside. The few facts
   about the application that they need (which kinds each layer offers, the messages) are written again
-  in `helpers.ts`; if the application changes them by mistake, a test fails.
+  in `application-page.ts`; if the application changes them by mistake, a test fails.
 - **Elements are found the way a user or a screen reader finds them**: by role and by accessible name
   (`getByRole('tab', { name: 'Schema' })`). A test then also checks that the page is accessible, and
   does not break when the markup changes. A CSS class is used only where the page offers nothing else.
-- Every spec file takes `test` and `expect` from `helpers.ts`, not from Playwright: that `test` opens
-  the page before each test, and fails the test if the page reported an error.
+- Every spec file takes `test` and `expect` from `application-page.ts`, not from Playwright: that `test`
+  opens the page before each test, and fails the test if the page reported an error. A refusal by the
+  page's Content-Security-Policy is such an error, so every test also checks that the page loads nothing
+  the policy forbids.
+- **A test never asserts that something exists with `!`.** What may be missing is asked for through a
+  function that throws and says what was missing (`getBoundingBoxOf`, `getViewportSizeOf`).
 - A test that is about what the page looks like is named `visual: …` and compares a screenshot.
 
 | File | What it tests |
 | --- | --- |
-| [`helpers.ts`](#helpersts) | What the spec files share. |
+| [`application-page.ts`](#application-pagets) | The application's page, as the tests see it: what the spec files share. |
 | `layout.spec.ts` | The page as a whole: the two panels side by side, what scrolls, tabs that wrap, the font. |
 | `layer-tabs.spec.ts` | The "Schema" and "Data" tabs: selecting with the mouse and the keyboard, what each shows. |
 | `folder-tree.spec.ts` | The trees: adding and naming tree items, order, indentation, selection, the keyboard. Most of it runs once per layer. |
 | `drag-and-drop.spec.ts` | Dragging tree items between folders with a real mouse: where an item can go, folders that open under it, refused drops. |
+| `moving-with-keyboard.spec.ts` | The same move with the keyboard alone: Control+X, Control+V, Control+Shift+V, Escape, the line that recalls the keys, what is announced. |
 | `entry-tabs.spec.ts` | The tabs of the open entries: opening, selecting, closing, and the tree following the selected tab. |
 | `resize-handle.spec.ts` | The handle between the panels: dragging, keys, limits, and what it reports to assistive technology. |
+| `forced-colors.spec.ts` | The page in a forced-colors mode (Windows high contrast): what is selected can still be told from the rest. |
 | `*.spec.ts-snapshots/` | The reference screenshots of each spec file. |
 
 ---
 
-## `helpers.ts`
+## `application-page.ts`
 
 ### The `test` function
 
@@ -61,6 +68,7 @@ Playwright starts the Vite dev server by itself, or uses the one that `npm start
 | `APPLICATION_URL` | The address of the page under test. |
 | `Layer` | `'Schema' \| 'Data'`. |
 | `TREE_ITEM_KIND_LABELS_BY_LAYER` | The labels of the kinds that each layer's "+" buttons offer, in the order of the buttons. |
+| `AN_ENTRY_KIND_LABEL_BY_LAYER` | For each layer, the label of one kind of entry (not a folder), for the tests that need an entry and don't mind which. |
 | `EMPTY_TREE_MESSAGE_BY_LAYER` | The message each layer shows while its tree has no tree item. |
 
 ### Finding the parts of the page
@@ -93,7 +101,9 @@ time it is used.
 | `selectLayer(page, layer)` | Clicks a layer's tab. |
 | `addTreeItem(page, layer, kindLabel, name)` | Adds a tree item: the layer's tab, the "+" button, the name, Enter. The item goes where the tree's current item says: directly in the root folder in a test that focused nothing. |
 | `getAccessibleNamesOfTreeItems(page, layer)` | The accessible names of a tree's tree items, from top to bottom. |
+| `getBoundingBoxOf(locator)` | Where an element is on screen, and how large. Throws, naming the element, when it is not shown. |
 | `getWidthOf(locator)` | The width of an element on screen, in pixels. |
+| `getViewportSizeOf(page)` | The size of the browser's window, as far as the page is concerned. |
 | `dragResizeHandleBy(page, distanceInPixels)` | Drags the resize handle from its center, to the right when positive, and lets go. |
 
 Helpers that only one spec file needs are at the top of that file (for example, the ones that drag
@@ -113,8 +123,8 @@ A `visual:` test compares the page, or a part of it, with a reference picture ke
   run `npm run test:update-snapshots` and commit the new pictures; if it was not, something moved
   that should not have.
 - The reference pictures exist for Chromium on Windows only (the file names say so). On another
-  system they would have to be made again. This, and the fact that the page loads its font from
-  the network, are in [TODO.md](../TODO.md).
+  system they would have to be made again: see [TODO.md](../TODO.md). The font is not a reason for a
+  difference: its files are part of the project, and are served with the page.
 
 ## Real drags
 
@@ -123,3 +133,7 @@ of a drag (the outline of the drop target, a folder opening under the tree item)
 the helpers at the top of `drag-and-drop.spec.ts`: press the mouse on a row, move it onto another
 element in small steps, look, release. A drag needs real movement: a pointer that jumps straight to
 its destination does not start one.
+
+The pointer is moved onto the **middle** of the destination, twice. The browser sends "dragover" to an
+element only from the second move over that same element (the first one sends "dragenter"), and a row
+is made of several elements: two moves that land on two of them would send no "dragover" at all.

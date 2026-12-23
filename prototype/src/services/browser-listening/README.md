@@ -30,16 +30,21 @@ What a service is, and how this kind differs from the other one, is in
 
 | File | Its one job | Listens to | Dispatches |
 | --- | --- | --- | --- |
-| [`panel-width-measuring-after-size-change-service.ts`](#panel-width-measuring-after-size-change-servicets) | Measures the panels at the start, and when the browser gives one another size. | a `ResizeObserver` on the two panels | `recordMeasuredPanelWidths` |
+| [`panel-width-measuring-after-size-change-service.ts`](#panel-width-measuring-after-size-change-servicets) | Measures the panels when the browser gives one another size. | a `ResizeObserver` on the two panels | `recordMeasuredPanelWidths` |
 | [`name-input-leaving-service.ts`](#name-input-leaving-servicets) | Gives up the naming of a new tree item when the user leaves the name input. | "focusout" in the application; presses and releases of the mouse on the whole page | `cancelNamingNewTreeItem` |
 
 ---
 
 ## `panel-width-measuring-after-size-change-service.ts`
 
-`startPanelWidthMeasuringAfterSizeChangeService(dispatchAction, drawnPage)` measures the two panels when the
-application starts, and again whenever the browser gives one of them another size, and dispatches the
-result as `recordMeasuredPanelWidths`.
+`startPanelWidthMeasuringAfterSizeChangeService(dispatchAction, drawnPage)` measures the two panels
+whenever the browser gives one of them another size, and dispatches the result as
+`recordMeasuredPanelWidths`.
+
+It is not what gives the state its first widths: the panels are measured once before the application has
+a state (see [src/services/README.md](../README.md#panel-width-measurementts)). The browser does call the
+observer once when it starts observing; the widths are then the ones the state already has, and the
+action changes nothing.
 
 A panel gets another size for reasons that the state knows nothing about: the window was resized, the
 size of the text changed, the user zoomed. Whatever the reason, the browser reports it to a
@@ -59,7 +64,7 @@ respect and no panel to look for: it can't be started before they are in the pag
 
 `startNameInputLeavingService(dispatchAction, drawnPage)` gives up the naming of a new tree item
 when the user leaves the name input of a tree by clicking or tabbing somewhere else: it dispatches
-`cancelNamingNewTreeItem`. (Enter and Escape are key presses in the input, and the input's view handles
+`cancelNamingNewTreeItem`, saying that the keyboard focus stays where the user put it. (Enter and Escape are key presses in the input, and the input's view handles
 them.)
 
 It listens for "focusout" on `drawnPage.applicationElement`, the element the application is drawn into. The name

@@ -3,27 +3,27 @@
  * what scrolls when there is too much to show, tabs that wrap, the landmarks, and the font.
  */
 import {
-  addTreeItem, addTreeItemButton, entryTabs, expect, getWidthOf, layerTab, mainPanel, navigationPanel, resizeHandle,
-  selectLayer, test, treeItem,
-} from './helpers';
+  addTreeItem, addTreeItemButton, entryTabs, expect, getBoundingBoxOf, getViewportSizeOf, getWidthOf, layerTab,
+  mainPanel, navigationPanel, resizeHandle, rowOfTreeItem, selectLayer, test, treeItem,
+} from './application-page';
 
 test('the navigation panel starts at the default width of 24rem', async ({ page }) => {
   expect(await getWidthOf(navigationPanel(page))).toBeCloseTo(24 * 16, 0);
 });
 
 test('the main panel fills the rest of the available width', async ({ page }) => {
-  const viewportWidth = page.viewportSize()!.width;
-  const main = (await mainPanel(page).boundingBox())!;
+  const viewportWidth = getViewportSizeOf(page).width;
+  const mainPanelBox = await getBoundingBoxOf(mainPanel(page));
   const bodyPadding = 8; // --space-small
-  expect(main.x + main.width).toBeCloseTo(viewportWidth - bodyPadding, 0);
+  expect(mainPanelBox.x + mainPanelBox.width).toBeCloseTo(viewportWidth - bodyPadding, 0);
 });
 
 test('the resize handle sits between the two panels', async ({ page }) => {
-  const navigation = (await navigationPanel(page).boundingBox())!;
-  const handle = (await resizeHandle(page).boundingBox())!;
-  const main = (await mainPanel(page).boundingBox())!;
-  expect(handle.x).toBeCloseTo(navigation.x + navigation.width, 0);
-  expect(main.x).toBeCloseTo(handle.x + handle.width, 0);
+  const navigationPanelBox = await getBoundingBoxOf(navigationPanel(page));
+  const resizeHandleBox = await getBoundingBoxOf(resizeHandle(page));
+  const mainPanelBox = await getBoundingBoxOf(mainPanel(page));
+  expect(resizeHandleBox.x).toBeCloseTo(navigationPanelBox.x + navigationPanelBox.width, 0);
+  expect(mainPanelBox.x).toBeCloseTo(resizeHandleBox.x + resizeHandleBox.width, 0);
 });
 
 test('the navigation panel keeps its width when switching layers', async ({ page }) => {
@@ -35,14 +35,14 @@ test('the navigation panel keeps its width when switching layers', async ({ page
 });
 
 test('the navigation panel tabs share the full header width', async ({ page }) => {
-  const header = (await navigationPanel(page).locator('.tab-panel--tab-row ul').boundingBox())!;
-  const tabs = navigationPanel(page).getByRole('tab');
-  const first = (await tabs.first().boundingBox())!;
-  const last = (await tabs.last().boundingBox())!;
+  const tabListBox = await getBoundingBoxOf(navigationPanel(page).locator('.tab-panel--tab-row ul'));
+  const layerTabs = navigationPanel(page).getByRole('tab');
+  const firstTabBox = await getBoundingBoxOf(layerTabs.first());
+  const lastTabBox = await getBoundingBoxOf(layerTabs.last());
 
-  expect(first.x).toBeCloseTo(header.x, 0);
-  expect(last.x + last.width).toBeCloseTo(header.x + header.width, 0);
-  expect(first.width).toBeCloseTo(last.width, 0);
+  expect(firstTabBox.x).toBeCloseTo(tabListBox.x, 0);
+  expect(lastTabBox.x + lastTabBox.width).toBeCloseTo(tabListBox.x + tabListBox.width, 0);
+  expect(firstTabBox.width).toBeCloseTo(lastTabBox.width, 0);
 });
 
 test('the panels are landmarks, and each row of tabs says what its tabs are', async ({ page }) => {
@@ -69,32 +69,49 @@ test('more tabs than fit in a row go on a second row, and none is pushed out of 
   for (const name of ['First entry', 'Second entry', 'Third entry', 'Fourth entry', 'Fifth entry', 'Sixth entry']) {
     await addTreeItem(page, 'Schema', 'Composite', name);
   }
-  const panel = (await mainPanel(page).boundingBox())!;
-  for (const tab of await entryTabs(page).all()) {
-    const boundingBox = (await tab.boundingBox())!;
-    expect(boundingBox.x + boundingBox.width).toBeLessThanOrEqual(panel.x + panel.width);
+  const mainPanelBox = await getBoundingBoxOf(mainPanel(page));
+  for (const entryTabOfRow of await entryTabs(page).all()) {
+    const entryTabBox = await getBoundingBoxOf(entryTabOfRow);
+    expect(entryTabBox.x + entryTabBox.width).toBeLessThanOrEqual(mainPanelBox.x + mainPanelBox.width);
   }
   expect(await mainPanel(page).evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 });
 
 test('with many entries open in a low window, every tab can be reached and the entry keeps most of the height', async ({ page }) => {
+  test.slow(); // adding 30 entries through the page takes most of the 30 seconds that a test has by default
   await page.setViewportSize({ width: 800, height: 300 });
   for (let number = 1; number <= 30; number++) {
     await addTreeItem(page, 'Schema', 'Composite', `Entry ${number}`);
   }
-  const panel = (await mainPanel(page).boundingBox())!;
-  const rowsOfTabs = (await mainPanel(page).getByRole('tablist').locator('..').boundingBox())!;
-  const selectedTabContent = (await mainPanel(page).getByRole('tabpanel').boundingBox())!;
-  expect(rowsOfTabs.height).toBeLessThanOrEqual(panel.height * 0.4);
-  expect(selectedTabContent.height).toBeGreaterThanOrEqual(panel.height * 0.5);
+  const mainPanelBox = await getBoundingBoxOf(mainPanel(page));
+  const rowsOfTabsBox = await getBoundingBoxOf(mainPanel(page).getByRole('tablist').locator('..'));
+  const selectedTabContentBox = await getBoundingBoxOf(mainPanel(page).getByRole('tabpanel'));
+  expect(rowsOfTabsBox.height).toBeLessThanOrEqual(mainPanelBox.height * 0.4);
+  expect(selectedTabContentBox.height).toBeGreaterThanOrEqual(mainPanelBox.height * 0.5);
 
   // The rows of tabs scroll: the first tab and the last can both be brought into view and clicked
   for (const name of ['Entry 30', 'Entry 1']) {
-    const tab = mainPanel(page).getByRole('tab', { name: new RegExp(`^${name},`) });
-    await tab.click();
-    await expect(tab).toBeInViewport({ ratio: 1 });
-    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    const entryTabOfName = mainPanel(page).getByRole('tab', { name: new RegExp(`^${name},`) });
+    await entryTabOfName.click();
+    await expect(entryTabOfName).toBeInViewport({ ratio: 1 });
+    await expect(entryTabOfName).toHaveAttribute('aria-selected', 'true');
   }
+});
+
+test('a tab that is selected from the tree is brought into sight, without a click on the tab', async ({ page }) => {
+  test.slow(); // 30 entries again: see the test above
+  await page.setViewportSize({ width: 800, height: 300 });
+  for (let number = 1; number <= 30; number++) {
+    await addTreeItem(page, 'Schema', 'Composite', `Entry ${number}`);
+  }
+  // The newest entry's tab is the selected one, in the last row: the first row is scrolled out of sight
+  const tabOfFirstEntry = mainPanel(page).getByRole('tab', { name: /^Entry 1,/ });
+  await expect(mainPanel(page).getByRole('tab', { name: /^Entry 30,/ })).toBeInViewport({ ratio: 1 });
+  await expect(tabOfFirstEntry).not.toBeInViewport();
+
+  await rowOfTreeItem(treeItem(page, 'Schema', 'Entry 1', 'Composite')).click();
+  await expect(tabOfFirstEntry).toHaveAttribute('aria-selected', 'true');
+  await expect(tabOfFirstEntry).toBeInViewport({ ratio: 1 });
 });
 
 test('the default font is Atkinson Hyperlegible', async ({ page }) => {

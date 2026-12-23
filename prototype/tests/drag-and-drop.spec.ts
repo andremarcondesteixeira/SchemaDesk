@@ -8,9 +8,9 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import {
-  addTreeItem, addTreeItemButton, entryTabs, expect, folderTreeElement, TREE_ITEM_KIND_LABELS_BY_LAYER, type Layer,
-  newTreeItemNameInput, rowOfTreeItem, test, treeItem,
-} from './helpers';
+  addTreeItem, addTreeItemButton, AN_ENTRY_KIND_LABEL_BY_LAYER, entryTabs, expect, folderTreeElement,
+  getBoundingBoxOf, type Layer, newTreeItemNameInput, rowOfTreeItem, test, treeItem,
+} from './application-page';
 
 /** The accessible name of the folder holding the tree item, or "root". */
 async function getAccessibleNameOfFolderContaining(treeItemLocator: Locator): Promise<string> {
@@ -19,32 +19,39 @@ async function getAccessibleNameOfFolderContaining(treeItemLocator: Locator): Pr
 }
 
 /**
- * Moves the mouse onto the element in small steps. A drag needs real movement:
+ * Moves the mouse onto a row of a tree in small steps. A drag needs real movement:
  * Playwright's hover() jumps straight there, which doesn't start a drag or fire dragover.
+ *
+ * The pointer goes to the MIDDLE of the row, where there is nothing but the row itself. The browser sends
+ * "dragover" to an element from the second move over it only (the first move over it sends "dragenter"),
+ * and the icon and the name at the left of a row are elements of their own: two moves there can land on
+ * two of them, and then no "dragover" is sent at all.
  */
-async function movePointerOnto(page: Page, element: Locator) {
-  const boundingBox = (await element.boundingBox())!;
-  await page.mouse.move(boundingBox.x + 30, boundingBox.y + boundingBox.height / 2, { steps: 5 });
-  // Playwright reports each dragover one move late, so one more small move makes it report this element
-  await page.mouse.move(boundingBox.x + 31, boundingBox.y + boundingBox.height / 2);
+async function movePointerOnto(page: Page, row: Locator) {
+  const boundingBox = await getBoundingBoxOf(row);
+  const middleX = boundingBox.x + boundingBox.width / 2;
+  const middleY = boundingBox.y + boundingBox.height / 2;
+  await page.mouse.move(middleX, middleY, { steps: 5 });
+  // The second move over the row, which makes the browser send "dragover" to it
+  await page.mouse.move(middleX + 1, middleY);
 }
 
 /** Presses the mouse on the element and starts dragging it, without dropping. */
 async function startDragging(page: Page, element: Locator) {
-  const boundingBox = (await element.boundingBox())!;
+  const boundingBox = await getBoundingBoxOf(element);
   await page.mouse.move(boundingBox.x + 30, boundingBox.y + boundingBox.height / 2);
   await page.mouse.down();
 }
 
 /** A point in the tree's empty space, below every tree item. */
 async function getPointInEmptySpaceOfTree(page: Page, layer: Layer) {
-  const boundingBox = (await folderTreeElement(page, layer).boundingBox())!;
+  const boundingBox = await getBoundingBoxOf(folderTreeElement(page, layer));
   return { x: boundingBox.width / 2, y: boundingBox.height - 20 };
 }
 
 for (const layer of ['Schema', 'Data'] as const) {
   test.describe(`${layer} tree`, () => {
-    const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+    const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
     const entry = (page: Page, name: string, entryKind = kind) => treeItem(page, layer, name, entryKind);
     const folder = (page: Page, name: string) => treeItem(page, layer, name, 'Folder');
 
@@ -52,9 +59,9 @@ for (const layer of ['Schema', 'Data'] as const) {
     // ├─ Outer
     // │  └─ Inner
     // │     └─ Deepest
-    // │        └─ Deep tree item
+    // │        └─ Deep item
     // ├─ Other
-    // └─ Root tree item
+    // └─ Root item
     test.beforeEach(async ({ page }) => {
       await addTreeItem(page, layer, 'Folder', 'Outer');
       await rowOfTreeItem(folder(page, 'Outer')).click(); // expands and focuses Outer: the next entry goes inside it
@@ -114,7 +121,7 @@ for (const layer of ['Schema', 'Data'] as const) {
 
     test('an entry cannot go into a folder that has one with the same name', async ({ page }) => {
       await rowOfTreeItem(folder(page, 'Other')).click(); // the next entry goes inside Other
-      // Not addTreeItem: its visibility check would match both entries named "Deep tree item"
+      // Not addTreeItem: its visibility check would match both entries named "Deep item"
       await addTreeItemButton(page, layer, kind).click();
       await newTreeItemNameInput(page, layer).fill('Deep item');
       await newTreeItemNameInput(page, layer).press('Enter');
@@ -128,7 +135,7 @@ for (const layer of ['Schema', 'Data'] as const) {
     test.describe('a name clash', () => {
       const refusedDropExplanation = (page: Page) => folderTreeElement(page, layer).locator('.folder-tree--refused-drop-explanation');
 
-      // Other gets its own "Deep tree item", so the one in Deepest can't go there
+      // Other gets its own "Deep item", so the one in Deepest can't go there
       test.beforeEach(async ({ page }) => {
         await rowOfTreeItem(folder(page, 'Other')).click();
         await addTreeItemButton(page, layer, kind).click();
@@ -149,7 +156,7 @@ for (const layer of ['Schema', 'Data'] as const) {
         await page.mouse.up();
       });
 
-      test('is explained above the tree items for the root folder', async ({ page }) => {
+      test('is explained under the tree items for the root folder, so that no row moves when it comes and goes', async ({ page }) => {
         await folderTreeElement(page, layer).click({ position: await getPointInEmptySpaceOfTree(page, layer) });
         await addTreeItemButton(page, layer, 'Folder').click();
         await newTreeItemNameInput(page, layer).fill('Box');
@@ -159,10 +166,17 @@ for (const layer of ['Schema', 'Data'] as const) {
         await newTreeItemNameInput(page, layer).fill('Root item');
         await newTreeItemNameInput(page, layer).press('Enter');
 
-        // The second "Root tree item" in the page is the one at the root, after the folders: a drop on it goes to the root
-        await rowOfTreeItem(folder(page, 'Box').getByRole('treeitem')).dragTo(rowOfTreeItem(treeItem(page, layer, 'Root item', kind).last()));
+        // The second "Root item" in the page is the one at the root, after the folders: a drop on it goes to the root
+        const rowOfRootItemInRootFolder = rowOfTreeItem(treeItem(page, layer, 'Root item', kind).last());
+        const boxOfRowBeforeDrag = await getBoundingBoxOf(rowOfRootItemInRootFolder);
+
+        await startDragging(page, rowOfTreeItem(folder(page, 'Box').getByRole('treeitem')));
+        await movePointerOnto(page, rowOfRootItemInRootFolder);
         await expect(refusedDropExplanation(page)).toHaveText('"Root item" already exists in this folder.');
-        expect(await refusedDropExplanation(page).evaluate((error) => error.nextElementSibling?.getAttribute('role'))).toBe('tree');
+        expect(await refusedDropExplanation(page).evaluate((explanation) => explanation.previousElementSibling?.getAttribute('role')))
+          .toBe('tree');
+        expect(await getBoundingBoxOf(rowOfRootItemInRootFolder)).toEqual(boxOfRowBeforeDrag); // the row under the pointer did not move
+        await page.mouse.up();
       });
 
       test('goes away when the pointer moves to a folder that can take the entry', async ({ page }) => {

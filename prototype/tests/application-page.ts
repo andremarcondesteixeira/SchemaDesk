@@ -1,6 +1,7 @@
 /**
- * What the end-to-end tests share: the `test` function they all use, functions that find the parts
- * of the page, and a few things a user does that many tests need (adding a tree item, dragging the handle).
+ * The application's page, as the end-to-end tests see it: the `test` function they all use, which opens
+ * the page; functions that find the parts of the page; and a few things a user does to it that many tests
+ * need (adding a tree item, dragging the handle).
  *
  * These tests drive the real page in a real browser (Chromium, through Playwright). They find elements
  * the way a user or a screen reader does, by role and by accessible name, so that they do not depend on
@@ -54,6 +55,15 @@ export type Layer = 'Schema' | 'Data';
 export const TREE_ITEM_KIND_LABELS_BY_LAYER: Record<Layer, readonly [string, string, string]> = {
   Schema: ['Enumeration', 'Composite', 'Folder'],
   Data: ['Folder', 'Collection', 'Chart'],
+};
+
+/**
+ * The label of one kind of entry of each layer (the first that the layer's "+" buttons offer),
+ * for the tests that need an entry and do not care which kind it is.
+ */
+export const AN_ENTRY_KIND_LABEL_BY_LAYER: Record<Layer, string> = {
+  Schema: 'Enumeration',
+  Data: 'Collection',
 };
 
 /** The message that each layer shows in place of its tree while it has no tree item. */
@@ -163,11 +173,30 @@ export const entryTab = (page: Page, name: string, kindLabel: string) =>
 // Sizes, and the resize handle
 // ---------------------------------------------------------------------------------------------------------------------
 
+/**
+ * Where an element is on screen, and how large: its bounding box, in pixels.
+ * Throws, naming the element, when the element is not shown: an element that is not shown has no box.
+ */
+export async function getBoundingBoxOf(locator: Locator) {
+  const boundingBox = await locator.boundingBox();
+  if (!boundingBox) {
+    throw new Error(`The test asks where ${locator} is on screen, and that element is not shown on the page.`);
+  }
+  return boundingBox;
+}
+
 /** The width of an element on screen, in pixels. */
 export async function getWidthOf(locator: Locator) {
-  const boundingBox = await locator.boundingBox();
-  if (!boundingBox) throw new Error('Element is not visible');
-  return boundingBox.width;
+  return (await getBoundingBoxOf(locator)).width;
+}
+
+/** The size of the browser's window, as far as the page is concerned. Every test has one: playwright.config.ts sets it. */
+export function getViewportSizeOf(page: Page) {
+  const viewportSize = page.viewportSize();
+  if (!viewportSize) {
+    throw new Error('The page of this test has no viewport size. playwright.config.ts gives one to every project: `use.viewport`.');
+  }
+  return viewportSize;
 }
 
 /**
@@ -176,8 +205,7 @@ export async function getWidthOf(locator: Locator) {
  * @param distanceInPixels how far to drag: to the right when positive, to the left when negative.
  */
 export async function dragResizeHandleBy(page: Page, distanceInPixels: number) {
-  const boundingBox = await resizeHandle(page).boundingBox();
-  if (!boundingBox) throw new Error('Resize handle is not visible');
+  const boundingBox = await getBoundingBoxOf(resizeHandle(page));
   const centerX = boundingBox.x + boundingBox.width / 2;
   const centerY = boundingBox.y + boundingBox.height / 2;
 

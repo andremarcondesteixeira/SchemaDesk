@@ -6,17 +6,18 @@
  * The few tests after the loop are about one situation each and run once.
  */
 import {
-  addTreeItem, addTreeItemButton, EMPTY_TREE_MESSAGE_BY_LAYER, expect, folderTreeElement, getAccessibleNamesOfTreeItems,
-  TREE_ITEM_KIND_LABELS_BY_LAYER, type Layer, layerTabPanel, layerTree, navigationPanel, newTreeItemNameError,
-  newTreeItemNameInput, rowOfTreeItem, selectLayer, test, treeItem, treeItems,
-} from './helpers';
+  addTreeItem, addTreeItemButton, AN_ENTRY_KIND_LABEL_BY_LAYER, EMPTY_TREE_MESSAGE_BY_LAYER, expect,
+  folderTreeElement, getAccessibleNamesOfTreeItems, getBoundingBoxOf, layerTabPanel, layerTree, navigationPanel,
+  newTreeItemNameError, newTreeItemNameInput, rowOfTreeItem, selectLayer, test, TREE_ITEM_KIND_LABELS_BY_LAYER,
+  treeItem, treeItems,
+} from './application-page';
 import type { Locator } from '@playwright/test';
 
 /** The entries shown inside an expanded folder: tree items, the name input row, or "Empty". */
 const directChildrenOfFolder = (folder: Locator) => folder.locator(':scope > ul[role="group"] > li');
 
 // Both layers share the same folder tree component, so they share the same behavior tests.
-for (const layer of ['Schema', 'Data'] as Layer[]) {
+for (const layer of ['Schema', 'Data'] as const) {
   test.describe(`${layer} folder tree`, () => {
     test.beforeEach(async ({ page }) => {
       await selectLayer(page, layer);
@@ -153,7 +154,7 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
     });
 
     test('names are sorted in natural order', async ({ page }) => {
-      const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+      const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
       await addTreeItem(page, layer, kind, 'Item 10');
       await addTreeItem(page, layer, kind, 'item 2');
       await addTreeItem(page, layer, kind, 'Item 1');
@@ -179,13 +180,13 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
       const folder = treeItem(page, layer, 'Box', 'Folder');
       await rowOfTreeItem(folder).click();
 
-      const folderRow = (await folder.locator('.folder-tree--row').boundingBox())!;
-      const empty = (await directChildrenOfFolder(folder).first().boundingBox())!;
+      const folderRow = await getBoundingBoxOf(folder.locator('.folder-tree--row'));
+      const empty = await getBoundingBoxOf(directChildrenOfFolder(folder).first());
       expect(empty.x).toBeGreaterThan(folderRow.x);
     });
 
     test('"Empty" disappears once the folder has a tree item', async ({ page }) => {
-      const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+      const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
       await addTreeItem(page, layer, 'Folder', 'Box');
       const folder = treeItem(page, layer, 'Box', 'Folder');
       await rowOfTreeItem(folder).click();
@@ -204,7 +205,7 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
     });
 
     test('a folder\'s children are a nested list, indented by its padding', async ({ page }) => {
-      const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+      const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
       await addTreeItem(page, layer, 'Folder', 'Box');
       await rowOfTreeItem(treeItem(page, layer, 'Box', 'Folder')).click();
       await addTreeItem(page, layer, kind, 'Inside');
@@ -223,12 +224,12 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
       await addTreeItem(page, layer, 'Folder', 'Inner');
 
       const getLeftEdgeOfFolderRow = async (name: string) =>
-        (await treeItem(page, layer, name, 'Folder').locator(':scope > .folder-tree--row').boundingBox())!.x;
-      const outer = await getLeftEdgeOfFolderRow('Outer');
-      const middle = await getLeftEdgeOfFolderRow('Middle');
-      const inner = await getLeftEdgeOfFolderRow('Inner');
-      expect(middle - outer).toBeGreaterThan(0);
-      expect(inner - middle).toBeCloseTo(middle - outer, 0);
+        (await getBoundingBoxOf(treeItem(page, layer, name, 'Folder').locator(':scope > .folder-tree--row'))).x;
+      const leftEdgeOfOuter = await getLeftEdgeOfFolderRow('Outer');
+      const leftEdgeOfMiddle = await getLeftEdgeOfFolderRow('Middle');
+      const leftEdgeOfInner = await getLeftEdgeOfFolderRow('Inner');
+      expect(leftEdgeOfMiddle - leftEdgeOfOuter).toBeGreaterThan(0);
+      expect(leftEdgeOfInner - leftEdgeOfMiddle).toBeCloseTo(leftEdgeOfMiddle - leftEdgeOfOuter, 0);
     });
 
     test('with nothing focused, new entries go to the root folder', async ({ page }) => {
@@ -238,7 +239,7 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
     });
 
     test('a new folder\'s input is the first entry inside the focused folder', async ({ page }) => {
-      const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+      const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
       await addTreeItem(page, layer, 'Folder', 'Box');
       const folder = treeItem(page, layer, 'Box', 'Folder');
       await rowOfTreeItem(folder).click();
@@ -251,7 +252,7 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
     });
 
     test('any other new entry\'s input comes right after the existing folders', async ({ page }) => {
-      const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+      const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
       await addTreeItem(page, layer, 'Folder', 'Box');
       const folder = treeItem(page, layer, 'Box', 'Folder');
       await rowOfTreeItem(folder).click();
@@ -264,7 +265,7 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
     });
 
     test('a non-folder input in the root also comes after the root folders', async ({ page }) => {
-      const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+      const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
       await addTreeItem(page, layer, 'Folder', 'Box');
       await addTreeItem(page, layer, kind, 'Loose item');
 
@@ -297,7 +298,7 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
     });
 
     test('with a non-folder tree item focused, new entries go to its folder', async ({ page }) => {
-      const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+      const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
       await addTreeItem(page, layer, 'Folder', 'Box');
       const folder = treeItem(page, layer, 'Box', 'Folder');
       await rowOfTreeItem(folder).click();
@@ -322,7 +323,7 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
       await addTreeItem(page, layer, 'Folder', 'Box');
       await rowOfTreeItem(treeItem(page, layer, 'Box', 'Folder')).click();
 
-      const container = (await folderTreeElement(page, layer).boundingBox())!;
+      const container = await getBoundingBoxOf(folderTreeElement(page, layer));
       await page.mouse.click(container.x + 50, container.y + container.height - 20);
       await addTreeItem(page, layer, 'Folder', 'Crate');
 
@@ -342,7 +343,7 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
     });
 
     test('clicking a tree item selects it', async ({ page }) => {
-      const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+      const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
       await addTreeItem(page, layer, kind, 'First');
       await addTreeItem(page, layer, kind, 'Second');
 
@@ -363,14 +364,14 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
     });
 
     test('only one tree item is reachable with Tab', async ({ page }) => {
-      const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+      const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
       await addTreeItem(page, layer, kind, 'First');
       await addTreeItem(page, layer, kind, 'Second');
       await expect(layerTree(page, layer).locator('[role="treeitem"][tabindex="0"]')).toHaveCount(1);
     });
 
     test('ArrowDown and ArrowUp move between tree items', async ({ page }) => {
-      const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+      const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
       await addTreeItem(page, layer, kind, 'First');
       await addTreeItem(page, layer, kind, 'Second');
       await treeItem(page, layer, 'First', kind).focus();
@@ -382,7 +383,7 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
     });
 
     test('Home and End move to the first and last tree item', async ({ page }) => {
-      const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+      const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
       // Tree items are sorted by name, so these display in this order
       await addTreeItem(page, layer, kind, 'Alpha');
       await addTreeItem(page, layer, kind, 'Beta');
@@ -409,7 +410,7 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
     });
 
     test('Enter and Space select the focused tree item', async ({ page }) => {
-      const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+      const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
       await addTreeItem(page, layer, kind, 'First');
       await addTreeItem(page, layer, kind, 'Second');
 
@@ -430,7 +431,7 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
     });
 
     test('visual: nested folders, an expanded empty folder and an input inside a folder', async ({ page }) => {
-      const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+      const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
       await addTreeItem(page, layer, 'Folder', 'Outer');
       await addTreeItem(page, layer, kind, 'Top-level item');
       await rowOfTreeItem(treeItem(page, layer, 'Outer', 'Folder')).click();
@@ -445,14 +446,13 @@ for (const layer of ['Schema', 'Data'] as Layer[]) {
     });
 
     test('lines nested entries up with their parent folder', async ({ page }) => {
-      const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+      const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
       await addTreeItem(page, layer, 'Folder', 'Outer');
       await rowOfTreeItem(treeItem(page, layer, 'Outer', 'Folder')).click();
       await addTreeItem(page, layer, 'Folder', 'Inner');
       await addTreeItem(page, layer, kind, 'Nested item');
       await rowOfTreeItem(treeItem(page, layer, 'Inner', 'Folder')).click(); // expands Inner, so its chevron points down
 
-      const getBoundingBoxOf = async (locator: Locator) => (await locator.boundingBox())!;
       const kindIconOf = (treeItemLocator: Locator) => rowOfTreeItem(treeItemLocator).locator('.folder-tree--icon');
       const outer = rowOfTreeItem(treeItem(page, layer, 'Outer', 'Folder'));
       const outerIcon = await getBoundingBoxOf(kindIconOf(treeItem(page, layer, 'Outer', 'Folder')));

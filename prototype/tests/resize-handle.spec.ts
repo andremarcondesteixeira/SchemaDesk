@@ -3,8 +3,9 @@
  * the panels within, and what it reports to assistive technology (the ARIA "window splitter" pattern).
  */
 import {
-  dragResizeHandleBy, expect, getWidthOf, mainPanel, navigationPanel, resizeHandle, selectLayer, test,
-} from './helpers';
+  dragResizeHandleBy, expect, getBoundingBoxOf, getWidthOf, mainPanel, navigationPanel, resizeHandle, selectLayer,
+  test,
+} from './application-page';
 
 // The same two numbers as in src/state/updates/panel-resize-updates.ts. They are written again here,
 // and not imported, because these tests look at the page from the outside (see tests/README.md).
@@ -41,7 +42,7 @@ test('dragging the handle left narrows the navigation panel', async ({ page }) =
 
 test('the handle can be grabbed slightly outside its visible dots', async ({ page }) => {
   const initialWidth = await getWidthOf(navigationPanel(page));
-  const boundingBox = (await resizeHandle(page).boundingBox())!;
+  const boundingBox = await getBoundingBoxOf(resizeHandle(page));
   const centerY = boundingBox.y + boundingBox.height / 2;
 
   await page.mouse.move(boundingBox.x - 3, centerY);
@@ -124,7 +125,7 @@ test('the handle says the least and the most it can be set to, in percent of the
 
 test('only the main mouse button drags the handle', async ({ page }) => {
   const initialWidth = await getWidthOf(navigationPanel(page));
-  const boundingBox = (await resizeHandle(page).boundingBox())!;
+  const boundingBox = await getBoundingBoxOf(resizeHandle(page));
   const centerY = boundingBox.y + boundingBox.height / 2;
 
   await page.mouse.move(boundingBox.x + boundingBox.width / 2, centerY);
@@ -175,7 +176,7 @@ test('the share reported to assistive technology follows the window', async ({ p
 
 test('visual: resize handle on hover', async ({ page }) => {
   await resizeHandle(page).hover();
-  const boundingBox = (await resizeHandle(page).boundingBox())!;
+  const boundingBox = await getBoundingBoxOf(resizeHandle(page));
   await expect(page).toHaveScreenshot('resize-handle-hover.png', {
     clip: { x: boundingBox.x - 20, y: boundingBox.y + boundingBox.height / 2 - 30, width: boundingBox.width + 40, height: 60 },
   });

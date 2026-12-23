@@ -2,7 +2,7 @@
  * The "Schema" and "Data" tabs of the navigation panel, in a real browser: selecting one with the mouse
  * and with the keyboard, and what each shows. They follow the ARIA "tabs" pattern, which these tests check.
  */
-import { expect, layerTab, layerTabPanel, navigationPanel, test } from './helpers';
+import { expect, layerTab, layerTabPanel, navigationPanel, test } from './application-page';
 
 test('the Schema layer is selected initially', async ({ page }) => {
   await expect(layerTab(page, 'Schema')).toHaveAttribute('aria-selected', 'true');
@@ -29,8 +29,9 @@ test('clicking a tab marks it as selected', async ({ page }) => {
 
 test('each tab is linked to the panel it controls', async ({ page }) => {
   for (const layer of ['Schema', 'Data'] as const) {
-    const panelId = await layerTab(page, layer).getAttribute('aria-controls');
-    await expect(layerTabPanel(page, layer)).toHaveAttribute('id', panelId!);
+    const idOfControlledPanel = await layerTab(page, layer).getAttribute('aria-controls');
+    expect(idOfControlledPanel, `what the ${layer} tab gives as the id of the panel it controls`).not.toBeNull();
+    await expect(layerTabPanel(page, layer)).toHaveAttribute('id', String(idOfControlledPanel));
   }
 });
 

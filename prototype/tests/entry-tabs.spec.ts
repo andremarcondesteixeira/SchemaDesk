@@ -4,9 +4,9 @@
  * and the tree highlights the entry of the selected tab.
  */
 import {
-  addTreeItem, addTreeItemButton, EMPTY_TREE_MESSAGE_BY_LAYER, entryTab, entryTabs, expect, folderTreeElement,
-  TREE_ITEM_KIND_LABELS_BY_LAYER, type Layer, mainPanel, rowOfTreeItem, selectLayer, test, treeItem,
-} from './helpers';
+  addTreeItem, addTreeItemButton, AN_ENTRY_KIND_LABEL_BY_LAYER, EMPTY_TREE_MESSAGE_BY_LAYER, entryTab, entryTabs,
+  expect, folderTreeElement, getBoundingBoxOf, type Layer, mainPanel, rowOfTreeItem, selectLayer, test, treeItem,
+} from './application-page';
 import type { Locator, Page } from '@playwright/test';
 
 const LAYERS: Layer[] = ['Schema', 'Data'];
@@ -18,7 +18,7 @@ test('the main panel shows no tabs until an entry is opened', async ({ page }) =
 
 for (const layer of LAYERS) {
   test.describe(`${layer} layer`, () => {
-    const kind = TREE_ITEM_KIND_LABELS_BY_LAYER[layer].find((kindLabel) => kindLabel !== 'Folder')!;
+    const kind = AN_ENTRY_KIND_LABEL_BY_LAYER[layer];
 
     test('a new entry is created unsaved and opens in a selected tab', async ({ page }) => {
       await addTreeItem(page, layer, kind, 'First');
@@ -179,12 +179,25 @@ test.describe('closing a tab', () => {
   });
 
   test('the close button is the rightmost part of the tab, after the unsaved dot', async ({ page }) => {
-    const chip = entryTab(page, 'Status', 'Enumeration').locator('..');
-    const dot = (await entryTab(page, 'Status', 'Enumeration').locator('.unsaved-changes-indicator').boundingBox())!;
-    const close = (await closeButtonOfEntryTab(page, 'Status', 'Enumeration').boundingBox())!;
-    const chipBox = (await chip.boundingBox())!;
-    expect(close.x).toBeGreaterThan(dot.x + dot.width);
-    expect(chipBox.x + chipBox.width - (close.x + close.width)).toBeLessThanOrEqual(5); // only the chip's padding and border
+    const tabWithCloseButton = entryTab(page, 'Status', 'Enumeration').locator('..');
+    const unsavedDotBox = await getBoundingBoxOf(entryTab(page, 'Status', 'Enumeration').locator('.unsaved-changes-indicator'));
+    const closeButtonBox = await getBoundingBoxOf(closeButtonOfEntryTab(page, 'Status', 'Enumeration'));
+    const tabWithCloseButtonBox = await getBoundingBoxOf(tabWithCloseButton);
+    expect(closeButtonBox.x).toBeGreaterThan(unsavedDotBox.x + unsavedDotBox.width);
+    // Between the right edges of the two, only the padding and the border of the element around them
+    expect(tabWithCloseButtonBox.x + tabWithCloseButtonBox.width - (closeButtonBox.x + closeButtonBox.width)).toBeLessThanOrEqual(5);
+  });
+
+  test('the close button is large enough to be pressed: 24 pixels each way', async ({ page }) => {
+    const closeButtonBox = await getBoundingBoxOf(closeButtonOfEntryTab(page, 'Status', 'Enumeration'));
+    expect(closeButtonBox.width).toBeGreaterThanOrEqual(24);
+    expect(closeButtonBox.height).toBeGreaterThanOrEqual(24);
+  });
+
+  test('the close button of an entry that was never saved says that the entry is removed with its tab', async ({ page }) => {
+    const closeButton = closeButtonOfEntryTab(page, 'Status', 'Enumeration');
+    await expect(closeButton).toHaveAccessibleName('Close Status, Enumeration, unsaved, and remove it: it was never saved');
+    await expect(closeButton).toHaveAttribute('title', 'Close and remove: it was never saved (Delete)');
   });
 
   test("closing a new entry's tab removes the tab and the entry", async ({ page }) => {
@@ -226,8 +239,13 @@ test.describe('closing a tab', () => {
   });
 
   test('closing every tab brings back the empty panel and clears the tree highlight', async ({ page }) => {
-    for (const [name, kind] of [['Order', 'Composite'], ['Status', 'Enumeration'], ['Total', 'Composite']]) {
-      await closeButtonOfEntryTab(page, name!, kind!).click();
+    const entriesWithTab = [
+      { name: 'Order', kindLabel: 'Composite' },
+      { name: 'Status', kindLabel: 'Enumeration' },
+      { name: 'Total', kindLabel: 'Composite' },
+    ];
+    for (const { name, kindLabel } of entriesWithTab) {
+      await closeButtonOfEntryTab(page, name, kindLabel).click();
     }
     await expect(entryTabs(page)).toHaveCount(0);
     await expect(mainPanel(page)).toHaveText('No entry open.');
@@ -290,14 +308,14 @@ test('the Tab key moves from an entry tab into its panel', async ({ page }) => {
 
 test('tabs are only as wide as their content, not the whole header', async ({ page }) => {
   await addTreeItem(page, 'Schema', 'Composite', 'Order');
-  const header = (await mainPanel(page).getByRole('tablist').boundingBox())!;
-  const tab = (await entryTab(page, 'Order', 'Composite').boundingBox())!;
+  const header = await getBoundingBoxOf(mainPanel(page).getByRole('tablist'));
+  const tab = await getBoundingBoxOf(entryTab(page, 'Order', 'Composite'));
   expect(tab.width).toBeLessThan(header.width / 4);
 });
 
 test('a long name is cut short instead of widening its tab past the limit', async ({ page }) => {
   await addTreeItem(page, 'Schema', 'Composite', 'A very long composite name that would not fit in a tab');
-  const tab = (await entryTabs(page).first().boundingBox())!;
+  const tab = await getBoundingBoxOf(entryTabs(page).first());
   expect(tab.width).toBeLessThanOrEqual(16 * 16); // max-width: 16rem
 });
 

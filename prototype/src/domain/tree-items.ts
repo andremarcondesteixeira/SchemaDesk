@@ -216,8 +216,10 @@ export function getAccessibleTreeItemName(treeItem: TreeItem): string {
  * folder has no name of its own: it is called by the name of its tree's layer (see `ROOT_FOLDER`).
  *
  * So this is one of the two, and not any text: nothing else is the name of a folder.
+ *
+ * Not exported: no other file names this type. The callers of `getFolderName` put the name into a sentence.
  */
-export type FolderName = TreeItemName | Layer;
+type FolderName = TreeItemName | Layer;
 
 /**
  * What a folder of a tree is called: its own name, or for the root folder the name of the tree's layer,
@@ -524,7 +526,7 @@ export function removeTreeItemAndItsContents(treeItemsById: TreeItemsById, remov
  * What comes of asking for a tree item to be moved into a folder: the tree items with the item moved,
  * or the reason why the move is refused, in which case no tree was made.
  */
-export type TreeItemMoveResult =
+type TreeItemMoveResult =
     | { readonly outcome: 'moved'; readonly treeItemsById: TreeItemsById }
     | { readonly outcome: 'refused'; readonly reason: ReasonTreeItemCannotMove };
 
@@ -612,10 +614,10 @@ export function isEntryRemovedWhenItsTabCloses(entry: Entry): boolean {
 }
 
 /** What became of an entry when what was not saved in it was thrown away. */
-export type EntryAfterItsUnsavedChangesWereDiscarded = 'removed-from-tree' | 'still-in-tree';
+type EntryAfterItsUnsavedChangesWereDiscarded = 'removed-from-tree' | 'still-in-tree';
 
 /** What comes of throwing away what was not saved in an entry: the tree items afterwards, and what became of the entry. */
-export interface UnsavedChangesDiscardResult {
+interface UnsavedChangesDiscardResult {
     readonly treeItemsById: TreeItemsById;
     /** Whoever asked is told, so that it does not have to look in the tree to find out what the rule decided. */
     readonly entryAfterwards: EntryAfterItsUnsavedChangesWereDiscarded;

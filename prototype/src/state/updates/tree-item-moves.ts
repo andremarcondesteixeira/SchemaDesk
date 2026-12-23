@@ -25,7 +25,7 @@ import { changeTreeState } from './tree-state-changes';
  * What comes of asking for a tree item to be moved into a folder: the state after the move,
  * or the reason why the domain refused the move, in which case no state was made.
  */
-export type TreeItemMoveIntoFolderResult =
+type TreeItemMoveIntoFolderResult =
     | { readonly outcome: 'moved'; readonly stateAfterMove: ApplicationState }
     | { readonly outcome: 'refused'; readonly reason: ReasonTreeItemCannotMove };
 

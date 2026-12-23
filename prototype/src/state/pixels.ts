@@ -30,8 +30,10 @@ export type PixelPosition = number & { readonly [A_HORIZONTAL_POSITION_IN_PIXELS
 /**
  * How large a part is, counted in hundredths of the whole it is a part of: 33 for a third, 100 for all of it.
  * A whole number. Only `getPercentageOfPixelWidth` makes one.
+ *
+ * Not exported: no other file names this type. The one file that gets a percentage turns it into text at once.
  */
-export type Percentage = number & { readonly [A_PERCENTAGE]: true };
+type Percentage = number & { readonly [A_PERCENTAGE]: true };
 
 /** Says that a number is a width in pixels. */
 export function toPixelWidth(numberOfPixels: number): PixelWidth {

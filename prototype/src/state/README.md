@@ -95,6 +95,10 @@ has a "not known" case to handle.
 The state holds two kinds of number of pixels, and a plain `number` would let one be passed where the
 other is expected: the position of the pointer given as the width of a panel. So each has its own type.
 
+A third type, `Percentage`, is the share that one width is of another: 33 for a third. It is not a
+number of pixels, and it is not assignable to one. Only `getPercentageOfPixelWidth` makes one, and the
+type is not exported, because no other file needs to name it.
+
 | Export | What it is |
 | --- | --- |
 | `PixelWidth` | How wide something is on screen. |
@@ -104,13 +108,13 @@ other is expected: the position of the pointer given as the width of a panel. So
 | `subtractPixelWidths(width, widthToTakeAway)` | The width that is left. Below zero when there is more to take away than there is. |
 | `getWidthAfterPointerMoved(widthAtStart, pointerPositionAtStart, pointerPositionNow)` | The width at the start of a drag, made as much wider or narrower as the pointer has moved. |
 | `limitPixelWidth(width, narrowestAllowed, widestAllowed)` | The width, brought back within the two limits. The narrowest allowed wins when the two can't both be kept. |
-| `Percentage` | How large a part is, in hundredths of its whole: 33 for a third. Not a number of pixels, and not assignable to one. |
 | `getPercentageOfPixelWidth(partWidth, wholeWidth)` | How many percent of the whole the part is, as a whole number: a `Percentage`. It becomes text only where the resize handle's view writes it into an ARIA attribute. |
 
-At run time both are plain numbers. Arithmetic on them gives back a plain `number`, which says nothing
-about what was computed. So the arithmetic that the application needs is done in this file, by functions
-that take widths and positions and return a width: no other file holds a number of pixels that the
-compiler knows nothing about. Tested in `pixels.test.ts`.
+At run time all three are plain numbers. Arithmetic on them gives back a plain `number`, which says
+nothing about what was computed. So the arithmetic that the application needs is done in this file, by
+functions that take widths and positions and return a width, or a `Percentage` for the share that one
+width is of another: no other file holds a number that the compiler knows nothing about. Tested in
+`pixels.test.ts`.
 
 ---
 

@@ -1,0 +1,20 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/quality-check-after-commit/announce-commit-awaiting-quality-check.mjs"
+            ],
+            "timeout": 10,
+            "statusMessage": "Checking whether a commit awaits its Quality Check"
+          }
+        ]
+      }
+    ]
+  }
+}

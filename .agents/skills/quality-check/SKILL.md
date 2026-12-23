@@ -97,6 +97,10 @@ Rules for starting them:
   a commit. Only the reviewer of principle 27 runs the automated tests. If all
   27 ran them, 27 test runs would compete for the same machine and for the same
   files.
+- **In Claude Code, as the `quality-check-reviewer` agent.** It is defined in
+  `.claude/agents/quality-check-reviewer.md`, runs on a cheaper model than the
+  coordinator, and has no tool that edits files. In any other tool, use
+  whatever it offers for delegated work.
 
 ### The message for a reviewer
 

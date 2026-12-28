@@ -47,3 +47,7 @@ The reading, with its guard against a late answer, is written twice, which WET p
 ## Green
 
 2026-12-28: after the reading was written out in each view and the shared one deleted, both passed, with every suite, coverage 100 %.
+
+## Notes
+
+2026-12-28: Undone by QC22: the owner rephrased WET the same day (a responsibility is never duplicated), and the reading written out in each view was one responsibility in two places. Its tests stay, in each view.

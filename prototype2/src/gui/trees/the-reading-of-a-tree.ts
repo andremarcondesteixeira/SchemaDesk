@@ -1,0 +1,55 @@
+/**
+ * The reading of a tree from storage, as a view sees it: being read, then read or not read (ST-9).
+ * It is the same for both trees, so it has one place, and is never written for a layer (D-4).
+ */
+import { useEffect, useState } from 'react';
+
+/**
+ * Where the reading of a tree is: still being read; read; or not read, because storage failed,
+ * with the reason storage gave, or `undefined` when it gave none.
+ */
+export type TheReadingOfATree =
+    | { readonly stage: 'being read' }
+    | { readonly stage: 'read' }
+    | { readonly stage: 'not read'; readonly reasonStorageGave: string | undefined };
+
+/**
+ * Reads a tree when the component that calls it is first drawn, and gives where the reading is.
+ * A tree holds no tree item yet, so what the reading gives is not kept.
+ *
+ * @param readTheTree The operation of storage that reads the tree. Another operation reads the
+ *     tree again, and the reading of the earlier one is then no longer wanted: what it gives is
+ *     not shown.
+ * @param nameOfTheTreeInTheLog The tree, as the log names it when the reading fails, such as
+ *     "The Schema tree".
+ * @returns Where the reading is. When storage fails, the whole failure is logged on the console,
+ *     for the developer, and the reason given to the view is the message of the Error storage
+ *     failed with: storage is asked to fail with an Error, but a promise can fail with anything,
+ *     and from anything else no reason is taken.
+ */
+export function useTheReadingOfATree(readTheTree: () => Promise<unknown>, nameOfTheTreeInTheLog: string): TheReadingOfATree {
+    const [readingOfTheTree, setReadingOfTheTree] = useState<TheReadingOfATree>({ stage: 'being read' });
+    useEffect(() => {
+        // Once the operation changes, or the view is gone, this reading is no longer wanted: what
+        // it gives late must not replace what the reading that came after it gave
+        let theReadingIsStillWanted = true;
+        const showIfTheReadingIsStillWanted = (whereTheReadingEnded: TheReadingOfATree): void => {
+            if (theReadingIsStillWanted) {
+                setReadingOfTheTree(whereTheReadingEnded);
+            }
+        };
+        readTheTree().then(
+            () => showIfTheReadingIsStillWanted({ stage: 'read' }),
+            (failure: unknown) => {
+                // The whole failure, its cause included, is kept for the developer, since the user
+                // is shown only its message
+                console.error(`${nameOfTheTreeInTheLog} could not be read from storage:`, failure);
+                showIfTheReadingIsStillWanted({ stage: 'not read', reasonStorageGave: failure instanceof Error ? failure.message : undefined });
+            },
+        );
+        return () => {
+            theReadingIsStillWanted = false;
+        };
+    }, [readTheTree, nameOfTheTreeInTheLog]);
+    return readingOfTheTree;
+}

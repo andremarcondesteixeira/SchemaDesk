@@ -3,7 +3,7 @@ code: QC25
 title: 'The name of a tree in the log is part of that tree''s words, not loose text'
 kind: change
 test-level: none
-status: todo
+status: done
 requirements: []
 ---
 
@@ -31,5 +31,9 @@ The reviewer proposed a union of the two names; a type that names both layers' t
 
 ## Definition of Done
 
-- [ ] No function takes the name of a tree as a loose string.
-- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+- [x] No function takes the name of a tree as a loose string.
+- [x] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+
+## Notes
+
+2026-12-28: a pure refactoring, done with QC24 and QC25 together, after QC26 had moved the views from storage to the core. `src/gui/trees/tree-view.tsx` holds the view of a tree: the stages, their messages, and the reading, which was `the-reading-of-a-tree.ts`. Each layer's view gives its operation and a `TheWordsOfATree` record, a constant of its module. The reading depends on the name of the tree in the log, not on the whole record, so that a record made anew with the same words does not read the tree again. The tests of each view were unchanged, and cover every stage through it. Type check, linter and stylelint passed; Vitest suite passed (42 tests), coverage 100%; Playwright suite passed (15 tests).

@@ -6,15 +6,17 @@ it is first drawn, and says where the reading is (ST-9): loading, then the
 tree, or that it could not be read, and why when a reason is given; the whole
 failure is logged on the console, for the developer. A reading no longer
 wanted, because the operations changed or the view is gone, shows nothing of
-what it gives. The two views read their trees in the same way, so the reading
-has one place: a responsibility is never written twice (principle 15). A tree
+what it gives. The two views read and show their trees in the same way, so that
+has one place, the view of a tree, which each layer's view gives its own words,
+all in one record, and its own operation: a responsibility is never written
+twice (principle 15). A tree
 holds no tree item yet, so a tree that was read says that it has nothing yet
 (G-35). Their look is in [`../../../styles/trees.css`](../../../styles/trees.css).
 
 | File | What it holds |
 | --- | --- |
-| `the-reading-of-a-tree.ts` | The reading of a tree through the core, the same for both trees, never written for a layer (D-4): being read, read, or not read with the reason given, the failure logged whole, and a reading no longer wanted dropped. |
-| `schema-tree-view.tsx` | The view of the Schema tree, with its own words. |
+| `tree-view.tsx` | The view of a tree, the same for both trees, never written for a layer (D-4): it reads the tree through the operation it is given, and says, in the words of the tree it is given, that it is being read, that it was read, or that it was not read and why; the failure is logged whole, and a reading no longer wanted is dropped. Its behavior is tested through each layer's view. |
+| `schema-tree-view.tsx` | The view of the Schema tree: the view of a tree, with the words of the Schema tree. |
 | `schema-tree-view.test.tsx` | Its unit tests: loading, empty, not read with and without a reason, the failure logged, and a reading no longer wanted. |
-| `data-tree-view.tsx` | The view of the Data tree, with its own words. |
+| `data-tree-view.tsx` | The view of the Data tree: the view of a tree, with the words of the Data tree. |
 | `data-tree-view.test.tsx` | Its unit tests: loading, empty, not read with and without a reason, the failure logged, and a reading no longer wanted. |

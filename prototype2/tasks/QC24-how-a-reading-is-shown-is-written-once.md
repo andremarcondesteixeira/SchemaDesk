@@ -3,7 +3,7 @@ code: QC24
 title: 'How a reading of a tree is shown is written once, for both trees'
 kind: change
 test-level: none
-status: todo
+status: done
 requirements: []
 ---
 
@@ -31,5 +31,9 @@ The words of a tree are a record of its own, given as data, never a layer (D-2):
 
 ## Definition of Done
 
-- [ ] One component holds the stages and their messages; each view gives its words and its storage.
-- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+- [x] One component holds the stages and their messages; each view gives its words and its storage.
+- [x] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+
+## Notes
+
+2026-12-28: a pure refactoring, done with QC24 and QC25 together, after QC26 had moved the views from storage to the core. `src/gui/trees/tree-view.tsx` holds the view of a tree: the stages, their messages, and the reading, which was `the-reading-of-a-tree.ts`. Each layer's view gives its operation and a `TheWordsOfATree` record, a constant of its module. The reading depends on the name of the tree in the log, not on the whole record, so that a record made anew with the same words does not read the tree again. The tests of each view were unchanged, and cover every stage through it. Type check, linter and stylelint passed; Vitest suite passed (42 tests), coverage 100%; Playwright suite passed (15 tests).

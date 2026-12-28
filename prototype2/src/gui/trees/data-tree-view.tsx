@@ -1,32 +1,25 @@
 /**
- * The view of the Data tree, in the panel of the Data layer.
+ * The view of the Data tree, in the panel of the Data layer: the view of a tree, given the
+ * operation of the core that reads the Data tree, and the words of the Data tree.
  */
 import type { ReactElement } from 'react';
 import type { DataTreeOperations } from '../../core/data-layer/data-tree-operations';
-import { useTheReadingOfATree } from './the-reading-of-a-tree';
+import { TreeView, type TheWordsOfATree } from './tree-view';
 
 /**
- * The Data tree, read through the core when the view is first drawn (ST-9). Until the tree is
- * read, it says that the tree is loading; if it cannot be read, it says so, and why when a reason
- * is given.
+ * The Data tree, read through the core when the view is first drawn (ST-9), and shown in its own
+ * words.
  *
  * @param props.dataTreeOperations The operations of the core that the Data tree is read with.
  */
 export function DataTreeView(props: { readonly dataTreeOperations: DataTreeOperations }): ReactElement {
-    const readingOfTheDataTree = useTheReadingOfATree(props.dataTreeOperations.readTheDataTree, 'The Data tree');
-    switch (readingOfTheDataTree.stage) {
-        case 'being read':
-            return <p className="tree-message">Loading the data items…</p>;
-        case 'read':
-            // The tree can hold no tree item yet, so a tree that was read is an empty one
-            return <p className="tree-message">No data items yet.</p>;
-        case 'not read':
-            return (
-                <p className="tree-message">
-                    {readingOfTheDataTree.reasonItCouldNotBeRead === undefined
-                        ? 'The data items could not be read.'
-                        : `The data items could not be read. ${readingOfTheDataTree.reasonItCouldNotBeRead}`}
-                </p>
-            );
-    }
+    return <TreeView readTheTree={props.dataTreeOperations.readTheDataTree} wordsOfTheTree={THE_WORDS_OF_THE_DATA_TREE} />;
 }
+
+/** What the view says about the Data tree (ST-9, G-35). */
+const THE_WORDS_OF_THE_DATA_TREE: TheWordsOfATree = {
+    nameOfTheTreeInTheLog: 'The Data tree',
+    whileItIsBeingRead: 'Loading the data items…',
+    onceItIsReadAndEmpty: 'No data items yet.',
+    whenItCouldNotBeRead: 'The data items could not be read.',
+};

@@ -20,7 +20,7 @@ test('reading the Data tree gives the Ok with the tree that its repository gives
 });
 
 test('when its repository cannot read the Data tree, reading it gives the Err that the repository gives', async () => {
-    const errOfTheRepository = err({ whichTree: 'the Data tree', reasonItCouldNotBeRead: some('The disk is full.') } as const);
+    const errOfTheRepository = err({ whichTree: 'the Data tree', reasonItCouldNotBeRead: some({ inWordsTheUserCanRead: 'The disk is full.' }) } as const);
 
     const reading = createTheDataTreeOperations({ readTheWholeDataTree: async () => errOfTheRepository }).readTheDataTree();
 

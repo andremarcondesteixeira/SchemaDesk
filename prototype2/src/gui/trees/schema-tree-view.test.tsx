@@ -24,7 +24,7 @@ test('while the Schema tree is being read, it says that it is loading', () => {
 });
 
 test('when the reading of the Schema tree gives an error with a reason, it says that the tree could not be read, and why', async () => {
-    render(<SchemaTreeView schemaTreeOperations={{ readTheSchemaTree: async () => err({ whichTree: 'the Schema tree', reasonItCouldNotBeRead: some('The disk is full.') }) }} />);
+    render(<SchemaTreeView schemaTreeOperations={{ readTheSchemaTree: async () => err({ whichTree: 'the Schema tree', reasonItCouldNotBeRead: some({ inWordsTheUserCanRead: 'The disk is full.' }) }) }} />);
 
     expect(await screen.findByText('The schema items could not be read. The disk is full.')).toBeDefined();
 });
@@ -44,14 +44,14 @@ test('given other operations, an error of the earlier ones, answered late, does 
 
     rerender(<SchemaTreeView schemaTreeOperations={{ readTheSchemaTree: async () => ok(THE_EMPTY_SCHEMA_TREE) }} />);
     expect(await screen.findByText('No schema items yet.')).toBeDefined();
-    await act(async () => giveTheEarlierReading(err({ whichTree: 'the Schema tree', reasonItCouldNotBeRead: some('The earlier reading is no longer wanted.') })));
+    await act(async () => giveTheEarlierReading(err({ whichTree: 'the Schema tree', reasonItCouldNotBeRead: some({ inWordsTheUserCanRead: 'The earlier reading is no longer wanted.' }) })));
 
     expect(screen.getByText('No schema items yet.')).toBeDefined();
 });
 
 test('when the reading of the Schema tree gives an error, the error is logged for the developer, with the tree it is about', async () => {
     const logOfErrors = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const errorReadingTheSchemaTree: ErrorReadingTheSchemaTree = { whichTree: 'the Schema tree', reasonItCouldNotBeRead: some('The disk is full.') };
+    const errorReadingTheSchemaTree: ErrorReadingTheSchemaTree = { whichTree: 'the Schema tree', reasonItCouldNotBeRead: some({ inWordsTheUserCanRead: 'The disk is full.' }) };
 
     render(<SchemaTreeView schemaTreeOperations={{ readTheSchemaTree: async () => err(errorReadingTheSchemaTree) }} />);
     await screen.findByText(/^The schema items could not be read\./);

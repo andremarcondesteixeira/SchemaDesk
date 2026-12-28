@@ -13,6 +13,7 @@
  */
 import { useEffect, useState, type ReactElement } from 'react';
 import { none, some, type Option } from '../../core/option';
+import type { ReasonATreeCouldNotBeRead } from '../../core/reason-a-tree-could-not-be-read';
 import type { Result } from '../../core/result';
 
 /**
@@ -36,7 +37,7 @@ export function TreeView(props: { readonly readTheTree: () => Promise<Result<unk
             return (
                 <p className="tree-message">
                     {readingOfTheTree.reasonItCouldNotBeRead.match({
-                        some: (reason) => `${textShownToTheUser} ${reason}`,
+                        some: (reason) => `${textShownToTheUser} ${reason.inWordsTheUserCanRead}`,
                         none: () => textShownToTheUser,
                     })}
                 </p>
@@ -50,7 +51,7 @@ export function TreeView(props: { readonly readTheTree: () => Promise<Result<unk
  * which it shows. The error reading each tree is one, so that the view is written for no layer
  * (D-4).
  */
-type ErrorReadingATree = { readonly reasonItCouldNotBeRead: Option<string> };
+type ErrorReadingATree = { readonly reasonItCouldNotBeRead: Option<ReasonATreeCouldNotBeRead> };
 
 /**
  * What the view of a tree says about its tree, all in one record, given by the view of each layer.
@@ -129,4 +130,4 @@ function useTheReadingOfATree(readTheTree: () => Promise<Result<unknown, ErrorRe
 type TheReadingOfATree =
     | { readonly stage: 'being read' }
     | { readonly stage: 'read' }
-    | { readonly stage: 'not read'; readonly reasonItCouldNotBeRead: Option<string> };
+    | { readonly stage: 'not read'; readonly reasonItCouldNotBeRead: Option<ReasonATreeCouldNotBeRead> };

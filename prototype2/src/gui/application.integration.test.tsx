@@ -49,7 +49,7 @@ test('until the trees have been read, each layer panel says that its tree is loa
 
 test('when the reading of a tree resolves to an error, that layer panel says that its tree could not be read, and why, and the other panel shows its tree', async () => {
     const schemaTreeOperations: SchemaTreeOperations = {
-        readTheSchemaTree: async () => err({ whichTree: 'the Schema tree', reasonItCouldNotBeRead: some('The disk is full.') }),
+        readTheSchemaTree: async () => err({ whichTree: 'the Schema tree', reasonItCouldNotBeRead: some({ inWordsTheUserCanRead: 'The disk is full.' }) }),
     };
 
     render(<Application schemaTreeOperations={schemaTreeOperations} dataTreeOperations={{ readTheDataTree: async () => ok(THE_EMPTY_DATA_TREE) }} />);

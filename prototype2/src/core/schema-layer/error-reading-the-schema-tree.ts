@@ -3,6 +3,7 @@
  * holds, when the tree could not be read. The Data tree has its own (D-1).
  */
 import type { Option } from '../option';
+import type { ReasonATreeCouldNotBeRead } from '../reason-a-tree-could-not-be-read';
 
 /**
  * The error reading the Schema tree: the reason it could not be read, if the repository gives one,
@@ -15,5 +16,5 @@ export type ErrorReadingTheSchemaTree = {
      */
     readonly whichTree: 'the Schema tree';
     /** Why the tree could not be read, in words the user can read, if the repository says why. */
-    readonly reasonItCouldNotBeRead: Option<string>;
+    readonly reasonItCouldNotBeRead: Option<ReasonATreeCouldNotBeRead>;
 };

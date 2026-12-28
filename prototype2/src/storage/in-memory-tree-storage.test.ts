@@ -15,6 +15,6 @@ async function whatItGivesAtOnce<Value>(promise: Promise<Value>): Promise<Value 
 test('a new in-memory storage gives both trees empty, at once', async () => {
     const inMemoryTreeStorage = createAnInMemoryTreeStorage();
 
-    expect(await whatItGivesAtOnce(inMemoryTreeStorage.readTheSchemaTree())).toEqual(THE_EMPTY_SCHEMA_TREE);
-    expect(await whatItGivesAtOnce(inMemoryTreeStorage.readTheDataTree())).toEqual(THE_EMPTY_DATA_TREE);
+    expect(await whatItGivesAtOnce(inMemoryTreeStorage.readTheKeptSchemaTree())).toEqual(THE_EMPTY_SCHEMA_TREE);
+    expect(await whatItGivesAtOnce(inMemoryTreeStorage.readTheKeptDataTree())).toEqual(THE_EMPTY_DATA_TREE);
 });

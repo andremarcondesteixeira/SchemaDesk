@@ -2,18 +2,18 @@
  * The view of the Schema tree, in the panel of the Schema layer.
  */
 import type { ReactElement } from 'react';
-import type { SchemaTreeStorage } from '../../storage/tree-storage';
+import type { SchemaTreeOperations } from '../../core/schema-layer/schema-tree-operations';
 import { useTheReadingOfATree } from './the-reading-of-a-tree';
 
 /**
- * The Schema tree, read from storage when the view is first drawn (ST-9). Until storage answers, it
- * says that the tree is loading; if storage fails, it says that the tree could not be read, and why
- * when storage says why.
+ * The Schema tree, read through the core when the view is first drawn (ST-9). Until the tree is
+ * read, it says that the tree is loading; if it cannot be read, it says so, and why when a reason
+ * is given.
  *
- * @param props.schemaTreeStorage The storage the Schema tree is read from.
+ * @param props.schemaTreeOperations The operations of the core that the Schema tree is read with.
  */
-export function SchemaTreeView(props: { readonly schemaTreeStorage: SchemaTreeStorage }): ReactElement {
-    const readingOfTheSchemaTree = useTheReadingOfATree(props.schemaTreeStorage.readTheSchemaTree, 'The Schema tree');
+export function SchemaTreeView(props: { readonly schemaTreeOperations: SchemaTreeOperations }): ReactElement {
+    const readingOfTheSchemaTree = useTheReadingOfATree(props.schemaTreeOperations.readTheSchemaTree, 'The Schema tree');
     switch (readingOfTheSchemaTree.stage) {
         case 'being read':
             return <p className="tree-message">Loading the schema items…</p>;
@@ -23,9 +23,9 @@ export function SchemaTreeView(props: { readonly schemaTreeStorage: SchemaTreeSt
         case 'not read':
             return (
                 <p className="tree-message">
-                    {readingOfTheSchemaTree.reasonStorageGave === undefined
+                    {readingOfTheSchemaTree.reasonItCouldNotBeRead === undefined
                         ? 'The schema items could not be read.'
-                        : `The schema items could not be read. ${readingOfTheSchemaTree.reasonStorageGave}`}
+                        : `The schema items could not be read. ${readingOfTheSchemaTree.reasonItCouldNotBeRead}`}
                 </p>
             );
     }

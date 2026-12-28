@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
-import type { TreeStorage } from '../storage/tree-storage';
+import type { DataTreeOperations } from '../core/data-layer/data-tree-operations';
+import type { SchemaTreeOperations } from '../core/schema-layer/schema-tree-operations';
 import { LayerTabs } from './layer-tabs/layer-tabs';
 import { DataTreeView } from './trees/data-tree-view';
 import { SchemaTreeView } from './trees/schema-tree-view';
@@ -7,18 +8,19 @@ import { SchemaTreeView } from './trees/schema-tree-view';
 /**
  * The whole page: the navigation panel, the resize handle and the main panel, as the three
  * columns of one grid (G-1). The grid itself is in `styles/layout.css`. The navigation panel holds the
- * layer tabs (G-10), with the tree of each layer in its panel, read from the storage the
- * application is given.
+ * layer tabs (G-10), with the tree of each layer in its panel, read through the operations of the
+ * core that the application is given (A-3).
  *
- * @param props.treeStorage The storage that keeps the trees, which the application is given (A-3).
+ * @param props.schemaTreeOperations The operations of the core for the Schema tree.
+ * @param props.dataTreeOperations The operations of the core for the Data tree.
  */
-export function Application(props: { readonly treeStorage: TreeStorage }): ReactElement {
+export function Application(props: { readonly schemaTreeOperations: SchemaTreeOperations; readonly dataTreeOperations: DataTreeOperations }): ReactElement {
     return (
         <div className="application">
             <nav className="navigation-panel">
                 <LayerTabs
-                    contentOfTheSchemaPanel={<SchemaTreeView schemaTreeStorage={props.treeStorage} />}
-                    contentOfTheDataPanel={<DataTreeView dataTreeStorage={props.treeStorage} />}
+                    contentOfTheSchemaPanel={<SchemaTreeView schemaTreeOperations={props.schemaTreeOperations} />}
+                    contentOfTheDataPanel={<DataTreeView dataTreeOperations={props.dataTreeOperations} />}
                 />
             </nav>
             {/* The handle does nothing yet: it cannot be dragged, and has no keys (G-70, G-71) */}

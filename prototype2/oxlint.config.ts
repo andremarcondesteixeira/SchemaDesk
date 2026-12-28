@@ -60,7 +60,7 @@ export default defineConfig({
             rules: {
                 'no-restricted-imports': ['error', {
                     patterns: [
-                        { group: ['**/in-memory-*'], message: 'Only src/main.tsx creates the in-memory storage; the GUI receives the storage interface (A-3, A-4).' },
+                        { group: ['**/storage', '**/storage/**', '**/in-memory-*'], message: 'gui/ imports core/ only: it talks to the core, and is given what the core offers (A-3).' },
                         ENTRY_POINT_IS_IMPORTED_BY_NOTHING,
                     ],
                 }],

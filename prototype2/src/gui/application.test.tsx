@@ -3,17 +3,16 @@
  */
 import { render, screen } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import type { TreeStorage } from '../storage/tree-storage';
+import type { DataTreeOperations } from '../core/data-layer/data-tree-operations';
+import type { SchemaTreeOperations } from '../core/schema-layer/schema-tree-operations';
 import { Application } from './application';
 
-/** A storage that never answers: these tests look at the panels, not at the trees in them. */
-const A_TREE_STORAGE_THAT_NEVER_ANSWERS: TreeStorage = {
-    readTheSchemaTree: () => new Promise(() => {}),
-    readTheDataTree: () => new Promise(() => {}),
-};
+/** Operations that never answer: these tests look at the panels, not at the trees in them. */
+const SCHEMA_TREE_OPERATIONS_THAT_NEVER_ANSWER: SchemaTreeOperations = { readTheSchemaTree: () => new Promise(() => {}) };
+const DATA_TREE_OPERATIONS_THAT_NEVER_ANSWER: DataTreeOperations = { readTheDataTree: () => new Promise(() => {}) };
 
 test('the application renders a navigation panel and a main panel', () => {
-    render(<Application treeStorage={A_TREE_STORAGE_THAT_NEVER_ANSWERS} />);
+    render(<Application schemaTreeOperations={SCHEMA_TREE_OPERATIONS_THAT_NEVER_ANSWER} dataTreeOperations={DATA_TREE_OPERATIONS_THAT_NEVER_ANSWER} />);
 
     expect(screen.getByRole('navigation')).toBeDefined();
     expect(screen.getByRole('main')).toBeDefined();
@@ -25,7 +24,7 @@ function comesBefore(earlier: Element, later: Element): boolean {
 }
 
 test('the resize handle is between the navigation panel and the main panel', () => {
-    render(<Application treeStorage={A_TREE_STORAGE_THAT_NEVER_ANSWERS} />);
+    render(<Application schemaTreeOperations={SCHEMA_TREE_OPERATIONS_THAT_NEVER_ANSWER} dataTreeOperations={DATA_TREE_OPERATIONS_THAT_NEVER_ANSWER} />);
 
     const resizeHandle = screen.getByRole('separator', { name: 'Resize the navigation panel' });
     expect(comesBefore(screen.getByRole('navigation'), resizeHandle)).toBe(true);

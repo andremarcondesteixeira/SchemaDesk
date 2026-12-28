@@ -2,18 +2,18 @@
  * The view of the Data tree, in the panel of the Data layer.
  */
 import type { ReactElement } from 'react';
-import type { DataTreeStorage } from '../../storage/tree-storage';
+import type { DataTreeOperations } from '../../core/data-layer/data-tree-operations';
 import { useTheReadingOfATree } from './the-reading-of-a-tree';
 
 /**
- * The Data tree, read from storage when the view is first drawn (ST-9). Until storage answers, it
- * says that the tree is loading; if storage fails, it says that the tree could not be read, and why
- * when storage says why.
+ * The Data tree, read through the core when the view is first drawn (ST-9). Until the tree is
+ * read, it says that the tree is loading; if it cannot be read, it says so, and why when a reason
+ * is given.
  *
- * @param props.dataTreeStorage The storage the Data tree is read from.
+ * @param props.dataTreeOperations The operations of the core that the Data tree is read with.
  */
-export function DataTreeView(props: { readonly dataTreeStorage: DataTreeStorage }): ReactElement {
-    const readingOfTheDataTree = useTheReadingOfATree(props.dataTreeStorage.readTheDataTree, 'The Data tree');
+export function DataTreeView(props: { readonly dataTreeOperations: DataTreeOperations }): ReactElement {
+    const readingOfTheDataTree = useTheReadingOfATree(props.dataTreeOperations.readTheDataTree, 'The Data tree');
     switch (readingOfTheDataTree.stage) {
         case 'being read':
             return <p className="tree-message">Loading the data items…</p>;
@@ -23,9 +23,9 @@ export function DataTreeView(props: { readonly dataTreeStorage: DataTreeStorage 
         case 'not read':
             return (
                 <p className="tree-message">
-                    {readingOfTheDataTree.reasonStorageGave === undefined
+                    {readingOfTheDataTree.reasonItCouldNotBeRead === undefined
                         ? 'The data items could not be read.'
-                        : `The data items could not be read. ${readingOfTheDataTree.reasonStorageGave}`}
+                        : `The data items could not be read. ${readingOfTheDataTree.reasonItCouldNotBeRead}`}
                 </p>
             );
     }

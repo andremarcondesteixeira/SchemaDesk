@@ -61,6 +61,47 @@ untested and explain afterwards.
 | **Integration** | That several parts work together: components with the GUI state, the reducers and the core, or the GUI with a storage. | Vitest and React Testing Library, on jsdom, next to the code (`*.integration.test.ts[x]`). |
 | **Unit** | That one part does its job alone: a core function, a reducer case, a selector, one component. | Vitest, next to the code (`*.test.ts[x]`). Components through React Testing Library. |
 
+## Visual regressions: snapshot tests
+
+The owner's rule:
+
+> Make snapshot tests to detect visual regressions.
+
+The acceptance tests show that the user can do a thing, through roles and
+names; they do not see that a colour changed, that a border went missing or
+that a panel moved by a few pixels. A **snapshot test** does: it takes a
+screenshot of the page, or of one part of it, and compares it pixel by pixel
+with a baseline image committed with the code. In prototype 2 it is
+Playwright's `toHaveScreenshot`, in the acceptance tests of `prototype2/tests/`.
+
+- **Every feature that changes what the user sees has a snapshot test**: the
+  page grid, a component, and each visible state (selected, preview, focus
+  ring, drop target, a refused drop, an error). One snapshot for each state the
+  feature adds, not one for each step of its acceptance test.
+- **It comes after the acceptance test is green**, and does not replace it.
+  Before the feature exists there is nothing to compare, and the first run of a
+  snapshot test only writes its baseline. So, once the feature is green:
+  1. Write the snapshot test, and run it once to write the baseline.
+  2. **Look at the baseline image yourself** (open the PNG), and check that it
+     shows what the specification asks. A baseline is a claim that this look
+     is right; nobody else checks it.
+  3. **See it fail for the correct reason**: change a style on purpose (a
+     colour, a width, a border), run the test, and see the comparison fail on
+     the part you changed. Undo the change and see it pass. Write in the task
+     file what you changed.
+- **A baseline changes only when the look is meant to change.** The task that
+  changes the look says so in its Objective, updates the baselines of its own
+  tests only (`--update-snapshots` with the test's name), looks at each new
+  image, and commits them with the code. A snapshot that fails in a change that
+  did not mean to change the look is a regression: fix the code, never the
+  image.
+- **A snapshot must be stable**, or it fails for no reason: a fixed window
+  size, the fonts served by the page itself, animations and the text caret
+  turned off (Playwright does this for `toHaveScreenshot`), and anything that
+  varies from run to run (a time, a random value) masked. Baselines belong to
+  one browser and one operating system, and Playwright names them so; they
+  are made on the owner's machine.
+
 ## The nested cycle
 
 ```
@@ -172,6 +213,7 @@ These failures are **not** the correct reason, so they do not count as red:
 | The test setup crashes: the dev server does not start, a missing provider, a fixture | Nothing about the behavior was checked | Fix the setup, run it again |
 | A timeout before the test reaches what it checks | The test did not reach its assertion | Find out why, fix it, run it again |
 | Another test fails | That one is not the test you wrote | Find out why before you go on |
+| A snapshot test has no baseline yet, so Playwright writes one and fails | Nothing was compared | Look at the baseline, then change a style on purpose to see the comparison fail (see "Visual regressions") |
 
 In Playwright, an assertion waits for the page and then fails with a timeout.
 That is the correct reason when the assertion waited for the very thing the

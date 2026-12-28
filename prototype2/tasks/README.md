@@ -160,6 +160,11 @@ That line is ticked when all of these hold:
    pass.**
 5. **This file records the red and the green, and its status is `done`.**
 6. **Committed, with the task code in the commit message.**
+7. **A `feature` that changes what the user sees has a snapshot test** of each
+   visible state it adds, whose baseline image was looked at, and which was
+   seen failing on a style changed on purpose (see "Visual regressions" in the
+   skill). A task that changes the look on purpose updates its own baselines
+   only.
 
 ## The columns of the board
 

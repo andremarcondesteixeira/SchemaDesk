@@ -19,6 +19,10 @@ The code that decides is pure, and the code that acts decides nothing.
   outcome stored, and keeps the new state. Its only branches are on the outcome
   the core gave (in prototype 2, on `Ok` and `Err`). Every rule it would need is
   asked of the core.
+- **The shell makes the changes of one aggregate one at a time.** It starts a
+  change only once the storing of the change before it has resolved, so that
+  each change is decided on the state the one before it left, and never on a
+  state that is about to be replaced.
 
 In prototype 2, the functional core is the aggregate of each tree, and the
 shell of each tree is next to it, in `core/` (specification, section 5: A-7
@@ -41,6 +45,9 @@ and A-9).
 - A decision made after the input or output it depends on, inside the shell,
   that could have been made by the core from values: the shell reads, then
   decides itself what to do with what it read.
+- A shell that can start a change of an aggregate while the storing of the
+  one before it is still pending, so that two changes are decided on the same
+  state.
 - A test of the functional core that needs a fake, a mock, a timer or an
   `await`: the core it tests is not pure.
 

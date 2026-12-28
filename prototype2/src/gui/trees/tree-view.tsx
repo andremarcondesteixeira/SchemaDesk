@@ -56,10 +56,10 @@ export type TheWordsOfATree = {
 };
 
 /** The name of a tree in the log, for the developer: never shown to the user. */
-export type TheNameOfATreeInTheLog = { readonly nameInTheLog: string };
+type TheNameOfATreeInTheLog = { readonly nameInTheLog: string };
 
 /** A text that the view shows the user, as it is to be read on the screen. */
-export type ATextShownToTheUser = { readonly textShownToTheUser: string };
+type ATextShownToTheUser = { readonly textShownToTheUser: string };
 
 /**
  * Reads a tree when the component that calls it is first drawn, and gives where the reading is.

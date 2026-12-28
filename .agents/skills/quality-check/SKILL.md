@@ -1,11 +1,11 @@
 ---
 name: quality-check
-description: Quality Check. Reviews code against the repository owner's 28 design principles, with six independent reviewers that verify up to five principles each, and reports every violation without changing any code. Use it when the user asks for a quality check, and after every git commit, on that commit.
+description: Quality Check. Reviews code against the repository owner's 29 design principles, with six independent reviewers that verify up to five principles each, and reports every violation without changing any code. Use it when the user asks for a quality check, and after every git commit, on that commit.
 ---
 
 # Quality Check
 
-The Quality Check holds code to the 28 principles of the repository's owner.
+The Quality Check holds code to the 29 principles of the repository's owner.
 The principles are shared among six reviewers, at most five each. Each reviewer
 looks for violations of its own principles, judges each of them separately, and
 looks for nothing else. You are the coordinator: you decide
@@ -46,7 +46,7 @@ review.
 
 ## Step 2: start six reviewers, with up to five principles each
 
-There are 28 principles. Each brief is a file in the `principles` folder next
+There are 29 principles. Each brief is a file in the `principles` folder next
 to this file.
 
 | # | Principle | Brief |
@@ -79,6 +79,7 @@ to this file.
 | 26 | Code is always well documented | [well-documented-code.md](principles/well-documented-code.md) |
 | 27 | Code is always covered by automated tests, 100% | [automated-test-coverage.md](principles/automated-test-coverage.md) |
 | 28 | Types of the Schema layer and of the Data layer are never mixed | [separate-schema-and-data-layer-types.md](principles/separate-schema-and-data-layer-types.md) |
+| 29 | CSS uses the most modern approach that the latest Chrome, Edge and Firefox support | [modern-css.md](principles/modern-css.md) |
 
 The principles go to the reviewers in the order of the table, five at a time:
 
@@ -89,11 +90,11 @@ The principles go to the reviewers in the order of the table, five at a time:
 | C | 11 to 15 |
 | D | 16 to 20 |
 | E | 21 to 25 |
-| F | 26 to 28 |
+| F | 26 to 29 |
 
 Rules for starting them:
 
-- **All 28 principles, every time.** Do not leave a principle out because the
+- **All 29 principles, every time.** Do not leave a principle out because the
   change looks unrelated to it, because the change is small, or to save time or
   cost. A reviewer that finds nothing a principle can judge answers NOT
   APPLICABLE for that principle, and that answer is the reviewer's to give, not
@@ -202,7 +203,7 @@ another.
 
 A reviewer can be wrong, and you are the one who answers to the user.
 
-1. **Account for all 28 principles.** A reviewer that failed, returned nothing,
+1. **Account for all 29 principles.** A reviewer that failed, returned nothing,
    or did not answer in the required form for every principle of its group is
    started once more, with the same message. If it fails again, each principle
    it gave no answer for is reported as NOT CHECKED. A principle is never
@@ -229,7 +230,7 @@ Give the report in this order:
    principle or principles, the location, what is wrong and why it matters, the
    proposed fix, and the confidence. Keep the reviewer's evidence.
 4. **The conflicts** between principles, if there are any.
-5. **The table of all 28 principles**, each with its verdict: PASS, VIOLATIONS
+5. **The table of all 29 principles**, each with its verdict: PASS, VIOLATIONS
    (with the number), NOT APPLICABLE, or NOT CHECKED.
 6. **What you dropped**: how many findings did not survive your verification,
    and in a line each, why.

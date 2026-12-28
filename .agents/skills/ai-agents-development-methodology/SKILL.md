@@ -303,6 +303,58 @@ stylesheet, the schema of a configuration file), or where following it would
 make the code worse, do what the code needs and go on. The Quality Check holds
 the code to it as principle 31, with the same allowance.
 
+## How the code is built: Functional Core, Imperative Shell, with DDD and Clean Architecture
+
+The owner's rules:
+
+> the architecture is Functional Core, Imperative Shell, using DDD principles
+> and Clean Architecture principles
+
+> I dont want an anemic domain/core
+
+> I want you using a Result monad and an Option monad instead, similar to Rust
+
+> do not crash the application. Use a global error handler for unexpected
+> errors and warn the user.
+
+What they ask of the code, in every step of the cycle. In prototype 2 the
+specification says it in full, in section 5 (A-7 to A-9, A-15 to A-18, A-20 to
+A-23), with the words it uses:
+
+- **A functional core, pure.** The domain is values in, values out: no promise,
+  no input or output, no clock, no random value, no mutation, no `throw`. Its
+  unit tests give it values and check the values it gives back, with no fake.
+- **A domain that is not anemic.** Each aggregate (in prototype 2, each tree)
+  owns its rules: its type and every function that changes it are in one module,
+  and the type is opaque, so that nothing outside the module can make one or
+  change one. A rule is never written outside its aggregate: not in the shell,
+  not in the GUI, not in storage. Entities are known by their id; value objects
+  are immutable, and made only by the function that checks them. A change of an
+  aggregate gives the new aggregate and a domain event that says what changed.
+- **A thin imperative shell, with no rule.** For each thing the user can do, one
+  function of the shell asks the aggregate to decide, has the domain event
+  stored, and keeps the new aggregate. Its only branches are on `Ok` and `Err`.
+  It is tested with a fake repository.
+- **Clean Architecture.** The dependencies point inwards. The GUI is humble: it
+  shows and forwards, and every decision is the core's. Only the core's types
+  cross a boundary. The names of folders and files say what the application is
+  about, not which framework or pattern it uses.
+- **Errors are values, as in Rust.** A failure that can be expected (a rule that
+  refuses, a reading or a storing that went wrong) is an `Err` of a `Result`,
+  and a promise always resolves, to `Ok` or to `Err`. A value that may be absent
+  is an `Option`, never `undefined` or `null`, except where React or the browser
+  hand those to us or require them, and there they are turned into an `Option`
+  or out of one. Only the outermost edge catches what can throw, and turns it
+  into an `Err`.
+- **An unexpected error does not stop the application.** A bug is the only
+  thing that throws. A global error handler takes it, writes it to the console,
+  warns the user, and the application keeps running.
+
+When a test of the cycle asks for code that would break one of these (a rule
+in the shell, a `throw` for a refusal, an `undefined` for "no value"), the code
+is written the way these rules say, and the test is written for that code. The
+Quality Check holds the code to them as principles 33 to 36.
+
 ## Fixing a bug
 
 A bug fix is a task like any other. It starts with a test that **reproduces

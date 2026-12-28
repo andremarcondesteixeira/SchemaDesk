@@ -21,8 +21,8 @@ core depends on no other layer. When it needs something done outside itself (the
 trees kept in storage), the core declares, in its own words, the port it needs,
 and an outer layer implements that port. The outer layers do not know one
 another. The GUI talks to the core only, and storage serves the core only.
-The GUI is given what the core offers it (in prototype 2, the operations of
-each tree), and never knows the ports that the core declares for the outer
+The GUI is given what the core offers it (in prototype 2, the shell of each
+tree), and never knows the ports that the core declares for the outer
 layers to implement (the repositories): a port is between the core and the layer
 that implements it. Exactly one place, the composition root (`src/main.tsx` in prototype 2), knows
 every layer. It creates the parts and connects them.

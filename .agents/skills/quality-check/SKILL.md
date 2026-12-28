@@ -1,13 +1,13 @@
 ---
 name: quality-check
-description: Quality Check. Reviews code against the repository owner's design principles, with seven independent reviewers that verify up to five principles each, and reports every violation without changing any code. Use it when the user asks for a quality check, and when a task is finished, on the commits made since the last Quality Check.
+description: Quality Check. Reviews code against the repository owner's design principles, with eight independent reviewers that verify up to five principles each, and reports every violation without changing any code. Use it when the user asks for a quality check, and when a task is finished, on the commits made since the last Quality Check.
 ---
 
 # Quality Check
 
 The Quality Check holds code to the principles of the repository's owner,
 listed in the table of Step 2.
-The principles are shared among seven reviewers, at most five each. Each reviewer
+The principles are shared among eight reviewers, at most five each. Each reviewer
 looks for violations of its own principles, judges each of them separately, and
 looks for nothing else. You are the coordinator: you decide
 what is reviewed, start the reviewers, check what they send back, and report to
@@ -54,7 +54,7 @@ change did not touch is reported only when the change relies on it, repeats it
 or makes it worse. When what is reviewed is "everything", all code is under
 review.
 
-## Step 2: start seven reviewers, with up to five principles each
+## Step 2: start eight reviewers, with up to five principles each
 
 The principles are listed in this table, which is the one place that says
 how many there are. Each brief is a file in the `principles` folder next to
@@ -94,6 +94,10 @@ this file.
 | 30 | The architectural layers follow Inversion of Control, strictly | [layers-follow-inversion-of-control.md](principles/layers-follow-inversion-of-control.md) |
 | 31 | Literate programming, as far as it goes | [literate-programming.md](principles/literate-programming.md) |
 | 32 | No useless tests, ever | [no-useless-tests.md](principles/no-useless-tests.md) |
+| 33 | Functional Core, Imperative Shell | [functional-core-imperative-shell.md](principles/functional-core-imperative-shell.md) |
+| 34 | A rich domain, after DDD: aggregates own their rules | [rich-domain-after-ddd.md](principles/rich-domain-after-ddd.md) |
+| 35 | Clean Architecture | [clean-architecture.md](principles/clean-architecture.md) |
+| 36 | Errors and absent values are Result and Option, as in Rust | [result-and-option.md](principles/result-and-option.md) |
 
 The principles go to the reviewers in the order of the table, five at a time:
 
@@ -105,7 +109,8 @@ The principles go to the reviewers in the order of the table, five at a time:
 | D | 16 to 20 |
 | E | 21 to 25 |
 | F | 26 to 30 |
-| G | 31 to 32 |
+| G | 31 to 35 |
+| H | 36 |
 
 Rules for starting them:
 
@@ -119,7 +124,7 @@ Rules for starting them:
   reviewer that watches for many things at once sees each of them less well.
   Do not regroup the principles, so that every Quality Check splits them the
   same way.
-- **Together.** Start all seven at once if your tool allows that many, and
+- **Together.** Start all eight at once if your tool allows that many, and
   otherwise in the largest groups it allows. They do not depend on one another.
 - **Independent.** A reviewer starts with no knowledge of your conversation. It
   knows only what its message tells it, so the message must be complete. Do not
@@ -207,7 +212,7 @@ principle can judge, and say why in the summary.
 
 ### If your tool cannot start reviewers
 
-Make seven passes yourself, one group of principles at a time, in the order of
+Make eight passes yourself, one group of principles at a time, in the order of
 the groups. For each pass: read the briefs of that group again, follow "How to
 work" from the message above with only those principles in mind, and write down
 the answer in the form the message gives before you open the next group's

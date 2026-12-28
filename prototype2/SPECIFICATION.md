@@ -28,6 +28,8 @@ December 2026:
 - a storage layer keeps what the user makes;
 - a new entry is a draft until it is saved with Ctrl+S;
 - the types of the Schema layer and of the Data layer are never mixed;
+- the architecture is Functional Core, Imperative Shell, with the principles of
+  DDD and of Clean Architecture, and errors are values, as in Rust (section 5);
 - one selected tree item per tree, and a preview tab, as in Visual Studio Code.
 
 **Not in scope:** the editors of the entries. An open entry's tab shows a
@@ -120,44 +122,97 @@ The owner's direction: *"Things are recovered from this storage interface, the
 core models them not caring about storage or gui and the gui only displays data
 and allows the user to interact with the app."* And, later: *"architectural/module
 layers should strictly follow the IoC principle"*, and *"The gui talks to the core
-only."*
+only."* Then: *"the architecture is Functional Core, Imperative Shell, using DDD
+principles and Clean Architecture principles"*, *"I dont want an anemic
+domain/core"*, *"I want you using a Result monad and an Option monad instead,
+similar to Rust"*, and, for the errors that nobody expects, *"do not crash the
+application. Use a global error handler for unexpected errors and warn the
+user."*
 
 ```
         ┌──────────────────────────────┐        ┌────────────────────────┐
         │  gui/                        │        │  storage/              │
         │  React components, GUI state │        │  keeps the trees       │
         └──────────────┬───────────────┘        └───────────┬────────────┘
-                       │ uses the operations                │ implements the repositories
+                       │ asks the shell                     │ implements the repositories
                        ▼                                    ▼
                 ┌──────────────────────────────────────────────────┐
-                │  core/   the domain: its operations, and the     │
-                │          repositories of the trees it needs      │
+                │  core/                                           │
+                │    the shell of each tree: imperative, no rule;  │
+                │    declares the repositories it needs            │
+                │        │ asks the tree to decide                 │
+                │        ▼                                         │
+                │    the functional core: each tree an aggregate,  │
+                │    with every rule of it; pure, values in and    │
+                │    values out                                    │
                 └──────────────────────────────────────────────────┘
 
         main.tsx knows all three: it gives the storage to the core,
-        and the operations of the core to the GUI.
+        and the shell of each tree to the GUI.
 ```
+
+### Words of the architecture
+
+| Word | Meaning |
+| --- | --- |
+| **functional core** | The part of `core/` that holds the domain: each tree as an aggregate, with its entities, its value objects and every rule of it. It is pure (A-7). |
+| **shell** | The imperative part of `core/`, around the functional core, one for each tree. It declares the repositories it needs. For each thing the user can do, it asks the aggregate to decide, has the domain event stored, and keeps the new tree. It decides nothing itself (A-9). |
+| **aggregate** | A tree, with everything in it, as one unit that keeps its rules (D-10 to D-16) true. Only its own module can make one or change it (A-8). |
+| **entity** | Something known by its id, not by what it holds: a tree item (D-16). |
+| **value object** | An immutable value, known by what it holds, made only by the function that checks it: a name (D-11), an id (D-5). |
+| **domain event** | A value that says what changed in an aggregate: a folder was created, a tree item was moved. A change of the aggregate gives it, and the shell has the repository store it (ST-2). |
+| **repository** | What the shell of a tree needs from whatever keeps that tree: reading it whole, and storing each domain event. The core declares it; storage implements it. |
+| **Result**, **Ok**, **Err** | The value of something that can fail, as in Rust: `Ok` with what it gives, or `Err` with an error that explains itself (A-20, A-22). |
+| **Option**, **Some**, **None** | A value that may be absent, as in Rust: `Some` with the value, or `None` (A-20, A-21). |
+
+### Which layer knows which
 
 | ID | Requirement |
 | --- | --- |
-| A-1 | `src/core/` imports nothing from the other folders, and nothing from React or the browser. It is pure TypeScript functions and types. What it needs from outside itself, such as a repository of each tree, it declares in its own words, and it offers the rest of the application its operations. |
+| A-1 | `src/core/` imports nothing from the other folders, and nothing from React or the browser. It is TypeScript functions and types: for each tree, its functional core and its shell (A-7 to A-9), and `Result` and `Option` (A-20). What it needs from outside itself, a repository of each tree, it declares in its own words, and it offers the rest of the application the shell of each tree. |
 | A-2 | `src/storage/` imports `core/` only, and knows no other layer, not even in a name or a comment. It holds the in-memory storage, which implements the repositories that the core declares. |
-| A-3 | `src/gui/` talks to the core only: it imports `core/` and nothing from `storage/`, and knows no other layer, not even in a name or a comment. It is given the operations of the core as a dependency (inversion of control), never anything made by storage, and knows none of the repositories the core needs. |
-| A-4 | `src/main.tsx` is the only place that knows every layer: it creates the in-memory storage, gives it to the core as the repository of the trees, and gives the GUI the operations the core gives back. |
+| A-3 | `src/gui/` talks to the core only: it imports `core/` and nothing from `storage/`, and knows no other layer, not even in a name or a comment. It is given the shell of each tree as a dependency (inversion of control), never anything made by storage, and knows none of the repositories the core needs. |
+| A-4 | `src/main.tsx` is the only place that knows every layer: it creates the in-memory storage, gives it to the core as the repository of the trees, gives the GUI the shells the core gives back, and connects the global error handler (A-23). |
 | A-5 | These import rules are enforced by the linter, not left to review. |
 | A-6 | Every folder has a `README.md` that describes each of its files. |
+
+### Functional Core, Imperative Shell, with a domain that is not anemic
+
+| ID | Requirement |
+| --- | --- |
+| A-7 | **The functional core is pure.** It holds no promise, no input or output, no clock, no random value, no mutation and no `throw`, and imports nothing from the shell: values in, values out. The linter enforces what it can of this (A-5). |
+| A-8 | **The domain is not anemic: each tree is an aggregate that owns its rules.** The type of a tree and every rule that changes it (D-10 to D-16) are in one module, and the type is opaque: no code outside that module can make a tree or change one, so no rule can be gone around (D-11, D-14). Every change the user can make to a tree is a function of its aggregate, which gives a `Result`: `Ok` with the new tree and its domain event, or `Err` with the reason the change is refused. A tree item is an entity, and a name and an id are value objects. |
+| A-9 | **The shell has one function for each thing the user can do** (read a tree, create a folder, move a tree item, save a draft), each with its own input and its own `Result`, and no function that takes the thing to do as an argument. Such a function asks the aggregate to decide, gives back the `Err` of a refusal, has the domain event stored by the repository, gives back the `Err` of the storing, and keeps the new tree. It holds no rule: its only branches are on `Ok` and `Err`. |
+
+### Clean Architecture
+
+| ID | Requirement |
+| --- | --- |
+| A-15 | **The dependencies point inwards**: the GUI and storage depend on the shell, and the shell on the functional core, never the other way (A-1 to A-3). |
+| A-16 | **The GUI is humble**: it shows and it forwards. Every decision is the core's (A-11), so what the GUI holds of its own is only what is about the screen (A-10). |
+| A-17 | **Only the core's types cross a boundary.** Storage turns its own representation into the core's types, inside storage. The GUI is given the core's types, and never a shape of storage's. |
+| A-18 | **The names say what the application is about.** Folders and files are named after the domain (the trees, their folders and entries, the layers), never after a framework or a pattern. |
+
+### Results, absent values and errors
+
+| ID | Requirement |
+| --- | --- |
+| A-20 | `Result<T, E>` (`Ok`, `Err`) and `Option<T>` (`Some`, `None`) are written in `core/`, as Rust has them (T-2: no library). Each is an immutable object, with the methods that chain as Rust's do: `map`, `andThen`, `mapErr`, `unwrapOr`, `okOr`, `match`, and `isOk`, `isErr`, `isSome` and `isNone`, which narrow the type. |
+| A-21 | **No code of ours uses `undefined` or `null` to mean "no value"**: a value that may be absent is an `Option`, in the core, in storage and in the GUI. `undefined` and `null` appear only where React or the browser hand them to us or require them, and are turned into an `Option`, or out of one, right there. |
+| A-22 | **An expected failure is an `Err`**: a change that a rule of a tree refuses, a reading or a storing that went wrong. Nothing of ours throws for it, and a promise of ours always resolves, to `Ok` or to `Err`, so that the type of every reading and every storing says that it can fail, and the compiler makes the caller handle it. Only the outermost edge catches: where a real storage or a browser API can throw, the throw is turned into an `Err` there. |
+| A-23 | **An unexpected error (a bug) does not stop the application.** It is the only thing that throws or rejects. A global error handler takes every one of them, from React's root (`onUncaughtError`, `onCaughtError`) and from the window (`error`, `unhandledrejection`). It writes the error to the console, warns the user (G-90), and the application keeps running. |
 
 ### Storage
 
 | ID | Requirement |
 | --- | --- |
 | ST-1 | Storage keeps **the Schema tree with everything it can hold, and the Data tree with everything it can hold**: every folder, and every saved entry with its kind, name and folder. |
-| ST-2 | Its operations are separate for each layer, with that layer's own types. There is no method that takes a layer as an argument. **Storage has one operation for each kind of change** (store a new folder, store a move, store a saved entry), each added when a feature first needs it, and each tree is read whole, once, at start (ST-9). (Decided when storage was built, OQ-4.) |
+| ST-2 | Its operations are separate for each layer, with that layer's own types. There is no method that takes a layer as an argument. **Storage has one operation for each kind of change** (store a new folder, store a move, store a saved entry), each added when a feature first needs it, and each tree is read whole, once, at start (ST-9). Each kind of change is one kind of domain event, and its operation stores that event (A-8, A-9). (Decided when storage was built, OQ-4.) |
 | ST-3 | The in-memory implementation keeps the trees in memory only. The application starts with both trees empty, with no example content, and reloading the page starts from empty trees again (decided in review, OQ-3). |
 | ST-4 | **A folder is stored as soon as it is created, even empty.** |
 | ST-5 | **Every change the user makes is stored as soon as possible.** Creating a folder, moving a tree item and saving a draft are each stored right away. |
 | ST-6 | **Drafts are never stored** (G-60). |
-| ST-7 | The repositories of the trees are asynchronous (they return promises), so that a real storage can replace the in-memory one later without changing the core or the GUI. The in-memory implementation resolves at once. |
+| ST-7 | The repositories of the trees are asynchronous, so that a real storage can replace the in-memory one later without changing the core or the GUI. Each operation returns a promise that always resolves, to `Ok` or to `Err` (A-22), and never rejects. The in-memory implementation resolves at once. |
 | ST-8 | When a write fails, the user is told in words what was not stored, and nothing on screen claims that it was. (The in-memory storage does not fail, but its tests use a failing fake.) |
 | ST-9 | At start, the GUI reads both trees through the core, which reads them from storage. It shows a loading state until they arrive, and an error that explains itself if they do not: "Loading the schema items…", and "The schema items could not be read." followed by the reason storage gives, if it gives one; the same with "data items" for the Data tree. *(starting values)* |
 
@@ -257,6 +312,12 @@ only."*
 | G-80 | Everything can be done with the keyboard alone. |
 | G-85 | The keyboard focus is never lost to `<body>` after an action. |
 
+### Unexpected errors
+
+| ID | Requirement |
+| --- | --- |
+| G-90 | When an unexpected error happens (A-23), a banner above the panels says `Something unexpected went wrong, and what you just did may not have worked.` *(starting value)*, with a close button. It stays until the user closes it, and the application keeps running under it. There is at most one banner: another unexpected error while it is shown leaves it as it is. It promises nothing about the user's work, because reloading the page empties the trees (ST-3). |
+
 ## 7. Quality
 
 | ID | Requirement |
@@ -279,10 +340,10 @@ prototype2/
   index.html              the page, with its Content-Security-Policy and the icon symbols
   package.json, tsconfig.json, vite.config.ts, playwright.config.ts, the linter's configuration
   src/
-    main.tsx              creates the in-memory storage, gives it to the core, and renders the application
-    core/                 the domain (section 4): pure TypeScript
-      schema-layer/       the Schema layer's types and rules
-      data-layer/         the Data layer's types and rules
+    main.tsx              creates the in-memory storage, gives it to the core, connects the global error handler, and renders the application
+    core/                 the domain (section 4): the functional core and the shell of each tree, Result and Option (section 5)
+      schema-layer/       the Schema tree: its aggregate, with its types and rules, and its shell
+      data-layer/         the Data tree: its aggregate, with its types and rules, and its shell
       folder-trees/       what both trees share (D-4), and names
     storage/              the in-memory storage, repository of the trees (section 5)
     gui/                  React: components and the GUI state
@@ -295,13 +356,17 @@ prototype2/
 The work goes one task at a time (Q-1, Q-3), each committed. A Quality Check
 follows each finished top-level task, with every task nested in it (Q-4). The
 tasks are on the board, `tasks/`, and are done in the
-order of their codes:
+order of this table:
 
 | Task | What it carries out |
 | --- | --- |
 | T01 | The application opens with its two panels, and the project's tools |
 | T02 | The layer tabs |
 | T03 | The trees come from storage, and start empty |
+| T12 | `Result` and `Option` (A-20, A-21) |
+| T13 | Expected failures are values: the repositories always resolve (A-22, ST-7) |
+| T14 | The shell of each tree, and a functional core that the linter keeps pure (A-1, A-3, A-4, A-7, A-9) |
+| T15 | An unexpected error warns the user, and the application keeps running (A-23, G-90) |
 | T04 | Adding folders and entries, and drafts |
 | T05 | Selecting tree items and expanding folders |
 | T06 | The tabs of open entries: preview and kept |
@@ -310,6 +375,12 @@ order of their codes:
 | T09 | Moving by dragging |
 | T10 | Resizing the panels |
 | T11 | The keyboard throughout |
+
+**The architecture of section 5 comes before the first rule of a tree.** T12
+to T15 were added after T04 to T11 were written, and are done before them, so
+that the first rule (T04.02.01) is built in an aggregate (A-8), behind a shell
+(A-9), and gives a `Result`. Each task of T04 to T11 is brought in line with A-7
+to A-23 when it starts.
 
 **The core and storage are not built first, on their own.** Under ATDD every
 feature starts from an acceptance test in the browser and goes inward. So
@@ -340,3 +411,4 @@ or what the owner decided in review.
 | OQ-9 | Prototype 1's TODO lists improvements not in prototype 1 (a "Move to…" menu, type-ahead in the trees). Are any of them in scope for prototype 2? | No. |
 | OQ-10 | Any conventions for React itself: function components only, one component per file, hooks named `use…`, and no `useEffect` for what can be computed while rendering. | Yes to all four. |
 | OQ-11 | Which keys preview and keep an entry from the keyboard, in place of the click and the double click (G-46, G-47)? | Space on an entry opens it in the preview tab. Enter on an entry opens it in a kept tab, or keeps its preview tab. |
+| OQ-12 | An unexpected error thrown while React draws a part of the page leaves that part with nothing to draw (A-23, G-90). What does the user see in its place? | Each of the two panels has its own error boundary. The panel where it happened shows `This panel could not be drawn.` *(starting value)* in place of its content, the other panel keeps working, and the banner of G-90 is shown. |

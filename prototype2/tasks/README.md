@@ -21,6 +21,10 @@ T03.02          the second task nested in T03
 T03.02.01       the first task nested in T03.02
 ```
 
+- The findings of a Quality Check are tasks too, in a series of their own:
+  `QC01` is one run of the Quality Check, on one commit, and `QC01.03` is its
+  third finding (see "After each commit" in the skill). They are done before
+  the work goes on with the next `T` task.
 - Each part has two digits, so that the files sort in order. A task with more
   than 99 nested tasks should be split.
 - A code is given once and never reused or renumbered, even when a task is
@@ -58,9 +62,35 @@ requirements: [G-34]
 
 # T03.02 The arrow keys select the visible tree items one after the other
 
-## What it is for
+## Description
 
-One or two sentences: what this task makes true, in the words of the domain.
+What the task is about, in the words of the domain.
+
+## Objective
+
+What is true once the task is done, as the user (or the developer, for a change) can see it.
+
+## Justification
+
+Why the task is worth doing: the requirements of the specification it carries out, and the
+reason behind them.
+
+## Context
+
+Where the task sits: the task it is nested in, the tasks it needs done first, the parts of the
+code it touches, and anything already decided that it must respect.
+
+## Tradeoffs
+
+The choices the task makes, what each one costs, and what was given up for it.
+
+## Definition of Done
+
+- [ ] Its test was seen failing for the correct reason, then passing.
+- [ ] Down selects the next visible tree item, and skips what is inside a collapsed folder.
+- [ ] Every suite passes, coverage is 100 %, the type check and the linter pass.
+- [ ] This file records the red and the green, and its status is `done`.
+- [ ] Committed, with the task code in the commit message.
 
 ## Test
 
@@ -89,26 +119,34 @@ Anything that the next person to work on this task needs to know.
 | `kind` | `feature`, `change` | A `feature` changes what the user can see or do. A `change` does not: a linter rule, a build setting, a refactoring. |
 | `test-level` | `acceptance`, `integration`, `unit`, `check`, `none` | The level of this task's own test. A top-level `feature` is always `acceptance`. A nested task's level is the same as its parent's or lower. `check` is for a `change` that a tool verifies: the compiler, the linter, or the coverage threshold refusing what it must refuse. `none` is only for a pure refactoring. |
 | `status` | `todo`, `doing`, `done`, `blocked`, `dropped` | The task's column on the board (see below). |
-| `requirements` | list of IDs | The requirements of the specification that the task carries out. It is required for a top-level task, and may be left empty for a nested task. |
+| `requirements` | list of IDs | The requirements of the specification that the task carries out. It is required for a top-level `T` task, and may be left empty for a nested task and for a `QC` task, whose Justification names the principles instead. |
 | `blocked-by` | text | Only when `status` is `blocked`: what it waits for, such as an open question of the specification (`OQ-5`) or another task (`T02`). |
 
 ### The sections
 
 | Section | When it is written |
 | --- | --- |
-| **What it is for** | When the task is created. |
+| **Description** | When the task is created. What the task is about. |
+| **Objective** | When the task is created. What is true once it is done, as someone can see it. |
+| **Justification** | When the task is created. Why it is worth doing: the requirements it carries out, and why. |
+| **Context** | When the task is created. Where it sits: its parent, what it needs first, the code it touches, what is already decided. |
+| **Tradeoffs** | When the task is created. The choices it makes and what they cost. When a choice is made later, while the task is worked on, it is added here. |
+| **Definition of Done** | When the task is created. A checklist: the observable outcomes of this task, then the items every task has (test seen red then green; every suite green with 100 % coverage; the task file up to date; committed). Each item is ticked (`[x]`) once it holds. The task is `done` only when every item is ticked. |
 | **Test** | When the test is written: the file, and the test's name exactly as it is in the code. A task with several tests of the same level lists each one, and has a **Red** and a **Green** line for each. |
 | **Integration test** | Only in a `feature` task whose integration test was left out. Say why, in one sentence. |
 | **Red** | When the test has been run and seen failing for the correct reason: the date, and the failure quoted in a line or two. When code was broken on purpose to see the test fail, say how. |
 | **Green** | When the test passes: the date, and the suites that were run then. |
 | **Notes** | When there is something to say. Leave the section out otherwise. |
 
+**The six sections from Description to Definition of Done are required** in every task file,
+nested tasks included. A task that lacks one is not ready to start.
+
 ## The columns of the board
 
 | Status | Meaning | It moves on when |
 | --- | --- | --- |
 | `todo` | Created, not started. | Its test is written and seen red: `doing`. |
-| `doing` | Its test is red, and the work on it, or on a task nested in it, is going on. | Its test is green, every nested task is `done` or `dropped`, and coverage is 100%: `done`. |
+| `doing` | Its test is red, and the work on it, or on a task nested in it, is going on. | Every item of its Definition of Done is ticked, and every nested task is `done` or `dropped`: `done`. |
 | `done` | Finished. | It does not move. A later change to the behavior is a new task. |
 | `blocked` | It cannot go on until something else happens, which `blocked-by` names. | The block is gone: back to `todo` or `doing`. |
 | `dropped` | Not to be done after all. Say why in **Notes**. | It does not move. |

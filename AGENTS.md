@@ -38,3 +38,8 @@ a skill named `quality-check`, invoking that skill does the same.
 
 The Quality Check ends with a report and a question to the user about which
 findings to correct. Correct nothing it reports until the user has answered.
+
+The one exception is work that follows the development methodology (see the
+section above). There, each finding becomes a task on the task board, and is
+corrected as a task, without the question. A conflict between principles, and
+a finding whose fix would change a requirement, still go to the user.

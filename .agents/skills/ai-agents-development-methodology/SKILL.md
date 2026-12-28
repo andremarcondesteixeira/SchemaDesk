@@ -223,6 +223,13 @@ project's tasks are its **task board**. For prototype 2 it is
 [`prototype2/tasks/README.md`](../../../prototype2/tasks/README.md). Read that
 README before you create or change a task.
 
+- **Every task file has six sections, all filled in:** Description, Objective,
+  Justification, Context, Tradeoffs, and Definition of Done. What each one
+  holds is in the README. A task without all six is not ready to start: write
+  the missing sections first. That holds for a nested task created in the
+  middle of a cycle too.
+- **A task is done when its Definition of Done holds**, every item of it,
+  checked one by one.
 - **A task is a feature or a specific change.** Each test written in the cycle
   belongs to exactly one task: an acceptance test to a feature's task, an
   integration test or a unit test to a task nested inside it.
@@ -260,7 +267,67 @@ Never report a test as having failed or passed when you did not run it.
 
 - **The Quality Check** runs after every commit, as `AGENTS.md` says. It does
   not replace this method, and this method does not replace it.
-- **Commits.** A commit holds tasks whose tests pass, with coverage at 100%,
-  and the task files as they are then. Never commit a red test, unless the
-  user asks for one explicitly. Name the tasks in the commit message by their
-  codes.
+
+## Commits
+
+The owner's rule:
+
+> Make regular commits. Each atomic change or new feature or fix or anything
+> that belongs to the same work is committed together regularly. Avoid large
+> commits.
+
+- **Commit often, as soon as one piece of work is finished.** A piece of work
+  is one task, or a few small tasks that make sense only together: a feature,
+  a fix, one change to the tools, a refactoring. Do not wait for a top-level
+  task to be finished before committing its nested tasks.
+- **One commit holds one piece of work, and the whole of it.** It holds
+  the code, its tests, its documentation and its task files. It holds nothing
+  of another piece of work. If you notice something else on the way, it gets
+  its own commit, before or after.
+- **Avoid large commits.** A commit that is hard to describe in one sentence
+  holds more than one piece of work: split it.
+- **Every commit is green.** Every test passes, coverage is 100%, and the type
+  check and the linter pass. Never commit a red test, unless the user asks for
+  one explicitly. So a commit is made at the end of a cycle, when the test
+  that was red has turned green, not in the middle of one.
+- **The message names the tasks by their codes** (`T04.02.01`), and says in
+  its first line what the commit makes true.
+
+## After each commit: the Quality Check, and its findings as tasks
+
+The owner's rule:
+
+> After each commit, run the quality check skill and take note of the findings
+> as new tasks.
+
+1. **Run the Quality Check right after each commit**, on that commit, as the
+   skill `quality-check` describes. Do not wait for several commits.
+2. **Each finding becomes a task on the board.** The findings of one run are
+   nested in one new task for the run:
+   - The run's task is `QC<nn>`, numbered one after the other (`QC01`, `QC02`).
+     Its title names the commit that was reviewed. Its kind is `change`, and its
+     test level is `none`.
+   - Each finding is a task nested in it (`QC01.01`, `QC01.02`). Its title says
+     what will be true once the finding is corrected.
+   - A finding task has the six sections like any other task. The
+     Justification names the principle or principles and quotes the evidence.
+     The Context gives the location. The Tradeoffs give the proposed fix and
+     what it costs.
+   - Its kind is `change` when no behavior changes (most findings), and its
+     test level is `none` for a pure refactoring. It is `feature` when the
+     finding is a bug the user can meet. Then it starts with a test that
+     reproduces the bug, as any fix does.
+3. **The finding tasks are done next**, before the work goes on with the next
+   task of the specification, and each goes through the cycle like any other
+   task. Their commits get a Quality Check of their own.
+4. **What is the owner's to decide stays the owner's.** Two kinds of finding
+   become `blocked` tasks, with `blocked-by: the owner's decision`, and are put
+   to the owner:
+   - a conflict between principles (the Quality Check shows both sides, and
+     the owner chooses);
+   - a finding whose fix would change a requirement of the specification.
+
+   Every other finding is corrected without asking: recording the findings as
+   tasks replaces the question that ends the Quality Check.
+5. **A run with no finding** still gets its `QC<nn>` task, with no nested task,
+   so that the board shows that the commit was checked. It is `done` at once.

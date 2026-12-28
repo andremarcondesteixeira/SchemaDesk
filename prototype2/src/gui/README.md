@@ -6,6 +6,8 @@ itself (A-11), and never creates a storage: it receives one (A-3).
 
 | File | What it holds |
 | --- | --- |
-| `application.tsx` | The whole page: the navigation panel, the resize handle and the main panel, the three columns of the page grid (G-1). The navigation panel holds the layer tabs. |
+| `application.tsx` | The whole page: the navigation panel, the resize handle and the main panel, the three columns of the page grid (G-1). It is given the storage of the trees. The navigation panel holds the layer tabs, with the view of each layer's tree in its panel. |
 | `application.test.tsx` | Its unit tests: the two panels are there, and the resize handle is between them. |
+| `application.integration.test.tsx` | Its integration tests with a fake storage: both trees are read at start, and each panel says that its tree is loading, empty, or could not be read. |
+| [`trees/`](trees/README.md) | The view of each layer's tree, and the reading of a tree from storage. |
 | [`layer-tabs/`](layer-tabs/README.md) | The layer tabs, Schema and Data, and the panel of each application layer (G-10 to G-12). |

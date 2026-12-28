@@ -26,3 +26,5 @@ is looked at before it is committed.
 | `the-page-grid.spec.ts-snapshots/` | The baseline images of that file's snapshot tests, for Chromium on Windows. |
 | `the-layer-tabs.spec.ts` | The layer tabs: Schema is selected at start and its panel is shown; a click on a tab selects it and shows its panel in place of the other; the arrow keys, Home and End select the tab they lead to, with the focus; the Tab key stops on the selected tab only; a key pressed with Alt, Ctrl, Meta or Shift changes nothing; and the snapshots of the navigation panel with Data selected by a click and by the keys. |
 | `the-layer-tabs.spec.ts-snapshots/` | The baseline images of that file's snapshot tests, for Chromium on Windows. |
+| `the-trees-at-start.spec.ts` | The trees at start: each layer's panel says that its tree has nothing yet; and the snapshot of the navigation panel with the empty Schema tree. |
+| `the-trees-at-start.spec.ts-snapshots/` | The baseline images of that file's snapshot tests, for Chromium on Windows. |

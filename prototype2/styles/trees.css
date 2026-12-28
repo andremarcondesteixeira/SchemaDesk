@@ -1,0 +1,12 @@
+/*
+ * The trees (src/gui/trees/), in the `components` layer: for now, the message a tree shows in place
+ * of its tree items, such as the one of an empty tree.
+ */
+@layer components {
+    /* Quiet, as a remark about the tree rather than a part of it, with room around it in the panel */
+    .tree-message {
+        margin: 0;
+        padding: var(--space-medium);
+        color: var(--color-of-quiet-text);
+    }
+}

@@ -38,5 +38,6 @@
 
         /* The spaces */
         --space-small: 0.5rem;
+        --space-medium: 1rem;
     }
 }

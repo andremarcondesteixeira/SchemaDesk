@@ -3,7 +3,7 @@
  * under it the panel of each application layer, of which only the selected layer's is shown
  * (G-10, G-12).
  */
-import { useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { APPLICATION_LAYERS_IN_THE_ORDER_OF_THEIR_TABS, type ApplicationLayer } from './application-layers';
 import { theLayerTabAKeyLeadsTo } from './the-layer-tab-a-key-leads-to';
 
@@ -16,8 +16,11 @@ const LAYER_SELECTED_AT_START: ApplicationLayer = 'Schema';
  * selected tab is a stop of the Tab key, so the focused tab is always the selected one. A panel
  * is labelled by its tab, and the panel of the layer that is not selected stays in the page, hidden,
  * so that what it holds keeps its state (G-12).
+ *
+ * @param props.contentOfTheSchemaPanel What the panel of the Schema layer holds.
+ * @param props.contentOfTheDataPanel What the panel of the Data layer holds.
  */
-export function LayerTabs(): ReactElement {
+export function LayerTabs(props: { readonly contentOfTheSchemaPanel: ReactNode; readonly contentOfTheDataPanel: ReactNode }): ReactElement {
     // Unique in the page, so that a tab and its panel can name each other by id
     const idOfTheseLayerTabs = useId();
     const idOfTheTabOf = (layer: ApplicationLayer): string => `${idOfTheseLayerTabs}-tab-of-${layer}`;
@@ -34,6 +37,13 @@ export function LayerTabs(): ReactElement {
         selectLayer(layerTheKeyLeadsTo);
         tabElementOfEachLayer.current.get(layerTheKeyLeadsTo)?.focus();
     };
+
+    // The panel of a layer, labelled by its tab, and hidden while another layer is selected
+    const panelOf = (layer: ApplicationLayer, content: ReactNode): ReactElement => (
+        <div className="layer-panel" role="tabpanel" aria-labelledby={idOfTheTabOf(layer)} hidden={layer !== selectedLayer}>
+            {content}
+        </div>
+    );
 
     return (
         <div className="layer-tabs">
@@ -61,15 +71,8 @@ export function LayerTabs(): ReactElement {
                     </button>
                 ))}
             </div>
-            {APPLICATION_LAYERS_IN_THE_ORDER_OF_THEIR_TABS.map((layer) => (
-                <div
-                    key={layer}
-                    className="layer-panel"
-                    role="tabpanel"
-                    aria-labelledby={idOfTheTabOf(layer)}
-                    hidden={layer !== selectedLayer}
-                />
-            ))}
+            {panelOf('Schema', props.contentOfTheSchemaPanel)}
+            {panelOf('Data', props.contentOfTheDataPanel)}
         </div>
     );
 }

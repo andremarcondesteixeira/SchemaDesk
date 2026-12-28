@@ -17,4 +17,5 @@ outside `tokens.css`.
 | `base.css` | The `base` layer: the elements with no class: the body, with the font and the color all the text inherits, and the buttons, which take them too. |
 | `layout.css` | The `layout` layer: the page grid (G-1, T-4), with the navigation panel's starting width (G-2), and the navigation panel as a column. |
 | `layer-tabs.css` | The `components` layer of the layer tabs: the row of tabs over its dividing line, and the panel under it. |
+| `trees.css` | The `components` layer of the trees: the message a tree shows in place of its tree items, such as the one of an empty tree. |
 | `states.css` | The `states` layer: how a part of the page looks in a state the user put it in: the ring around what has the keyboard focus, and the selected layer tab. Linked last. |

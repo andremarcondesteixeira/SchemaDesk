@@ -3,7 +3,7 @@ code: T03
 title: 'The trees of both layers come from storage, and start empty'
 kind: feature
 test-level: acceptance
-status: todo
+status: done
 requirements: [ST-1, ST-2, ST-3, ST-7, ST-9, G-35, A-3, A-4]
 ---
 
@@ -31,5 +31,9 @@ Whether storage keeps whole trees or one change at a time was deferred (OQ-4), a
 
 ## Definition of Done
 
-- [ ] Opening the page shows each layer's panel with the message of its empty tree, read from the in-memory storage.
-- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+- [x] Opening the page shows each layer's panel with the message of its empty tree, read from the in-memory storage.
+- [x] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+
+## Notes
+
+2026-12-28: The acceptance test of this feature is the one of T03.01, which was written first and seen red, and passed last; the Definition of Done of T03 is that test's.

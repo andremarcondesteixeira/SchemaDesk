@@ -153,7 +153,7 @@ and allows the user to interact with the app."*
 | ST-6 | **Drafts are never stored** (G-60). |
 | ST-7 | The interface is asynchronous (it returns promises), so that a real storage can replace the in-memory one later without changing the GUI. The in-memory implementation resolves at once. |
 | ST-8 | When a write fails, the user is told in words what was not stored, and nothing on screen claims that it was. (The in-memory storage does not fail, but its tests use a failing fake.) |
-| ST-9 | At start, the GUI reads both trees from storage. It shows a loading state until they arrive, and an error that explains itself if they do not. |
+| ST-9 | At start, the GUI reads both trees from storage. It shows a loading state until they arrive, and an error that explains itself if they do not: "Loading the schema items…", and "The schema items could not be read." followed by the reason storage gives, if it gives one; the same with "data items" for the Data tree. *(starting values)* |
 
 ### GUI state
 

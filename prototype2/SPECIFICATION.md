@@ -286,8 +286,9 @@ prototype2/
 
 ## 9. How it will be built
 
-The work goes one task at a time (Q-1, Q-3), each committed, each followed by
-a Quality Check. The tasks are on the board, `tasks/`, and are done in the
+The work goes one task at a time (Q-1, Q-3), each committed. A Quality Check
+follows each finished top-level task, with every task nested in it (Q-4). The
+tasks are on the board, `tasks/`, and are done in the
 order of their codes:
 
 | Task | What it carries out |

@@ -25,7 +25,10 @@ play each reviewer yourself, one at a time.
 1. **When the user asks for it**, in any wording: "quality check", "run the
    Quality Check", "check the quality of this".
 2. **When you finish a task**, on every commit made since the last Quality
-   Check, as `AGENTS.md` says. A task is the piece of work the user asked for;
+   Check. The owner's rule: "Instead of running the quality check after every
+   commit, run the quality check after finishing a task instead." This is the
+   one place where the rule is written in full. A task is the piece of work the
+   user asked for;
    in work that follows the skill `ai-agents-development-methodology`, it is a
    top-level task of the task board, with every task nested in it. Make the
    last commit of the task first, then run the Quality Check before you end

@@ -12,7 +12,7 @@
  *
  * Everything in this file is a pure function of the text the hook receives, so
  * that all of it can be tested without starting a process. The one file that
- * touches the outside world is `announce-commit-awaiting-quality-check.mjs`.
+ * touches the outside world is `announce-quality-check-rule-after-commit.mjs`.
  *
  * What the hook cannot know: it sees the text of the command, not what git did.
  * A command that only mentions `git commit` (inside a quoted string, for
@@ -50,7 +50,7 @@ const GIT_COMMIT_INVOCATION_PATTERN = new RegExp(
  * recommends for context added by hooks: text written as a command from the
  * system can be mistaken for an attempt to manipulate the model.
  */
-export const COMMIT_AWAITS_QUALITY_CHECK_NOTICE = [
+export const QUALITY_CHECK_RULE_NOTICE_AFTER_A_COMMIT = [
   "A shell command that calls `git commit` has just succeeded in this repository.",
   'The rules of this repository (AGENTS.md, section "Quality Check") call for the Quality Check skill to be run when a task is finished, on the commits made since the last Quality Check, before the turn ends.',
   "The skill's instructions are in .agents/skills/quality-check/SKILL.md.",
@@ -182,7 +182,7 @@ export function decideHookAnswer(standardInputText) {
     standardOutputText: JSON.stringify({
       hookSpecificOutput: {
         hookEventName: "PostToolUse",
-        additionalContext: COMMIT_AWAITS_QUALITY_CHECK_NOTICE,
+        additionalContext: QUALITY_CHECK_RULE_NOTICE_AFTER_A_COMMIT,
       },
     }),
     standardErrorText: "",

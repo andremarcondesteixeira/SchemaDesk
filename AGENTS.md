@@ -28,16 +28,9 @@ five principles each, and reports every violation without changing any code. Its
 Run the Quality Check:
 
 1. **When the user asks for it.**
-2. **When you finish a task, on every commit made since the last Quality
-   Check.** The owner's rule: "Instead of running the quality check after every
-   commit, run the quality check after finishing a task instead." A task is the
-   piece of work the user asked for; in work that follows the development
-   methodology, it is a top-level task of the task board, with every task
-   nested in it. Make the last commit of the task first, then run the Quality
-   Check before you end your turn. No finished task is exempt: not a small one,
-   not one that only touches documentation, and not one that applies the
-   corrections of an earlier Quality Check. The corrections of one Quality
-   Check are checked together, once they are all committed.
+2. **When you finish a task**, before you end your turn. What a task is, and
+   which commits the Quality Check then covers, is in the skill, under "When
+   to run it".
 
 To run it, read the skill's `SKILL.md` in full and follow it. If your tool lists
 a skill named `quality-check`, invoking that skill does the same.

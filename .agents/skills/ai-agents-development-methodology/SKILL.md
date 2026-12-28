@@ -386,12 +386,9 @@ and, later, in place of its first part:
 > Instead of running the quality check after every commit, run the quality
 > check after finishing a task instead.
 
-1. **Run the Quality Check when a top-level task is finished**: when it is
-   `done`, with every task nested in it, and its last commit is made. It
-   covers every commit made since the last Quality Check
-   (`git diff <last checked commit> HEAD`), as the skill `quality-check`
-   describes. The commits of the nested tasks are not checked one by one: they
-   are checked together, with the task they belong to.
+1. **Run the Quality Check when a task is finished**, as the skill
+   `quality-check` says under "When to run it": which task that is here, and
+   which commits it covers, are written there.
 2. **Each finding becomes a task on the board, and only a finding does.** The
    owner's rule:
 
@@ -415,8 +412,8 @@ and, later, in place of its first part:
      reproduces the bug, as any fix does.
 3. **The finding tasks are done next**, before the work goes on with the next
    task of the specification, and each goes through the cycle like any other
-   task. Once all the finding tasks of one Quality Check are done and
-   committed, their commits get one Quality Check of their own, together.
+   task. Their commits get a Quality Check of their own, as "When to run it"
+   says.
 4. **What is the owner's to decide stays the owner's.** Two kinds of finding
    become `blocked` tasks, with `blocked-by: the owner's decision`, and are put
    to the owner:

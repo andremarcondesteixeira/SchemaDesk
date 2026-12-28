@@ -16,7 +16,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import {
-  COMMIT_AWAITS_QUALITY_CHECK_NOTICE,
+  QUALITY_CHECK_RULE_NOTICE_AFTER_A_COMMIT,
   decideHookAnswer,
   doesShellCommandCallGitCommit,
   parseShellCommandTextFromHookInput,
@@ -170,20 +170,20 @@ describe("deciding the hook's answer", () => {
     assert.deepEqual(JSON.parse(hookAnswer.standardOutputText), {
       hookSpecificOutput: {
         hookEventName: "PostToolUse",
-        additionalContext: COMMIT_AWAITS_QUALITY_CHECK_NOTICE,
+        additionalContext: QUALITY_CHECK_RULE_NOTICE_AFTER_A_COMMIT,
       },
     });
   });
 
   test("the notice names the rule and the place of the skill's instructions", () => {
-    assert.match(COMMIT_AWAITS_QUALITY_CHECK_NOTICE, /AGENTS\.md/);
-    assert.match(COMMIT_AWAITS_QUALITY_CHECK_NOTICE, /\.agents\/skills\/quality-check\/SKILL\.md/);
+    assert.match(QUALITY_CHECK_RULE_NOTICE_AFTER_A_COMMIT, /AGENTS\.md/);
+    assert.match(QUALITY_CHECK_RULE_NOTICE_AFTER_A_COMMIT, /\.agents\/skills\/quality-check\/SKILL\.md/);
   });
 
   test("the notice says that a Quality Check is due when the commit finishes a task, and not for every commit", () => {
-    assert.match(COMMIT_AWAITS_QUALITY_CHECK_NOTICE, /when a task is finished/);
-    assert.match(COMMIT_AWAITS_QUALITY_CHECK_NOTICE, /If this commit does not finish a task, no Quality Check is due for it\./);
-    assert.doesNotMatch(COMMIT_AWAITS_QUALITY_CHECK_NOTICE, /every new commit/);
+    assert.match(QUALITY_CHECK_RULE_NOTICE_AFTER_A_COMMIT, /when a task is finished/);
+    assert.match(QUALITY_CHECK_RULE_NOTICE_AFTER_A_COMMIT, /If this commit does not finish a task, no Quality Check is due for it\./);
+    assert.doesNotMatch(QUALITY_CHECK_RULE_NOTICE_AFTER_A_COMMIT, /every new commit/);
   });
 
   test("a command without a commit is answered with silence", () => {
@@ -208,7 +208,7 @@ describe("deciding the hook's answer", () => {
 });
 
 describe("the program that Claude Code runs", () => {
-  const pathOfHookProgram = join(import.meta.dirname, "announce-commit-awaiting-quality-check.mjs");
+  const pathOfHookProgram = join(import.meta.dirname, "announce-quality-check-rule-after-commit.mjs");
 
   /**
    * Runs the hook as Claude Code does: as a process of its own, with the hook
@@ -235,7 +235,7 @@ describe("the program that Claude Code runs", () => {
     assert.deepEqual(runHookProgram(standardInputText), decideHookAnswer(standardInputText));
     assert.equal(
       JSON.parse(runHookProgram(standardInputText).standardOutputText).hookSpecificOutput.additionalContext,
-      COMMIT_AWAITS_QUALITY_CHECK_NOTICE,
+      QUALITY_CHECK_RULE_NOTICE_AFTER_A_COMMIT,
     );
   });
 

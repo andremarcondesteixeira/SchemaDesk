@@ -23,12 +23,12 @@ follow the rule in `AGENTS.md` unaided.
 
 `.claude/settings.json` registers the hook for the `PostToolUse` event of the
 `Bash` and `PowerShell` tools. After every successful call of one of them,
-Claude Code starts `announce-commit-awaiting-quality-check.mjs` with Node.js and
+Claude Code starts `announce-quality-check-rule-after-commit.mjs` with Node.js and
 writes a JSON description of the call to its standard input.
 
 | File | What it holds |
 | --- | --- |
-| `announce-commit-awaiting-quality-check.mjs` | The program Claude Code runs. It reads standard input, asks for the answer, and writes it out. It decides nothing. |
+| `announce-quality-check-rule-after-commit.mjs` | The program Claude Code runs. It reads standard input, asks for the answer, and writes it out. It decides nothing. |
 | `quality-check-notice.mjs` | Every decision, as pure functions: how the command is read from the input, whether it calls `git commit`, and what the hook answers. |
 | `quality-check-notice.test.mjs` | The tests of both files. |
 

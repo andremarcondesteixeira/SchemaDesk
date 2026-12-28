@@ -2,7 +2,9 @@
 
 The domain, in pure TypeScript (A-1): the trees of the two application layers,
 and their rules, the shell it offers of each tree, and the repository of each tree that it needs, declared in its own words. It imports nothing from the other folders, from React or from
-the browser, which the linter enforces. The Schema layer and the Data layer have
+the browser, which the linter enforces. Its functional core, all of it but the shell of each tree,
+the repositories and the tests, is pure (A-7): the linter refuses there an import of a shell or a
+repository, `async`, `await`, and a `throw` it can see. The Schema layer and the Data layer have
 separate types for everything (D-1 to D-5), each in its own folder.
 
 | Path | What it holds |

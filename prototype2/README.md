@@ -50,6 +50,6 @@ The first time, Playwright needs its browser: `npx playwright install chromium`.
 | `vite.config.ts` | The dev server, the build, and Vitest with its 100 % coverage threshold. It also exports the URL of the dev server, for Playwright. |
 | `vitest.setup.ts` | What runs around every Vitest test: removing what a test rendered. |
 | `playwright.config.ts` | Playwright: the browser, the window size, the dev server it starts, and snapshot comparisons that allow no pixel to differ. |
-| `oxlint.config.ts` | The rules of the TypeScript linter, among them the import rules between the architectural layers (A-1 to A-5): one override for `src/core/`, one for `src/storage/` and one for `src/gui/`, built from the patterns they share. |
+| `oxlint.config.ts` | The rules of the TypeScript linter, among them the import rules between the architectural layers (A-1 to A-5): one override for `src/core/`, one for `src/storage/` and one for `src/gui/`, built from the patterns they share; and the purity of the functional core, as far as oxlint sees it (A-7): in `src/core/`, but for the shell of each tree, the repositories and the tests, no import of a shell or a repository, no `async`, no `await`, and no `throw` of a literal or of a built-in error. |
 | `stylelint.config.ts` | The linter of the stylesheets: no `!important` (S-CSS-3), and no length or color written outside `styles/tokens.css` (S-CSS-4). |
 | `.gitignore` | What npm, the build and the test runs write, which is not committed. |

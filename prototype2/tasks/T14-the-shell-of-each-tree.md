@@ -3,7 +3,7 @@ code: T14
 title: 'Each tree has a shell, and the linter keeps its functional core pure'
 kind: change
 test-level: check
-status: doing
+status: done
 requirements: [A-1, A-3, A-4, A-7, A-9]
 ---
 
@@ -31,6 +31,10 @@ The shell keeps the new tree (A-9) once a change of a tree exists, in T04; readi
 
 ## Definition of Done
 
-- [ ] No "operations" of a tree are left: the GUI is given the shell of each tree.
-- [ ] The linter refuses an import of the shell or of the repository in the module of a tree's aggregate, and what else of A-7 it can see.
-- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+- [x] No "operations" of a tree are left: the GUI is given the shell of each tree.
+- [x] The linter refuses an import of the shell or of the repository in the module of a tree's aggregate, and what else of A-7 it can see.
+- [x] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+
+## Notes
+
+2026-12-28: done through T14.01 (the operations are the shell) and T14.02 (the linter keeps the functional core pure). A throw of a value held in a variable is the one part of a `throw` that oxlint cannot see; it is left to the review of the Quality Check (principle 33).

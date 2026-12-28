@@ -3,7 +3,7 @@
  * under it the panel of each application layer, of which only the selected layer's is shown
  * (G-10, G-12).
  */
-import { useId, type ReactElement } from 'react';
+import { useId, useState, type ReactElement } from 'react';
 
 /** The application layers, in the order of their tabs in the row (G-10). */
 const APPLICATION_LAYERS_IN_THE_ORDER_OF_THEIR_TABS = ['Schema', 'Data'] as const;
@@ -18,13 +18,15 @@ type ApplicationLayer = (typeof APPLICATION_LAYERS_IN_THE_ORDER_OF_THEIR_TABS)[n
 const LAYER_SELECTED_AT_START: ApplicationLayer = 'Schema';
 
 /**
- * The layer tabs and the panels of the two application layers. A panel is labelled by its tab, and
- * the panel of the layer that is not selected stays in the page, hidden.
+ * The layer tabs and the panels of the two application layers. A click on a tab selects it. A panel
+ * is labelled by its tab, and the panel of the layer that is not selected stays in the page, hidden,
+ * so that what it holds keeps its state (G-12).
  */
 export function LayerTabs(): ReactElement {
     // Unique in the page, so that a tab and its panel can name each other by id
     const idOfTheseLayerTabs = useId();
     const idOfTheTabOf = (layer: ApplicationLayer): string => `${idOfTheseLayerTabs}-tab-of-${layer}`;
+    const [selectedLayer, selectLayer] = useState<ApplicationLayer>(LAYER_SELECTED_AT_START);
 
     return (
         <div className="layer-tabs">
@@ -36,7 +38,8 @@ export function LayerTabs(): ReactElement {
                         type="button"
                         role="tab"
                         id={idOfTheTabOf(layer)}
-                        aria-selected={layer === LAYER_SELECTED_AT_START}
+                        aria-selected={layer === selectedLayer}
+                        onClick={() => selectLayer(layer)}
                     >
                         {layer}
                     </button>
@@ -48,7 +51,7 @@ export function LayerTabs(): ReactElement {
                     className="layer-panel"
                     role="tabpanel"
                     aria-labelledby={idOfTheTabOf(layer)}
-                    hidden={layer !== LAYER_SELECTED_AT_START}
+                    hidden={layer !== selectedLayer}
                 />
             ))}
         </div>

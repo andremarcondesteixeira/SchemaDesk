@@ -8,5 +8,5 @@ and the look of the selected tab in [`../../../styles/states.css`](../../../styl
 
 | File | What it holds |
 | --- | --- |
-| `layer-tabs.tsx` | The component: the tabs, with the ARIA roles `tablist`, `tab` and `tabpanel`, Schema selected at start, and each panel labelled by its tab. |
+| `layer-tabs.tsx` | The component: the tabs, with the ARIA roles `tablist`, `tab` and `tabpanel`, Schema selected at start, a click that selects a tab, and each panel labelled by its tab. |
 | `layer-tabs.test.tsx` | Its unit tests. |

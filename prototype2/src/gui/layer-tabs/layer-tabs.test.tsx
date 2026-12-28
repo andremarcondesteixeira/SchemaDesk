@@ -1,7 +1,7 @@
 /**
  * The layer tabs, Schema and Data, and the panel of each application layer.
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test } from 'vitest';
 import { LayerTabs } from './layer-tabs';
 
@@ -10,6 +10,23 @@ test('at start the Schema tab is selected and its panel is shown, and the Data p
 
     expect(screen.getByRole('tab', { name: 'Schema', selected: true })).toBeDefined();
     expect(screen.getByRole('tab', { name: 'Data', selected: false })).toBeDefined();
+    expect(screen.getByRole('tabpanel', { name: 'Schema' })).toBeDefined();
+    expect(screen.queryByRole('tabpanel', { name: 'Data' })).toBeNull();
+});
+
+test('a click on a layer tab selects it and shows its panel, and the other panel stays in the page, hidden', () => {
+    render(<LayerTabs />);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Data' }));
+    expect(screen.getByRole('tab', { name: 'Data', selected: true })).toBeDefined();
+    expect(screen.getByRole('tab', { name: 'Schema', selected: false })).toBeDefined();
+    expect(screen.getByRole('tabpanel', { name: 'Data' })).toBeDefined();
+    expect(screen.queryByRole('tabpanel', { name: 'Schema' })).toBeNull();
+    // The hidden panel is still in the page: a hidden element has no accessible name, so both are counted
+    expect(screen.getAllByRole('tabpanel', { hidden: true })).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Schema' }));
+    expect(screen.getByRole('tab', { name: 'Schema', selected: true })).toBeDefined();
     expect(screen.getByRole('tabpanel', { name: 'Schema' })).toBeDefined();
     expect(screen.queryByRole('tabpanel', { name: 'Data' })).toBeNull();
 });

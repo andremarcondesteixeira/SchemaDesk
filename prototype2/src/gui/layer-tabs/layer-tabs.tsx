@@ -27,7 +27,7 @@ export function LayerTabs(): ReactElement {
     const tabElementOfEachLayer = useRef(new Map<ApplicationLayer, HTMLButtonElement | null>());
 
     const selectTheLayerTabTheKeyLeadsTo = (keyboardEvent: KeyboardEvent): void => {
-        const layerTheKeyLeadsTo = theLayerTabAKeyLeadsTo(selectedLayer, keyboardEvent.key);
+        const layerTheKeyLeadsTo = theLayerTabAKeyLeadsTo(selectedLayer, keyboardEvent);
         if (layerTheKeyLeadsTo === undefined) {
             return;
         }

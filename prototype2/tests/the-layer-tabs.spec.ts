@@ -78,6 +78,23 @@ test('the Tab key stops on the selected layer tab only, so the keys always start
     await expect(schemaTab, 'once Data is selected, Schema is no stop of the Tab key').not.toBeFocused();
 });
 
+test('an arrow key, Home or End pressed with Alt, Ctrl, Meta or Shift leaves the selected layer tab and the focus where they were', async ({ page }) => {
+    await page.goto('/');
+    const navigationPanel = page.getByRole('navigation');
+    const schemaTab = navigationPanel.getByRole('tab', { name: 'Schema' });
+
+    await page.keyboard.press('Tab');
+    await expect(schemaTab).toBeFocused();
+
+    // Alt+ArrowLeft is left out: it is the browser's Back, which would leave the page
+    const modifiedKeys = ['Alt+ArrowRight', 'Control+ArrowRight', 'Meta+ArrowLeft', 'Shift+ArrowLeft', 'Alt+End', 'Control+End', 'Meta+End', 'Shift+End'];
+    for (const modifiedKey of modifiedKeys) {
+        await page.keyboard.press(modifiedKey);
+        await expect(schemaTab, `${modifiedKey} leaves the Schema tab selected`).toHaveAttribute('aria-selected', 'true');
+        await expect(schemaTab, `${modifiedKey} leaves the focus on the Schema tab`).toBeFocused();
+    }
+});
+
 test('the navigation panel with the Data tab selected looks as its baseline image', async ({ page }) => {
     await page.goto('/');
     const navigationPanel = page.getByRole('navigation');

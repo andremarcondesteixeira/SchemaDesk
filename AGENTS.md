@@ -28,10 +28,16 @@ five principles each, and reports every violation without changing any code. Its
 Run the Quality Check:
 
 1. **When the user asks for it.**
-2. **After every git commit you make, on that commit.** Make the commit first,
-   then run the Quality Check before you end your turn. No commit is exempt:
-   not a small one, not one that only touches documentation, and not one that
-   applies the corrections of an earlier Quality Check.
+2. **When you finish a task, on every commit made since the last Quality
+   Check.** The owner's rule: "Instead of running the quality check after every
+   commit, run the quality check after finishing a task instead." A task is the
+   piece of work the user asked for; in work that follows the development
+   methodology, it is a top-level task of the task board, with every task
+   nested in it. Make the last commit of the task first, then run the Quality
+   Check before you end your turn. No finished task is exempt: not a small one,
+   not one that only touches documentation, and not one that applies the
+   corrections of an earlier Quality Check. The corrections of one Quality
+   Check are checked together, once they are all committed.
 
 To run it, read the skill's `SKILL.md` in full and follow it. If your tool lists
 a skill named `quality-check`, invoking that skill does the same.
@@ -40,5 +46,5 @@ The Quality Check ends with a report and a question to the user about which
 findings to correct. Correct nothing it reports until the user has answered.
 
 The one exception is work that follows the development methodology (see the
-section above): its skill says, under "After each commit", how the findings
+section above): its skill says, under "After each finished task", how the findings
 become tasks instead.

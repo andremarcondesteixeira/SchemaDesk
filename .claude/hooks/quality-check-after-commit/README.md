@@ -2,11 +2,15 @@
 
 ## What it is for
 
-The rules of this repository ([AGENTS.md](../../../AGENTS.md)) say that every
-commit an AI coding agent makes gets a Quality Check. A rule in a file can be
-forgotten in the middle of long work. This hook makes Claude Code itself notice
-the commit: right after a shell command that calls `git commit` has succeeded,
-it places a notice in front of the model that names the rule and the skill.
+The rules of this repository ([AGENTS.md](../../../AGENTS.md)) say that an AI
+coding agent runs a Quality Check when it finishes a task, on the commits made
+since the last Quality Check. A task is finished by a commit, and a rule in a
+file can be forgotten in the middle of long work. This hook makes Claude Code
+itself notice the commit: right after a shell command that calls `git commit`
+has succeeded, it places a notice in front of the model that names the rule and
+the skill. The hook cannot tell whether the commit finished a task, so the
+notice says that a commit that finishes none needs no Quality Check, and leaves
+that to the model.
 
 The hook only reminds. It does not run the Quality Check, and it cannot force
 the model to run it. The Quality Check itself is the skill in
@@ -41,7 +45,10 @@ The hook answers in one of three ways:
 - **It reads the text of the command, not what git did.** A command that only
   mentions `git commit`, inside a quoted string for instance, is announced as
   well. The notice therefore states what was observed and ends with "If the
-  command did not create a commit, no Quality Check is due for it."
+  command did not create a commit, no Quality Check is due for it either."
+- **It does not know whether the commit finished a task.** The notice comes
+  after every commit, and says that one that finishes no task needs no
+  Quality Check.
 - **Commits made in other ways are not announced**: `git merge`, `git revert`,
   `git cherry-pick`, `git rebase`, a commit made through an alias or a script,
   and a commit the user makes outside Claude Code.

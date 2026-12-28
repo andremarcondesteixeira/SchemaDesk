@@ -1,6 +1,6 @@
 ---
 name: quality-check
-description: Quality Check. Reviews code against the repository owner's design principles, with six independent reviewers that verify up to five principles each, and reports every violation without changing any code. Use it when the user asks for a quality check, and after every git commit, on that commit.
+description: Quality Check. Reviews code against the repository owner's design principles, with six independent reviewers that verify up to five principles each, and reports every violation without changing any code. Use it when the user asks for a quality check, and when a task is finished, on the commits made since the last Quality Check.
 ---
 
 # Quality Check
@@ -24,17 +24,23 @@ play each reviewer yourself, one at a time.
 
 1. **When the user asks for it**, in any wording: "quality check", "run the
    Quality Check", "check the quality of this".
-2. **After every git commit you make**, on that commit. Make the commit first,
-   then run the Quality Check before you end your turn. This holds for every
-   commit: a small one, one that only touches documentation, and one that
-   applies the corrections of an earlier Quality Check.
+2. **When you finish a task**, on every commit made since the last Quality
+   Check, as `AGENTS.md` says. A task is the piece of work the user asked for;
+   in work that follows the skill `ai-agents-development-methodology`, it is a
+   top-level task of the task board, with every task nested in it. Make the
+   last commit of the task first, then run the Quality Check before you end
+   your turn. This holds for every finished task: a small one, one that only
+   touches documentation, and one that applies the corrections of an earlier
+   Quality Check. The corrections of one Quality Check are checked together,
+   once they are all committed. A commit that finishes no task is not checked
+   on its own: it is checked with the task it belongs to.
 
 ## Step 1: decide what is reviewed
 
 | Situation | What is reviewed | Command that shows it |
 | --- | --- | --- |
-| After a commit | The changes of that commit | `git show HEAD` |
-| After several commits since the last Quality Check | The changes of all of them together | `git diff <last checked commit> HEAD` |
+| A task is finished, in one commit since the last Quality Check | The changes of that commit | `git show HEAD` |
+| A task is finished, in several commits since the last Quality Check | The changes of all of them together | `git diff <last checked commit> HEAD` |
 | The user named something (a file, a folder, a commit, a range, "everything") | Exactly that | Whatever shows it |
 | The user asked and named nothing, and there are uncommitted changes | The uncommitted changes, new files included | `git status` and `git diff HEAD` |
 | The user asked and named nothing, and the working tree is clean | The last commit | `git show HEAD` |
@@ -243,9 +249,10 @@ Then ask the user which findings to correct. Do not correct anything on your own
 initiative: the Quality Check reports, and the user decides.
 
 **The one exception is work that follows the development methodology**: the
-skill `ai-agents-development-methodology` says, under "After each commit", how
-the findings become tasks there instead.
+skill `ai-agents-development-methodology` says, under "After each finished
+task", how the findings become tasks there instead.
 
 In any other work, once the user has chosen which findings to correct, make
-the corrections as ordinary work under the project's rules. The commit that
-holds them gets a Quality Check of its own, like every other commit.
+the corrections as ordinary work under the project's rules. Once they are all
+committed, they get a Quality Check of their own, like every other finished
+task.

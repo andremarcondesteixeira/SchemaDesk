@@ -346,8 +346,8 @@ Never report a test as having failed or passed when you did not run it.
 
 ## How it works with the rest of this repository
 
-- **The Quality Check** runs after every commit, as `AGENTS.md` says. It does
-  not replace this method, and this method does not replace it.
+- **The Quality Check** runs when a task is finished, as `AGENTS.md` says. It
+  does not replace this method, and this method does not replace it.
 
 ## Commits
 
@@ -374,15 +374,24 @@ The owner's rule:
 - **The message names the tasks by their codes** (`T04.02.01`), and says in
   its first line what the commit makes true.
 
-## After each commit: the Quality Check, and its findings as tasks
+## After each finished task: the Quality Check, and its findings as tasks
 
-The owner's rule:
+The owner's rules:
 
 > After each commit, run the quality check skill and take note of the findings
 > as new tasks.
 
-1. **Run the Quality Check right after each commit**, on that commit, as the
-   skill `quality-check` describes. Do not wait for several commits.
+and, later, in place of its first part:
+
+> Instead of running the quality check after every commit, run the quality
+> check after finishing a task instead.
+
+1. **Run the Quality Check when a top-level task is finished**: when it is
+   `done`, with every task nested in it, and its last commit is made. It
+   covers every commit made since the last Quality Check
+   (`git diff <last checked commit> HEAD`), as the skill `quality-check`
+   describes. The commits of the nested tasks are not checked one by one: they
+   are checked together, with the task they belong to.
 2. **Each finding becomes a task on the board, and only a finding does.** The
    owner's rule:
 
@@ -406,7 +415,8 @@ The owner's rule:
      reproduces the bug, as any fix does.
 3. **The finding tasks are done next**, before the work goes on with the next
    task of the specification, and each goes through the cycle like any other
-   task. Their commits get a Quality Check of their own.
+   task. Once all the finding tasks of one Quality Check are done and
+   committed, their commits get one Quality Check of their own, together.
 4. **What is the owner's to decide stays the owner's.** Two kinds of finding
    become `blocked` tasks, with `blocked-by: the owner's decision`, and are put
    to the owner:

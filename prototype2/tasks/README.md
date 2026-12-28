@@ -23,7 +23,7 @@ T03.02.01       the first task nested in T03.02
 
 - The findings of a Quality Check are tasks too, in a series of their own:
   each finding is one `QC<nn>` task, numbered on from the last `QC` code, and a
-  run with no finding has no task (see "After each commit" in the skill). They
+  run with no finding has no task (see "After each finished task" in the skill). They
   are done before the work goes on with the next `T` task. The tasks `QC01` to
   `QC09` were written under an earlier rule, when each run was a task and its
   findings were nested in it (`QC04.03`), and a run with no finding had a task

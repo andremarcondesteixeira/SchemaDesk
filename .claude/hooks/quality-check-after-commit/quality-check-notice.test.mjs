@@ -180,6 +180,12 @@ describe("deciding the hook's answer", () => {
     assert.match(COMMIT_AWAITS_QUALITY_CHECK_NOTICE, /\.agents\/skills\/quality-check\/SKILL\.md/);
   });
 
+  test("the notice says that a Quality Check is due when the commit finishes a task, and not for every commit", () => {
+    assert.match(COMMIT_AWAITS_QUALITY_CHECK_NOTICE, /when a task is finished/);
+    assert.match(COMMIT_AWAITS_QUALITY_CHECK_NOTICE, /If this commit does not finish a task, no Quality Check is due for it\./);
+    assert.doesNotMatch(COMMIT_AWAITS_QUALITY_CHECK_NOTICE, /every new commit/);
+  });
+
   test("a command without a commit is answered with silence", () => {
     assert.deepEqual(decideHookAnswer(buildHookInputForShellCommand("git status")), {
       exitCode: 0,

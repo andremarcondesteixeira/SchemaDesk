@@ -1,6 +1,6 @@
 ---
 name: quality-check
-description: Quality Check. Reviews code against the repository owner's design principles, with six independent reviewers that verify up to five principles each, and reports every violation without changing any code. Use it when the user asks for a quality check, and after every git commit, on that commit.
+description: Quality Check. Reviews code against the repository owner's design principles, with six independent reviewers that verify up to five principles each, and reports every violation without changing any code. Use it when the user asks for a quality check, and when a task is finished, on the commits made since the last Quality Check.
 ---
 
 # Quality Check (pointer for Claude Code)

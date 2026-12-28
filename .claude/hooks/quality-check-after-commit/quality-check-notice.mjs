@@ -5,8 +5,10 @@
  * tools (Bash or PowerShell) and hands it a description of that call as JSON.
  * When the shell command made a git commit, the hook answers with a notice that
  * Claude Code places in front of the model: the rules of this repository
- * (AGENTS.md) call for a Quality Check of every commit, and the notice makes
- * sure the commit is not overlooked.
+ * (AGENTS.md) call for a Quality Check when a task is finished, and a commit is
+ * where a task is finished, so the notice makes sure a finished task is not
+ * overlooked. The hook cannot tell whether the commit finished a task: the
+ * notice says so, and leaves that to the model.
  *
  * Everything in this file is a pure function of the text the hook receives, so
  * that all of it can be tested without starting a process. The one file that
@@ -50,9 +52,10 @@ const GIT_COMMIT_INVOCATION_PATTERN = new RegExp(
  */
 export const COMMIT_AWAITS_QUALITY_CHECK_NOTICE = [
   "A shell command that calls `git commit` has just succeeded in this repository.",
-  'The rules of this repository (AGENTS.md, section "Quality Check") call for the Quality Check skill to be run on every new commit, before the turn ends.',
+  'The rules of this repository (AGENTS.md, section "Quality Check") call for the Quality Check skill to be run when a task is finished, on the commits made since the last Quality Check, before the turn ends.',
   "The skill's instructions are in .agents/skills/quality-check/SKILL.md.",
-  "If the command did not create a commit, no Quality Check is due for it.",
+  "If this commit does not finish a task, no Quality Check is due for it.",
+  "If the command did not create a commit, no Quality Check is due for it either.",
 ].join(" ");
 
 /**

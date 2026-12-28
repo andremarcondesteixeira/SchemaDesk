@@ -4,6 +4,13 @@
  */
 @layer base {
     body {
+        color: var(--color-of-the-text);
         font-family: var(--font-family-of-the-text);
+    }
+
+    /* A button is drawn in the font and the color of the text around it, not in the browser's own */
+    button {
+        color: inherit;
+        font: inherit;
     }
 }

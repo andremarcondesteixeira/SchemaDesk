@@ -24,3 +24,4 @@ is looked at before it is committed.
 | `the-font.spec.ts` | The text is in Atkinson Hyperlegible, and the face it is drawn in is that font's, not the fallback's. |
 | `the-page-grid.spec.ts` | The three columns fill the window side by side; the navigation panel starts 24rem wide; the resize handle shows no resize cursor before it can be dragged; and the snapshot of the page as it opens. |
 | `the-page-grid.spec.ts-snapshots/` | The baseline images of that file's snapshot tests, for Chromium on Windows. |
+| `the-layer-tabs.spec.ts` | The layer tabs: Schema is selected at start and its panel is shown. |

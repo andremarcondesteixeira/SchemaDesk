@@ -1,0 +1,11 @@
+/*
+ * The `states` layer: how a part of the page looks in a state the user put it in (S-CSS-2). It
+ * comes last, so that a state wins over the look of the component it is the state of.
+ */
+@layer states {
+    /* The selected layer tab: in the color of the text, with the accent's mark under it */
+    .layer-tab[aria-selected='true'] {
+        border-block-end-color: var(--color-of-the-accent);
+        color: var(--color-of-the-text);
+    }
+}

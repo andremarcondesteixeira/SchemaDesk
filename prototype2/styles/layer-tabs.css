@@ -1,0 +1,47 @@
+/*
+ * The layer tabs (src/gui/layer-tabs/), in the `components` layer: the row of the two tabs, Schema
+ * and Data, over a dividing line, and under it the panel of the selected layer, which takes the rest
+ * of the navigation panel's height. How a selected tab looks is in the `states` layer.
+ */
+@layer components {
+    .layer-tabs {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-block-size: 0;
+    }
+
+    /* The two tabs share the width of the row equally */
+    .layer-tabs-row {
+        display: flex;
+        gap: var(--space-small);
+        padding-inline: var(--space-small);
+        border-block-end: var(--width-of-a-dividing-line) solid var(--color-of-a-dividing-line);
+    }
+
+    /*
+     * A tab is a button with no box of its own: only its text, quiet until it is selected. Its mark,
+     * transparent until the tab is selected, is drawn over the row's dividing line.
+     */
+    .layer-tab {
+        flex: 1;
+        margin-block-end: calc(-1 * var(--width-of-a-dividing-line));
+        padding-block: var(--space-small);
+        border: none;
+        border-block-end: var(--thickness-of-the-selected-tab-mark) solid transparent;
+        background: none;
+        color: var(--color-of-quiet-text);
+        cursor: pointer;
+
+        &:hover {
+            color: var(--color-of-the-text);
+        }
+    }
+
+    /* The panel of the selected layer; the other one is hidden by its `hidden` attribute */
+    .layer-panel {
+        flex: 1;
+        min-block-size: 0;
+        overflow: auto;
+    }
+}

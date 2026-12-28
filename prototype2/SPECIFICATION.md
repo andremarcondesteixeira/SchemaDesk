@@ -261,7 +261,7 @@ and allows the user to interact with the app."*
 | Q-4 | The code follows the principles of the Quality Check, and the Quality Check runs when a task is finished (`AGENTS.md`). |
 | Q-5 | Names are long and describe what they name. Every file starts with a comment that says what it is for. Every exported function, type, component and property is documented. |
 | Q-6 | Rules are enforced by the types first, then by the linter, and only last by documentation. |
-| Q-7 | Acceptance tests, integration tests and the unit tests of components go through what the user sees and does: visible text, labels, and the native roles of elements (a button, a text box). They never use CSS classes or test ids. Core functions and the code that computes the GUI state are unit-tested as pure functions. |
+| Q-7 | Acceptance tests, integration tests and the unit tests of components go through what the user sees and does: visible text, labels, the native roles of elements (a button, a text box), and the ARIA roles and states of an element that has no native role for what it is (a tab, which is selected or not). They never use CSS classes or test ids. Core functions and the code that computes the GUI state are unit-tested as pure functions. |
 
 ## 8. Folders of `prototype2/`
 

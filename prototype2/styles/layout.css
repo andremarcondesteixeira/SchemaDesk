@@ -15,5 +15,12 @@
         block-size: 100%;
     }
 
+    /* The navigation panel is a column: the layer tabs, whose panel takes the rest of its height */
+    .navigation-panel {
+        display: flex;
+        flex-direction: column;
+        background-color: var(--color-of-the-navigation-panel);
+    }
+
     /* The resize handle gets its resize cursor once it can be dragged (G-70), not before */
 }

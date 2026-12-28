@@ -3,7 +3,7 @@ code: T02
 title: 'The layer tabs show the panel of each application layer'
 kind: feature
 test-level: acceptance
-status: todo
+status: doing
 requirements: [G-10, G-11, G-12]
 ---
 

@@ -368,6 +368,7 @@ order of this table:
 | T13 | Expected failures are values: the repositories always resolve (A-22, ST-7) |
 | T14 | The shell of each tree, and a functional core that the linter keeps pure (A-1, A-3, A-4, A-7, A-9) |
 | T15 | An unexpected error warns the user, and the application keeps running (A-23, G-90) |
+| T16 | An error thrown while a panel is drawn leaves the other panel working, and warns the user (A-23, G-90, OQ-12) |
 | T04 | Adding folders and entries, and drafts |
 | T05 | Selecting tree items and expanding folders |
 | T06 | The tabs of open entries: preview and kept |
@@ -413,3 +414,4 @@ or what the owner decided in review.
 | OQ-10 | Any conventions for React itself: function components only, one component per file, hooks named `use…`, and no `useEffect` for what can be computed while rendering. | Yes to all four. |
 | OQ-11 | Which keys preview and keep an entry from the keyboard, in place of the click and the double click (G-46, G-47)? | Space on an entry opens it in the preview tab. Enter on an entry opens it in a kept tab, or keeps its preview tab. |
 | OQ-12 | An unexpected error thrown while React draws a part of the page leaves that part with nothing to draw (A-23, G-90). What does the user see in its place? | Each of the two panels has its own error boundary. The panel where it happened shows, in place of its content, `The navigation panel could not be drawn.` or `The main panel could not be drawn.` *(starting values)*, with no advice to reload, since reloading empties the trees (ST-3); the other panel keeps working, and the banner of G-90 is shown. |
+| OQ-13 | Where does the keyboard focus go once the banner of an unexpected error is closed (G-85, G-90)? | Back to what had it before the close button got it, so that a user who went up to the banner from a tree goes back there. When nothing had it, nothing has it after: the focus was not lost, since it was nowhere. |

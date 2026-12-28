@@ -28,6 +28,10 @@
         --color-of-a-dividing-line: oklch(90% 0.01 265);
         /* The one accent, which marks what is selected */
         --color-of-the-accent: oklch(55% 0.19 265);
+        /* The banner of an unexpected error, in a warm color that stands apart from the cool ones,
+           and the line that divides it from the panels under it */
+        --color-of-a-warning: oklch(95% 0.06 85);
+        --color-of-the-edge-of-a-warning: oklch(78% 0.12 80);
 
         /* The sizes of lines and marks */
         --width-of-a-dividing-line: 1px;
@@ -35,6 +39,8 @@
         --thickness-of-the-selected-tab-mark: 0.125rem;
         /* The ring around what has the keyboard focus */
         --width-of-the-focus-ring: 0.125rem;
+        /* The cross of a close button, larger than the text, so that it is easy to hit */
+        --size-of-a-close-cross: 1.5rem;
 
         /* The spaces */
         --space-small: 0.5rem;

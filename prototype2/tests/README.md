@@ -28,3 +28,5 @@ is looked at before it is committed.
 | `the-layer-tabs.spec.ts-snapshots/` | The baseline images of that file's snapshot tests, for Chromium on Windows. |
 | `the-trees-at-start.spec.ts` | The trees at start: each layer's panel says that its tree has nothing yet; and the snapshot of the navigation panel with the empty Schema tree. |
 | `the-trees-at-start.spec.ts-snapshots/` | The baseline images of that file's snapshot tests, for Chromium on Windows. |
+| `unexpected-errors.spec.ts` | An unexpected error: an error and a rejection that nothing catches each show the banner above the panels, once, and the application keeps working; closing the banner removes it and gives the focus back to what had it; and the snapshot of the page with the banner. |
+| `unexpected-errors.spec.ts-snapshots/` | The baseline images of that file's snapshot tests, for Chromium on Windows. |

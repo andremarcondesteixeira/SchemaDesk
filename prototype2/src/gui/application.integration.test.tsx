@@ -14,12 +14,13 @@ import { err, ok } from '../core/result';
 import { THE_EMPTY_SCHEMA_TREE } from '../core/schema-layer/schema-tree';
 import type { SchemaTreeShell } from '../core/schema-layer/schema-tree-shell';
 import { Application } from './application';
+import { createTheGlobalErrorHandler } from './unexpected-errors/global-error-handler';
 
 test('at start the application reads both trees through the core, and each layer panel says that its tree has nothing yet', async () => {
     const schemaTreeShell = { readTheSchemaTree: vi.fn<SchemaTreeShell['readTheSchemaTree']>(async () => ok(THE_EMPTY_SCHEMA_TREE)) } satisfies SchemaTreeShell;
     const dataTreeShell = { readTheDataTree: vi.fn<DataTreeShell['readTheDataTree']>(async () => ok(THE_EMPTY_DATA_TREE)) } satisfies DataTreeShell;
 
-    render(<Application schemaTreeShell={schemaTreeShell} dataTreeShell={dataTreeShell} />);
+    render(<Application schemaTreeShell={schemaTreeShell} dataTreeShell={dataTreeShell} globalErrorHandler={createTheGlobalErrorHandler()} />);
 
     const [schemaPanel, dataPanel] = screen.getAllByRole('tabpanel', { hidden: true });
     expect(await within(schemaPanel!).findByText('No schema items yet.')).toBeDefined();
@@ -36,7 +37,7 @@ test('until the trees have been read, each layer panel says that its tree is loa
         }),
     };
 
-    render(<Application schemaTreeShell={schemaTreeShell} dataTreeShell={{ readTheDataTree: () => new Promise(() => {}) }} />);
+    render(<Application schemaTreeShell={schemaTreeShell} dataTreeShell={{ readTheDataTree: () => new Promise(() => {}) }} globalErrorHandler={createTheGlobalErrorHandler()} />);
 
     const [schemaPanel, dataPanel] = screen.getAllByRole('tabpanel', { hidden: true });
     expect(within(schemaPanel!).getByText('Loading the schema items…')).toBeDefined();
@@ -52,7 +53,7 @@ test('when the reading of a tree resolves to an error, that layer panel says tha
         readTheSchemaTree: async () => err({ whichTree: 'the Schema tree', reasonItCouldNotBeRead: some({ inWordsTheUserCanRead: 'The disk is full.' }) }),
     };
 
-    render(<Application schemaTreeShell={schemaTreeShell} dataTreeShell={{ readTheDataTree: async () => ok(THE_EMPTY_DATA_TREE) }} />);
+    render(<Application schemaTreeShell={schemaTreeShell} dataTreeShell={{ readTheDataTree: async () => ok(THE_EMPTY_DATA_TREE) }} globalErrorHandler={createTheGlobalErrorHandler()} />);
 
     const [schemaPanel, dataPanel] = screen.getAllByRole('tabpanel', { hidden: true });
     expect(await within(schemaPanel!).findByText('The schema items could not be read. The disk is full.')).toBeDefined();

@@ -15,7 +15,8 @@ outside `tokens.css`.
 | `reset.css` | The `reset` layer: the browser's defaults that get in the way, such as the margin around the page. |
 | `tokens.css` | The `tokens` layer: the custom properties every other layer takes its colors, spaces and sizes from (S-CSS-4), and the faces of the font, imported from `@fontsource/atkinson-hyperlegible` (T-8). |
 | `base.css` | The `base` layer: the elements with no class: the body, with the font and the color all the text inherits, and the buttons, which take them too. |
-| `layout.css` | The `layout` layer: the page grid (G-1, T-4), with the navigation panel's starting width (G-2), and the navigation panel as a column. |
+| `layout.css` | The `layout` layer: the page grid (G-1, T-4), with the navigation panel's starting width (G-2), the row of the banner of an unexpected error above the panels (G-90), and the navigation panel as a column. |
 | `layer-tabs.css` | The `components` layer of the layer tabs: the row of tabs over its dividing line, and the panel under it. |
 | `trees.css` | The `components` layer of the trees: the message a tree shows in place of its tree items, such as the one of an empty tree. |
+| `unexpected-errors.css` | The `components` layer of the banner of an unexpected error: the warning in a warm color, with its close button at the end of its line. |
 | `states.css` | The `states` layer: how a part of the page looks in a state the user put it in: the ring around what has the keyboard focus, and the selected layer tab. Linked last. |

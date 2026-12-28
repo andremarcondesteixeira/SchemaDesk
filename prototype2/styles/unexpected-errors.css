@@ -1,0 +1,33 @@
+/*
+ * The banner of an unexpected error (src/gui/unexpected-errors/), in the `components` layer: the
+ * warning, in a warm color that the cool colors of the page do not have, with its close button at
+ * the end of its line (G-90). Where it is in the page grid is in the `layout` layer.
+ */
+@layer components {
+    .unexpected-error-banner {
+        display: flex;
+        align-items: center;
+        gap: var(--space-medium);
+        padding-inline: var(--space-medium) var(--space-small);
+        border-block-end: var(--width-of-a-dividing-line) solid var(--color-of-the-edge-of-a-warning);
+        background-color: var(--color-of-a-warning);
+    }
+
+    /* The warning takes the width that the close button leaves */
+    .unexpected-error-banner-warning {
+        flex: 1;
+        margin: 0;
+        padding-block: var(--space-small);
+    }
+
+    /* A button with no box of its own: only its cross, larger than the text, with room around it */
+    .unexpected-error-banner-close-button {
+        padding-block: 0;
+        padding-inline: var(--space-small);
+        font-size: var(--size-of-a-close-cross);
+        line-height: 1;
+        border: none;
+        background: none;
+        cursor: pointer;
+    }
+}

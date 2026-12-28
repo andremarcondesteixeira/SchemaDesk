@@ -1,6 +1,8 @@
 /*
  * The `layout` layer: the page grid (G-1, T-4). The navigation panel, the resize handle and the
- * main panel are the three columns of one grid, which fills the window.
+ * main panel are the three columns of one grid, which fills the window. Above them, across the
+ * three columns, is the row of the banner of an unexpected error (G-90), which has no height while
+ * no banner is shown.
  */
 @layer layout {
     html,
@@ -11,12 +13,29 @@
 
     .application {
         display: grid;
+        grid-template-areas:
+            'banner banner banner'
+            'navigation-panel resize-handle main-panel';
+        grid-template-rows: auto 1fr;
         grid-template-columns: var(--navigation-panel-starting-width) var(--resize-handle-width) 1fr;
         block-size: 100%;
     }
 
+    .unexpected-error-banner {
+        grid-area: banner;
+    }
+
+    .resize-handle {
+        grid-area: resize-handle;
+    }
+
+    .main-panel {
+        grid-area: main-panel;
+    }
+
     /* The navigation panel is a column: the layer tabs, whose panel takes the rest of its height */
     .navigation-panel {
+        grid-area: navigation-panel;
         display: flex;
         flex-direction: column;
         background-color: var(--color-of-the-navigation-panel);

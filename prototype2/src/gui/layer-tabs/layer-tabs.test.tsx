@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import { LayerTabs } from './layer-tabs';
 
 test('at start the Schema tab is selected and its panel is shown, and the Data panel is hidden', () => {
-    render(<LayerTabs contentOfTheSchemaPanel={null} contentOfTheDataPanel={null} />);
+    render(<LayerTabs contentOfTheSchemaPanel={<></>} contentOfTheDataPanel={<></>} />);
 
     expect(screen.getByRole('tab', { name: 'Schema', selected: true })).toBeDefined();
     expect(screen.getByRole('tab', { name: 'Data', selected: false })).toBeDefined();
@@ -15,7 +15,7 @@ test('at start the Schema tab is selected and its panel is shown, and the Data p
 });
 
 test('a click on a layer tab selects it and shows its panel, and the other panel stays in the page, hidden', () => {
-    render(<LayerTabs contentOfTheSchemaPanel={null} contentOfTheDataPanel={null} />);
+    render(<LayerTabs contentOfTheSchemaPanel={<></>} contentOfTheDataPanel={<></>} />);
 
     fireEvent.click(screen.getByRole('tab', { name: 'Data' }));
     expect(screen.getByRole('tab', { name: 'Data', selected: true })).toBeDefined();
@@ -32,7 +32,7 @@ test('a click on a layer tab selects it and shows its panel, and the other panel
 });
 
 test('the selected layer tab alone is a stop of the Tab key', () => {
-    render(<LayerTabs contentOfTheSchemaPanel={null} contentOfTheDataPanel={null} />);
+    render(<LayerTabs contentOfTheSchemaPanel={<></>} contentOfTheDataPanel={<></>} />);
     expect(screen.getByRole('tab', { name: 'Schema' }).tabIndex).toBe(0);
     expect(screen.getByRole('tab', { name: 'Data' }).tabIndex).toBe(-1);
 

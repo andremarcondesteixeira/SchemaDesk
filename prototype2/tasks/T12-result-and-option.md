@@ -3,7 +3,7 @@ code: T12
 title: 'The core has Result and Option, as Rust has them'
 kind: change
 test-level: unit
-status: todo
+status: done
 requirements: [A-20, A-21]
 ---
 
@@ -31,6 +31,18 @@ Each method is added when a test asks for it, not the whole of Rust's API at onc
 
 ## Definition of Done
 
-- [ ] `Result` and `Option` exist in `core/`, each method shown by a unit test.
-- [ ] The linter refuses `null` where A-21 refuses it.
-- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+- [x] `Result` and `Option` exist in `core/`, each method shown by a unit test.
+- [x] The linter refuses `null` where A-21 refuses it.
+- [x] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+
+## Test
+
+The tests of T12.01, T12.02 and T12.03.
+
+## Red
+
+2026-12-28: see T12.01, T12.02 and T12.03.
+
+## Green
+
+2026-12-28: passed. Type check, linter and stylelint passed; Vitest suite passed (54 tests), coverage 100%; Playwright suite passed (15 tests).

@@ -9,3 +9,7 @@ separate types for everything (D-1 to D-5), each in its own folder.
 | --- | --- |
 | [`schema-layer/`](schema-layer/README.md) | The types and rules of the Schema layer. |
 | [`data-layer/`](data-layer/README.md) | The types and rules of the Data layer. |
+| `result.ts` | `Result`, as Rust has it (A-20): `Ok` with what something gave, or `Err` with the error it failed with, and the methods that chain on it. A failure that can be expected is an `Err`, never a throw (A-22). |
+| `result.test.ts` | Its unit tests: each method, on `Ok` and on `Err`. |
+| `option.ts` | `Option`, as Rust has it (A-20): `Some` with a value, or `None`, and the methods that chain on it. A value that may be absent is an `Option`, never `undefined` or `null` (A-21). |
+| `option.test.ts` | Its unit tests: each method, on `Some` and on `None`. |

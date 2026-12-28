@@ -1,7 +1,8 @@
 /**
  * The configuration of oxlint, the linter (`npm run lint`).
  *
- * It holds the import rules between the architectural layers (A-1 to A-5). The linter keeps, for one rule,
+ * It refuses null in the code of the project (A-21), and holds the import rules between the architectural
+ * layers (A-1 to A-5). The linter keeps, for one rule,
  * only the options of the last override that matches a file, so each layer's override lists every pattern
  * that the layer must refuse; the patterns that several layers share are written once, below, and each
  * override takes the ones it needs.
@@ -31,6 +32,16 @@ export default defineConfig({
     },
     ignorePatterns: ['dist', 'coverage', 'test-results', 'playwright-report'],
     overrides: [
+        {
+            // No code of ours uses null to mean "no value": a value that may be absent is an Option (A-21). The
+            // rule leaves alone a strict comparison with null and a type that holds it, which is how the null
+            // that the browser or React hand us is met where it comes in. The configurations of the tools are
+            // not ours: stylelint, for one, turns a rule off with null.
+            files: ['src/**'],
+            rules: {
+                'unicorn/no-null': 'error',
+            },
+        },
         {
             files: ['src/core/**'],
             rules: {

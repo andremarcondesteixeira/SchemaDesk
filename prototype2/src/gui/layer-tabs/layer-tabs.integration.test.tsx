@@ -7,7 +7,7 @@ import { expect, test } from 'vitest';
 import { LayerTabs } from './layer-tabs';
 
 test('a key on a focused layer tab selects the tab it leads to, and moves the focus there', () => {
-    render(<LayerTabs contentOfTheSchemaPanel={null} contentOfTheDataPanel={null} />);
+    render(<LayerTabs contentOfTheSchemaPanel={<></>} contentOfTheDataPanel={<></>} />);
     const schemaTab = screen.getByRole('tab', { name: 'Schema' });
     schemaTab.focus();
 
@@ -20,7 +20,7 @@ test('a key on a focused layer tab selects the tab it leads to, and moves the fo
 });
 
 test('a key that leads to no layer tab leaves the selection and the focus where they were', () => {
-    render(<LayerTabs contentOfTheSchemaPanel={null} contentOfTheDataPanel={null} />);
+    render(<LayerTabs contentOfTheSchemaPanel={<></>} contentOfTheDataPanel={<></>} />);
     const schemaTab = screen.getByRole('tab', { name: 'Schema' });
     schemaTab.focus();
 

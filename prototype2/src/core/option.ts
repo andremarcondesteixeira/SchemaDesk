@@ -28,7 +28,7 @@ export function none<T>(): Option<T> {
 }
 
 /** What each arm of `match` does with the side it is given. */
-type TheArmsOfAMatch<T, R> = {
+type MatchArms<T, R> = {
     /** What to give for the value of a `Some`. */
     readonly some: (value: T) => R;
     /** What to give when there is no value. */
@@ -71,7 +71,7 @@ class Some<T> {
     }
 
     /** What the `some` arm gives for the value. */
-    match<R>(arms: TheArmsOfAMatch<T, R>): R {
+    match<R>(arms: MatchArms<T, R>): R {
         return arms.some(this.value);
     }
 }
@@ -109,7 +109,7 @@ class None<T> {
     }
 
     /** What the `none` arm gives. */
-    match<R>(arms: TheArmsOfAMatch<T, R>): R {
+    match<R>(arms: MatchArms<T, R>): R {
         return arms.none();
     }
 }

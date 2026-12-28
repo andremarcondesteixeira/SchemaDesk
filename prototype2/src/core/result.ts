@@ -31,7 +31,7 @@ export function err<E, T = never>(error: E): Result<T, E> {
 }
 
 /** What each arm of `match` does with the side it is given. */
-type TheArmsOfAMatch<T, E, R> = {
+type MatchArms<T, E, R> = {
     /** What to give for the value of an `Ok`. */
     readonly ok: (value: T) => R;
     /** What to give for the error of an `Err`. */
@@ -74,7 +74,7 @@ class Ok<T, E> {
     }
 
     /** What the `ok` arm gives for the value. */
-    match<R>(arms: TheArmsOfAMatch<T, E, R>): R {
+    match<R>(arms: MatchArms<T, E, R>): R {
         return arms.ok(this.value);
     }
 }
@@ -115,7 +115,7 @@ class Err<T, E> {
     }
 
     /** What the `err` arm gives for the error. */
-    match<R>(arms: TheArmsOfAMatch<T, E, R>): R {
+    match<R>(arms: MatchArms<T, E, R>): R {
         return arms.err(this.error);
     }
 }

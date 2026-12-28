@@ -15,12 +15,16 @@ there are. This principle is not about the Schema and Data layers of the domain
 
 ## What the principle asks
 
-The core is at the centre, and every other layer depends on the core only. The
+The core is at the centre, and every other layer depends on the core only, and
+only on the part of the core that is meant for it. The
 core depends on no other layer. When it needs something done outside itself (the
 trees kept in storage), the core declares, in its own words, the port it needs,
 and an outer layer implements that port. The outer layers do not know one
 another. The GUI talks to the core only, and storage serves the core only.
-Exactly one place, the composition root (`src/main.tsx` in prototype 2), knows
+The GUI is given what the core offers it (in prototype 2, the operations of
+each tree), and never knows the ports that the core declares for the outer
+layers to implement (the repositories): a port is between the core and the layer
+that implements it. Exactly one place, the composition root (`src/main.tsx` in prototype 2), knows
 every layer. It creates the parts and connects them.
 
 A layer "knows" another when any of these mentions it, and all of them are
@@ -52,6 +56,9 @@ behind a GUI-owned type still talks to storage.
   ask" in storage. That holds for comments, the documentation of the code, the
   messages of the log and of errors, and test names. Say what the code does in
   the words of its own layer and of the core.
+- An outer layer that knows a port that the core declares for another outer
+  layer: the GUI importing, naming or receiving a repository of the core, or a
+  test of the GUI that builds what the GUI is given from a repository.
 - A port, an interface or a type that an outer layer declares and the core, or
   another layer, then uses: the abstraction belongs to the layer that needs it,
   which is the core. Storage that declares "the storage interface" for the

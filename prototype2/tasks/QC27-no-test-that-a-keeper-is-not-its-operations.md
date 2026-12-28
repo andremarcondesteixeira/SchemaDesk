@@ -37,3 +37,5 @@ The keeper and the operations keep their different names, which read better, but
 ## Notes
 
 2026-12-28: removed, with its line in `src/core/README.md`; a note in QC26 says so. Type check, linter and stylelint passed; Vitest suite passed (41 tests), coverage 100%; Playwright suite passed (15 tests).
+
+The owner also removed, by hand and on purpose, `src/core/a-tree-is-never-taken-for-the-other-layers-tree.test.ts`, a type test of the same kind (a Schema tree is not a Data tree). Its removal went into the commit of this task, and its README line was removed after it.

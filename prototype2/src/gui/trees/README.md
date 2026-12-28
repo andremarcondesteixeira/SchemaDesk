@@ -3,7 +3,7 @@
 The view of each layer's tree, in its layer's panel. Each view is given only
 its own layer's operations of the core (D-1), reads its tree through them when
 it is first drawn, and says where the reading is (ST-9): loading, then the
-tree, or that it could not be read, and why when storage gives a reason. The
+tree, or that it could not be read, and why when the reading gives a reason. The
 reading always resolves, to `Ok` or `Err` (A-22), so the view matches on the
 two and catches nothing; the whole error is logged on the console, for the
 developer. A reading no longer

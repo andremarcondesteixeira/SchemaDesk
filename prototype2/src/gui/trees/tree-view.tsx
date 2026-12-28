@@ -17,7 +17,7 @@ import type { Result } from '../../core/result';
 
 /**
  * A tree, read through the core when the view is first drawn. Until the tree is read, it says that
- * the tree is loading; if it cannot be read, it says so, and why when storage gives a reason. A
+ * the tree is loading; if it cannot be read, it says so, and why when the reading gives a reason. A
  * tree holds no tree item yet, so a tree that was read says that it has nothing yet (G-35).
  *
  * @param props.readTheTree The operation of the core that reads the tree.
@@ -35,7 +35,7 @@ export function TreeView(props: { readonly readTheTree: () => Promise<Result<unk
             const { textShownToTheUser } = props.wordsOfTheTree.whenItCouldNotBeRead;
             return (
                 <p className="tree-message">
-                    {readingOfTheTree.reasonStorageGives.match({
+                    {readingOfTheTree.reasonItCouldNotBeRead.match({
                         some: (reason) => `${textShownToTheUser} ${reason}`,
                         none: () => textShownToTheUser,
                     })}
@@ -46,10 +46,11 @@ export function TreeView(props: { readonly readTheTree: () => Promise<Result<unk
 }
 
 /**
- * What the view of a tree knows of the error reading it: only the reason storage gives, which it
- * shows. The error reading each tree is one, so that the view is written for no layer (D-4).
+ * What the view of a tree knows of the error reading it: only the reason it could not be read,
+ * which it shows. The error reading each tree is one, so that the view is written for no layer
+ * (D-4).
  */
-type ErrorReadingATree = { readonly reasonStorageGives: Option<string> };
+type ErrorReadingATree = { readonly reasonItCouldNotBeRead: Option<string> };
 
 /**
  * What the view of a tree says about its tree, all in one record, given by the view of each layer.
@@ -64,7 +65,7 @@ export type TheWordsOfATree = {
     readonly onceItIsReadAndEmpty: ATextShownToTheUser;
     /**
      * What the view says when the tree could not be read, such as "The schema items could not be
-     * read.". The reason, when storage gives one, follows it, after a space.
+     * read.". The reason, when the reading gives one, follows it, after a space.
      */
     readonly whenItCouldNotBeRead: ATextShownToTheUser;
 };
@@ -105,7 +106,7 @@ function useTheReadingOfATree(readTheTree: () => Promise<Result<unknown, ErrorRe
                 err: (errorReadingTheTree) => {
                     // The whole error is kept for the developer, since the user is shown only its reason
                     console.error(`${nameInTheLog} could not be read:`, errorReadingTheTree);
-                    return { stage: 'not read', reasonStorageGives: errorReadingTheTree.reasonStorageGives };
+                    return { stage: 'not read', reasonItCouldNotBeRead: errorReadingTheTree.reasonItCouldNotBeRead };
                 },
             });
             if (theReadingIsStillWanted) {
@@ -122,10 +123,10 @@ function useTheReadingOfATree(readTheTree: () => Promise<Result<unknown, ErrorRe
 }
 
 /**
- * Where the reading of a tree is: still being read; read; or not read, with the reason storage
- * gives, if it gives one, which the user is shown.
+ * Where the reading of a tree is: still being read; read; or not read, with the reason it could not
+ * be read, if the reading gives one, which the user is shown.
  */
 type TheReadingOfATree =
     | { readonly stage: 'being read' }
     | { readonly stage: 'read' }
-    | { readonly stage: 'not read'; readonly reasonStorageGives: Option<string> };
+    | { readonly stage: 'not read'; readonly reasonItCouldNotBeRead: Option<string> };

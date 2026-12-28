@@ -20,7 +20,7 @@ test('reading the Schema tree gives the Ok with the tree that its repository giv
 });
 
 test('when its repository cannot read the Schema tree, reading it gives the Err that the repository gives', async () => {
-    const errOfTheRepository = err({ whichTree: 'the Schema tree', reasonStorageGives: some('The disk is full.') } as const);
+    const errOfTheRepository = err({ whichTree: 'the Schema tree', reasonItCouldNotBeRead: some('The disk is full.') } as const);
 
     const reading = createTheSchemaTreeOperations({ readTheWholeSchemaTree: async () => errOfTheRepository }).readTheSchemaTree();
 

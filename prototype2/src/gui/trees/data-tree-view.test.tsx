@@ -24,13 +24,13 @@ test('while the Data tree is being read, it says that it is loading', () => {
 });
 
 test('when the reading of the Data tree gives an error with a reason, it says that the tree could not be read, and why', async () => {
-    render(<DataTreeView dataTreeOperations={{ readTheDataTree: async () => err({ whichTree: 'the Data tree', reasonStorageGives: some('The disk is full.') }) }} />);
+    render(<DataTreeView dataTreeOperations={{ readTheDataTree: async () => err({ whichTree: 'the Data tree', reasonItCouldNotBeRead: some('The disk is full.') }) }} />);
 
     expect(await screen.findByText('The data items could not be read. The disk is full.')).toBeDefined();
 });
 
 test('when the reading of the Data tree gives an error with no reason, it says so alone', async () => {
-    render(<DataTreeView dataTreeOperations={{ readTheDataTree: async () => err({ whichTree: 'the Data tree', reasonStorageGives: none() }) }} />);
+    render(<DataTreeView dataTreeOperations={{ readTheDataTree: async () => err({ whichTree: 'the Data tree', reasonItCouldNotBeRead: none() }) }} />);
 
     expect(await screen.findByText('The data items could not be read.')).toBeDefined();
 });
@@ -44,14 +44,14 @@ test('given other operations, an error of the earlier ones, answered late, does 
 
     rerender(<DataTreeView dataTreeOperations={{ readTheDataTree: async () => ok(THE_EMPTY_DATA_TREE) }} />);
     expect(await screen.findByText('No data items yet.')).toBeDefined();
-    await act(async () => giveTheEarlierReading(err({ whichTree: 'the Data tree', reasonStorageGives: some('The earlier reading is no longer wanted.') })));
+    await act(async () => giveTheEarlierReading(err({ whichTree: 'the Data tree', reasonItCouldNotBeRead: some('The earlier reading is no longer wanted.') })));
 
     expect(screen.getByText('No data items yet.')).toBeDefined();
 });
 
 test('when the reading of the Data tree gives an error, the error is logged for the developer, with the tree it is about', async () => {
     const logOfErrors = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const errorReadingTheDataTree: ErrorReadingTheDataTree = { whichTree: 'the Data tree', reasonStorageGives: some('The disk is full.') };
+    const errorReadingTheDataTree: ErrorReadingTheDataTree = { whichTree: 'the Data tree', reasonItCouldNotBeRead: some('The disk is full.') };
 
     render(<DataTreeView dataTreeOperations={{ readTheDataTree: async () => err(errorReadingTheDataTree) }} />);
     await screen.findByText(/^The data items could not be read\./);

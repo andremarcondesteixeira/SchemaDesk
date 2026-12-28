@@ -5,8 +5,8 @@
 import type { Option } from '../option';
 
 /**
- * The error reading the Data tree: the reason storage gives, if it gives one, in words the user
- * can read (ST-9).
+ * The error reading the Data tree: the reason it could not be read, if the repository gives one,
+ * in words the user can read (ST-9).
  */
 export type ErrorReadingTheDataTree = {
     /**
@@ -14,6 +14,6 @@ export type ErrorReadingTheDataTree = {
      * where one reading the Data tree is expected (D-1, D-15).
      */
     readonly whichTree: 'the Data tree';
-    /** Why the tree could not be read, in words the user can read, if storage says why. */
-    readonly reasonStorageGives: Option<string>;
+    /** Why the tree could not be read, in words the user can read, if the repository says why. */
+    readonly reasonItCouldNotBeRead: Option<string>;
 };

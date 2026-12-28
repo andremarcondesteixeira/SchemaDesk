@@ -10,9 +10,9 @@ import type { ErrorReadingTheDataTree } from './error-reading-the-data-tree';
 
 /**
  * What the core needs from whatever keeps the Data tree. Every operation returns a promise that
- * always resolves, to `Ok` or to `Err`, and never rejects (ST-7, A-22): a storage that can throw
- * catches the throw itself, and gives an `Err` in its place. The operations are properties that
- * hold functions, so an implementation must not depend on `this`.
+ * always resolves, to `Ok` or to `Err`, and never rejects (ST-7, A-22): whatever keeps the tree,
+ * if it can throw, catches the throw itself, and gives an `Err` in its place. The operations are
+ * properties that hold functions, so an implementation must not depend on `this`.
  */
 export type DataTreeRepository = {
     /**

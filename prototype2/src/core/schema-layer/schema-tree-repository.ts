@@ -10,14 +10,14 @@ import type { SchemaTree } from './schema-tree';
 
 /**
  * What the core needs from whatever keeps the Schema tree. Every operation returns a promise that
- * always resolves, to `Ok` or to `Err`, and never rejects (ST-7, A-22): a storage that can throw
- * catches the throw itself, and gives an `Err` in its place. The operations are properties that
- * hold functions, so an implementation must not depend on `this`.
+ * always resolves, to `Ok` or to `Err`, and never rejects (ST-7, A-22): whatever keeps the tree,
+ * if it can throw, catches the throw itself, and gives an `Err` in its place. The operations are
+ * properties that hold functions, so an implementation must not depend on `this`.
  */
 export type SchemaTreeRepository = {
     /**
-     * Reads the whole Schema tree, as it was last kept (ST-9): `Ok` with the tree, or `Err` with the
-     * error reading it.
+     * Reads the whole Schema tree, as it was last kept (ST-9): `Ok` with the tree, or `Err` with
+     * the error reading it.
      */
     readonly readTheWholeSchemaTree: () => Promise<Result<SchemaTree, ErrorReadingTheSchemaTree>>;
 };

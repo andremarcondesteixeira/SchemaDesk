@@ -6,13 +6,13 @@
     html,
     body,
     #application {
-        height: 100%;
+        block-size: 100%;
     }
 
     .application {
         display: grid;
         grid-template-columns: var(--navigation-panel-starting-width) var(--resize-handle-width) 1fr;
-        height: 100%;
+        block-size: 100%;
     }
 
     /* The resize handle gets its resize cursor once it can be dragged (G-70), not before */

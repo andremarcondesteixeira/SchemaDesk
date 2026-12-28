@@ -5,7 +5,7 @@ through `CLAUDE.md`, which imports it.
 
 ## Quality Check
 
-The Quality Check is a skill. It reviews code against the 27 design principles
+The Quality Check is a skill. It reviews code against the 28 design principles
 of the repository's owner, with six independent reviewers that verify up to
 five principles each, and reports every violation without changing any code. Its instructions are in
 [.agents/skills/quality-check/SKILL.md](.agents/skills/quality-check/SKILL.md).

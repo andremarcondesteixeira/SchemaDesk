@@ -1,13 +1,14 @@
 ---
 name: quality-check
-description: Quality Check. Reviews code against the repository owner's 27 design principles, with one independent reviewer per principle, and reports every violation without changing any code. Use it when the user asks for a quality check, and after every git commit, on that commit.
+description: Quality Check. Reviews code against the repository owner's 27 design principles, with six independent reviewers that verify up to five principles each, and reports every violation without changing any code. Use it when the user asks for a quality check, and after every git commit, on that commit.
 ---
 
 # Quality Check
 
 The Quality Check holds code to the 27 principles of the repository's owner.
-Each principle is verified by its own reviewer, which looks for violations of
-that one principle and of nothing else. You are the coordinator: you decide
+The principles are shared among six reviewers, at most five each. Each reviewer
+looks for violations of its own principles, judges each of them separately, and
+looks for nothing else. You are the coordinator: you decide
 what is reviewed, start the reviewers, check what they send back, and report to
 the user.
 
@@ -43,10 +44,10 @@ change did not touch is reported only when the change relies on it, repeats it
 or makes it worse. When what is reviewed is "everything", all code is under
 review.
 
-## Step 2: start one reviewer for each principle
+## Step 2: start six reviewers, with up to five principles each
 
-There are 27 principles, so there are 27 reviewers. Each brief is a file in the
-`principles` folder next to this file.
+There are 27 principles. Each brief is a file in the `principles` folder next
+to this file.
 
 | # | Principle | Brief |
 | --- | --- | --- |
@@ -78,25 +79,39 @@ There are 27 principles, so there are 27 reviewers. Each brief is a file in the
 | 26 | Code is always well documented | [well-documented-code.md](principles/well-documented-code.md) |
 | 27 | Code is always covered by automated tests, 100% | [automated-test-coverage.md](principles/automated-test-coverage.md) |
 
+The principles go to the reviewers in the order of the table, five at a time:
+
+| Reviewer | Principles |
+| --- | --- |
+| A | 1 to 5 |
+| B | 6 to 10 |
+| C | 11 to 15 |
+| D | 16 to 20 |
+| E | 21 to 25 |
+| F | 26 and 27 |
+
 Rules for starting them:
 
-- **All 27, every time.** Do not leave a principle out because the change looks
-  unrelated to it, because the change is small, or to save time or cost. A
-  reviewer that finds nothing its principle can judge answers NOT APPLICABLE,
-  and that answer is the reviewer's to give, not yours.
-- **One principle for each reviewer.** Never give one reviewer two principles.
-  A reviewer that watches for several things at once sees each of them less
-  well, which is the reason this check is built the way it is.
-- **Together.** Start all of them at once if your tool allows that many, and
+- **All 27 principles, every time.** Do not leave a principle out because the
+  change looks unrelated to it, because the change is small, or to save time or
+  cost. A reviewer that finds nothing a principle can judge answers NOT
+  APPLICABLE for that principle, and that answer is the reviewer's to give, not
+  yours.
+- **At most five principles for each reviewer, in the groups above.** One
+  reviewer for each principle is too slow. More than five is too many: a
+  reviewer that watches for many things at once sees each of them less well.
+  Do not regroup the principles, so that every Quality Check splits them the
+  same way.
+- **Together.** Start all six at once if your tool allows that many, and
   otherwise in the largest groups it allows. They do not depend on one another.
 - **Independent.** A reviewer starts with no knowledge of your conversation. It
   knows only what its message tells it, so the message must be complete. Do not
   tell a reviewer what you expect it to find, and do not show one reviewer the
   findings of another.
 - **Read-only.** No reviewer changes, creates or deletes a file, and none makes
-  a commit. Only the reviewer of principle 27 runs the automated tests. If all
-  27 ran them, 27 test runs would compete for the same machine and for the same
-  files.
+  a commit. Only reviewer F, which has principle 27, runs the automated tests.
+  If every reviewer ran them, the test runs would compete for the same machine
+  and for the same files.
 - **In Claude Code, as the `quality-check-reviewer` agent.** It is defined in
   `.claude/agents/quality-check-reviewer.md`, runs on a cheaper model than the
   coordinator, and has no tool that edits files. In any other tool, use
@@ -109,50 +124,57 @@ paths in full, from the root of the file system, so that a reviewer started in
 another directory still finds them.
 
 ```text
-You are one reviewer in a Quality Check of this repository. You verify exactly
-one principle:
+You are one reviewer in a Quality Check of this repository. You verify these
+principles, and only these:
 
-    <NAME OF THE PRINCIPLE, AS IN THE TABLE>
+    <NUMBER AND NAME OF EACH PRINCIPLE OF THE GROUP, AS IN THE TABLE, ONE PER LINE>
 
-Twenty-six other reviewers each verify one of the other principles. Leave every
+Other reviewers verify the other principles of the Quality Check. Leave every
 other concern to them, including problems you happen to notice: report only
-violations of your own principle.
+violations of your own principles.
 
 Repository: <FULL PATH OF THE REPOSITORY ROOT>
 What is under review: <ONE SENTENCE SAYING WHAT IS REVIEWED>
 Command that shows it: <THE COMMAND FROM STEP 1>
-Your brief: <FULL PATH OF THE BRIEF FILE FOR THIS PRINCIPLE>
+Your briefs, one for each principle, in the same order:
+    <FULL PATH OF EACH BRIEF FILE, ONE PER LINE>
 
 How to work:
 
-1. Read your brief first, all of it. It says what counts as a violation of
-   your principle and what does not, and it is the standard you apply.
+1. Read your briefs first, each of them in full. Each says what counts as a
+   violation of its principle and what does not, and it is the standard you
+   apply for that principle.
 2. Read the project's own rules: AGENTS.md or CLAUDE.md at the root of the
    repository if they exist, and the README of every folder that holds a file
    under review. They give the conventions and the vocabulary of the project.
 3. Run the command that shows what is under review. Then read every file under
    review in full, not only the changed lines, and read whatever else you need
    (callers, types, tests, documentation) to judge it.
-4. Judge the code under review against your principle. Report a problem in code
-   that is not under review only when the code under review relies on it,
+4. Judge the code under review against each of your principles in turn, with
+   that principle's brief, as if it were your only one. Report a problem in
+   code that is not under review only when the code under review relies on it,
    repeats it or makes it worse.
+5. Put each finding under the one principle whose brief it breaks. When two of
+   your principles pull in opposite directions on the same code, report both
+   findings, each under its own principle, and do not choose between them.
 
 Rules:
 
 - Change nothing. Do not edit, create, move or delete any file, and do not make
   a commit. Do not run the project's tests, its build or its linter, unless
-  your brief says that you are the reviewer who does.
+  one of your briefs says that you are the reviewer who does.
 - Report only what you verified by reading the code. Quote the code.
 - Finding nothing is a good result. Do not report a doubtful case to have
   something to report, and do not soften a certain one.
 
-Answer in exactly this form:
+Answer with one section for each of your principles, in the order given above,
+each in exactly this form:
 
-PRINCIPLE: <name of your principle>
+PRINCIPLE: <name of the principle>
 VERDICT: PASS | VIOLATIONS | NOT APPLICABLE
 SUMMARY: <one or two sentences: what you examined and what you concluded>
 
-Then, for each violation, one block:
+Then, for each violation of that principle, one block:
 
 FINDING <number>
 Location: <path from the repository root>:<line number>
@@ -161,32 +183,35 @@ Violation: <how this breaks the principle, and the concrete consequence here>
 Fix: <the concrete change that would satisfy the principle>
 Confidence: certain | likely | unsure
 
-Use PASS when you examined code that your principle applies to and found no
-violation. Use NOT APPLICABLE only when nothing under review is something your
+Use PASS when you examined code that the principle applies to and found no
+violation. Use NOT APPLICABLE only when nothing under review is something the
 principle can judge, and say why in the summary.
 ```
 
 ### If your tool cannot start reviewers
 
-Make 27 passes yourself, one principle at a time, in the order of the table.
-For each pass: read that principle's brief again, follow "How to work" from the
-message above with only that principle in mind, and write down the answer in
-the form the message gives before you open the next brief. Do not combine
-passes, and do not carry a finding from one pass into another.
+Make six passes yourself, one group of principles at a time, in the order of
+the groups. For each pass: read the briefs of that group again, follow "How to
+work" from the message above with only those principles in mind, and write down
+the answer in the form the message gives before you open the next group's
+briefs. Do not combine passes, and do not carry a finding from one pass into
+another.
 
 ## Step 3: check what the reviewers sent back
 
 A reviewer can be wrong, and you are the one who answers to the user.
 
-1. **Account for all 27.** A reviewer that failed, returned nothing or did not
-   answer in the required form is started once more. If it fails again, its
-   principle is reported as NOT CHECKED. A principle is never reported as passed
-   because nothing came back.
+1. **Account for all 27 principles.** A reviewer that failed, returned nothing,
+   or did not answer in the required form for every principle of its group is
+   started once more, with the same message. If it fails again, each principle
+   it gave no answer for is reported as NOT CHECKED. A principle is never
+   reported as passed because nothing came back for it.
 2. **Verify every finding.** Open the location. Confirm that the quoted code is
    there, and that it does what the finding says. Drop a finding that is wrong,
    and keep count of what you dropped and why.
-3. **Join findings about the same code.** When several reviewers report the same
-   lines, make one entry that names all of the principles.
+3. **Join findings about the same code.** When several principles, from one
+   reviewer or from several, have findings on the same lines, make one entry
+   that names all of the principles.
 4. **Show conflicts, do not settle them.** Principles can pull in opposite
    directions on the same code (DRY against WET, KISS against a stricter type,
    performance against simplicity). When two findings ask for opposite changes,

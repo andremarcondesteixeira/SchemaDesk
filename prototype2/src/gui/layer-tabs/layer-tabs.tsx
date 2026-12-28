@@ -12,7 +12,8 @@ const LAYER_SELECTED_AT_START: ApplicationLayer = 'Schema';
 
 /**
  * The layer tabs and the panels of the two application layers. A click on a tab selects it, and so
- * does a key that leads to it from the focused tab, which moves the focus there too (G-11). A panel
+ * does a key that leads to it from the focused tab, which moves the focus there too (G-11). Only the
+ * selected tab is a stop of the Tab key, so the focused tab is always the selected one. A panel
  * is labelled by its tab, and the panel of the layer that is not selected stays in the page, hidden,
  * so that what it holds keeps its state (G-12).
  */
@@ -45,6 +46,8 @@ export function LayerTabs(): ReactElement {
                         role="tab"
                         id={idOfTheTabOf(layer)}
                         aria-selected={layer === selectedLayer}
+                        // The selected tab alone is a stop of the Tab key; the keys lead to the other one
+                        tabIndex={layer === selectedLayer ? 0 : -1}
                         onClick={() => selectLayer(layer)}
                         onKeyDown={selectTheLayerTabTheKeyLeadsTo}
                         ref={(tabElement) => {

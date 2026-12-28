@@ -59,6 +59,25 @@ test('the arrow keys, Home and End select the layer tab they lead to, wrapping a
     await expect(navigationPanel.getByRole('tabpanel', { name: 'Schema' })).toBeVisible();
 });
 
+test('the Tab key stops on the selected layer tab only, so the keys always start from the focused tab', async ({ page }) => {
+    await page.goto('/');
+    const navigationPanel = page.getByRole('navigation');
+    const schemaTab = navigationPanel.getByRole('tab', { name: 'Schema' });
+    const dataTab = navigationPanel.getByRole('tab', { name: 'Data' });
+
+    await page.keyboard.press('Tab');
+    await expect(schemaTab).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dataTab, 'the tab that is not selected is no stop of the Tab key').not.toBeFocused();
+
+    await page.keyboard.press('Shift+Tab');
+    await expect(schemaTab, 'coming back with Shift+Tab lands on the selected tab').toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(dataTab).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(schemaTab, 'once Data is selected, Schema is no stop of the Tab key').not.toBeFocused();
+});
+
 test('the navigation panel with the Data tab selected looks as its baseline image', async ({ page }) => {
     await page.goto('/');
     const navigationPanel = page.getByRole('navigation');

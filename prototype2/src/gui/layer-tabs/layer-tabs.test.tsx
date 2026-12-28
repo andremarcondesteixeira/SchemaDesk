@@ -30,3 +30,13 @@ test('a click on a layer tab selects it and shows its panel, and the other panel
     expect(screen.getByRole('tabpanel', { name: 'Schema' })).toBeDefined();
     expect(screen.queryByRole('tabpanel', { name: 'Data' })).toBeNull();
 });
+
+test('the selected layer tab alone is a stop of the Tab key', () => {
+    render(<LayerTabs />);
+    expect(screen.getByRole('tab', { name: 'Schema' }).tabIndex).toBe(0);
+    expect(screen.getByRole('tab', { name: 'Data' }).tabIndex).toBe(-1);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Data' }));
+    expect(screen.getByRole('tab', { name: 'Data' }).tabIndex).toBe(0);
+    expect(screen.getByRole('tab', { name: 'Schema' }).tabIndex).toBe(-1);
+});

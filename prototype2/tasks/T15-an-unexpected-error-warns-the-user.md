@@ -4,7 +4,7 @@ title: 'An unexpected error warns the user, and the application keeps running'
 kind: feature
 test-level: acceptance
 status: todo
-requirements: [A-23, G-90]
+requirements: [A-23, G-90, G-85]
 ---
 
 # T15 An unexpected error warns the user, and the application keeps running
@@ -32,5 +32,5 @@ An error thrown while React draws a part of the page leaves that part with nothi
 ## Definition of Done
 
 - [ ] A throw and a rejection that nothing catches each show the banner, once, and the application keeps working.
-- [ ] Closing the banner removes it.
+- [ ] Closing the banner removes it, and leaves the keyboard focus on an element of the page, never on `<body>` (G-85).
 - [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).

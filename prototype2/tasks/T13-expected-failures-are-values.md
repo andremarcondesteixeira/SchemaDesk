@@ -3,7 +3,7 @@ code: T13
 title: 'An expected failure is an Err: the repositories always resolve'
 kind: change
 test-level: unit
-status: todo
+status: done
 requirements: [A-22, ST-7, ST-9]
 ---
 
@@ -27,10 +27,14 @@ After T12, before T04. It touches the repositories and the reading in `core/`, t
 
 ## Tradeoffs
 
-The name of the error type that an `Err` of a reading holds is a new term: it is asked of the owner when the task starts ("failure" was not approved). The in-memory storage never fails, so the `Err` path is shown with a fake repository in the core's and the GUI's tests, as today.
+The name of the error type that an `Err` of a reading holds is a new term, asked of the owner when the task started ("failure" was not approved). The owner chose "error, as in the glossary", named per tree: `ErrorReadingTheSchemaTree` and `ErrorReadingTheDataTree`. Each says which tree it is about, as each tree does, so that the two are never interchangeable (D-1, D-15), and holds the reason storage gives as an `Option` (ST-9). The in-memory storage never fails, so the `Err` path is shown with a fake repository in the core's and the GUI's tests, as today.
 
 ## Definition of Done
 
-- [ ] No repository and no function of the core rejects its promise for a reading that went wrong.
-- [ ] The GUI shows ST-9's error through `match`, with no `catch`.
-- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+- [x] No repository and no function of the core rejects its promise for a reading that went wrong.
+- [x] The GUI shows ST-9's error through `match`, with no `catch`.
+- [x] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+
+## Notes
+
+2026-12-28: done through T13.01 (with T13.01.01), T13.02 and T13.03. The acceptance tests of T03.05 and T03.06 stayed green: Playwright suite passed (15 tests). Type check, linter and stylelint passed; Vitest suite passed (54 tests), coverage 100%. The new term is in the words of the architecture, in section 5 of the specification.

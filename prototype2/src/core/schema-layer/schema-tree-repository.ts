@@ -4,15 +4,20 @@
  * the rest of the application its operations, and never this repository (A-3). The Data tree has
  * its own (D-1).
  */
+import type { Result } from '../result';
+import type { ErrorReadingTheSchemaTree } from './error-reading-the-schema-tree';
 import type { SchemaTree } from './schema-tree';
 
 /**
- * What the core needs from whatever keeps the Schema tree. Every operation returns a promise
- * (ST-7), and an operation that fails rejects with an Error whose message says why, in words the
- * user can read. The operations are properties that hold functions, so an implementation must not
- * depend on `this`.
+ * What the core needs from whatever keeps the Schema tree. Every operation returns a promise that
+ * always resolves, to `Ok` or to `Err`, and never rejects (ST-7, A-22): a storage that can throw
+ * catches the throw itself, and gives an `Err` in its place. The operations are properties that
+ * hold functions, so an implementation must not depend on `this`.
  */
 export type SchemaTreeRepository = {
-    /** Reads the whole Schema tree, as it was last kept (ST-9). */
-    readonly readTheWholeSchemaTree: () => Promise<SchemaTree>;
+    /**
+     * Reads the whole Schema tree, as it was last kept (ST-9): `Ok` with the tree, or `Err` with the
+     * error reading it.
+     */
+    readonly readTheWholeSchemaTree: () => Promise<Result<SchemaTree, ErrorReadingTheSchemaTree>>;
 };

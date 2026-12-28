@@ -8,9 +8,11 @@ given to the core there (A-4).
 Each tree is read whole, at start; each kind of change the user makes gets an
 operation of its own, added by the feature that first needs it (OQ-4). Each
 layer has its own operations (ST-2), and every operation returns a promise
-(ST-7).
+that always resolves, to `Ok` or to `Err`, and never rejects (ST-7, A-22): a
+storage that can throw catches the throw itself, and gives an `Err` in its
+place.
 
 | File | What it holds |
 | --- | --- |
-| `in-memory-tree-storage.ts` | The in-memory storage: both trees start empty, are kept in memory only, and every operation answers at once (ST-3, ST-7). |
+| `in-memory-tree-storage.ts` | The in-memory storage: both trees start empty, are kept in memory only, and every operation answers at once, with `Ok` (ST-3, ST-7). |
 | `in-memory-tree-storage.test.ts` | Its unit test. |

@@ -2,19 +2,22 @@
  * The application with the operations of the core: at start it reads both trees through them, and
  * each layer's panel shows its tree, or that it is loading until the tree has been read, or that
  * it could not be read. The application, its layer tabs and the views of both trees work together;
- * the operations are fakes, given as the core would give them.
+ * the operations are fakes, given as the core would give them: each resolves to `Ok` with its
+ * tree, or to `Err` with the error reading it, and never rejects (A-22).
  */
 import { act, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { THE_EMPTY_DATA_TREE } from '../core/data-layer/data-tree';
 import type { DataTreeOperations } from '../core/data-layer/data-tree-operations';
-import { THE_EMPTY_SCHEMA_TREE, type SchemaTree } from '../core/schema-layer/schema-tree';
+import { some } from '../core/option';
+import { err, ok } from '../core/result';
+import { THE_EMPTY_SCHEMA_TREE } from '../core/schema-layer/schema-tree';
 import type { SchemaTreeOperations } from '../core/schema-layer/schema-tree-operations';
 import { Application } from './application';
 
 test('at start the application reads both trees through the core, and each layer panel says that its tree has nothing yet', async () => {
-    const schemaTreeOperations = { readTheSchemaTree: vi.fn<SchemaTreeOperations['readTheSchemaTree']>(async () => THE_EMPTY_SCHEMA_TREE) } satisfies SchemaTreeOperations;
-    const dataTreeOperations = { readTheDataTree: vi.fn<DataTreeOperations['readTheDataTree']>(async () => THE_EMPTY_DATA_TREE) } satisfies DataTreeOperations;
+    const schemaTreeOperations = { readTheSchemaTree: vi.fn<SchemaTreeOperations['readTheSchemaTree']>(async () => ok(THE_EMPTY_SCHEMA_TREE)) } satisfies SchemaTreeOperations;
+    const dataTreeOperations = { readTheDataTree: vi.fn<DataTreeOperations['readTheDataTree']>(async () => ok(THE_EMPTY_DATA_TREE)) } satisfies DataTreeOperations;
 
     render(<Application schemaTreeOperations={schemaTreeOperations} dataTreeOperations={dataTreeOperations} />);
 
@@ -26,7 +29,7 @@ test('at start the application reads both trees through the core, and each layer
 });
 
 test('until the trees have been read, each layer panel says that its tree is loading', async () => {
-    let giveTheSchemaTree: (schemaTree: SchemaTree) => void = () => {};
+    let giveTheSchemaTree: (resultOfTheReading: Awaited<ReturnType<SchemaTreeOperations['readTheSchemaTree']>>) => void = () => {};
     const schemaTreeOperations: SchemaTreeOperations = {
         readTheSchemaTree: () => new Promise((resolve) => {
             giveTheSchemaTree = resolve;
@@ -39,19 +42,17 @@ test('until the trees have been read, each layer panel says that its tree is loa
     expect(within(schemaPanel!).getByText('Loading the schema items…')).toBeDefined();
     expect(within(dataPanel!).getByText('Loading the data items…')).toBeDefined();
 
-    await act(async () => giveTheSchemaTree(THE_EMPTY_SCHEMA_TREE));
+    await act(async () => giveTheSchemaTree(ok(THE_EMPTY_SCHEMA_TREE)));
     expect(within(schemaPanel!).queryByText('Loading the schema items…')).toBeNull();
     expect(within(schemaPanel!).getByText('No schema items yet.')).toBeDefined();
 });
 
-test('when a tree cannot be read, that layer panel says that its tree could not be read, and why, and the other panel shows its tree', async () => {
+test('when the reading of a tree resolves to an error, that layer panel says that its tree could not be read, and why, and the other panel shows its tree', async () => {
     const schemaTreeOperations: SchemaTreeOperations = {
-        readTheSchemaTree: async () => {
-            throw new Error('The disk is full.');
-        },
+        readTheSchemaTree: async () => err({ whichTree: 'the Schema tree', reasonStorageGives: some('The disk is full.') }),
     };
 
-    render(<Application schemaTreeOperations={schemaTreeOperations} dataTreeOperations={{ readTheDataTree: async () => THE_EMPTY_DATA_TREE }} />);
+    render(<Application schemaTreeOperations={schemaTreeOperations} dataTreeOperations={{ readTheDataTree: async () => ok(THE_EMPTY_DATA_TREE) }} />);
 
     const [schemaPanel, dataPanel] = screen.getAllByRole('tabpanel', { hidden: true });
     expect(await within(schemaPanel!).findByText('The schema items could not be read. The disk is full.')).toBeDefined();

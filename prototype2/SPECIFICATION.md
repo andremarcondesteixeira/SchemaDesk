@@ -164,6 +164,7 @@ user."*
 | **repository** | What the shell of a tree needs from whatever keeps that tree: reading it whole, and storing each domain event. The core declares it; storage implements it. |
 | **Result**, **Ok**, **Err** | The value of something that can fail, as in Rust: `Ok` with what it gives, or `Err` with an error that explains itself (A-20, A-22). |
 | **Option**, **Some**, **None** | A value that may be absent, as in Rust: `Some` with the value, or `None` (A-20, A-21). |
+| **error reading the Schema tree**, **error reading the Data tree** | What the `Err` of a reading of a tree holds, when the tree could not be read: the reason storage gives, if it gives one (ST-9, A-22). Each tree has its own. *(Named by the owner.)* |
 
 ### Which layer knows which
 

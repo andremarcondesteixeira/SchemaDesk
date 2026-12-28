@@ -5,20 +5,25 @@
  * is written once (principle 15). It is never written for a layer: it knows the words it is given,
  * and no layer.
  *
- * The file reads from the whole to its parts: the view, then the words it is given, then the
- * reading it shows, and last where a reading can be.
+ * The reading of the core always resolves (A-22): to `Ok` with the tree, or to `Err` with the error
+ * reading it. So the view matches on the two, and catches nothing.
+ *
+ * The file reads from the whole to its parts: the view, then what it knows of an error reading a
+ * tree, then the words it is given, then the reading it shows, and last where a reading can be.
  */
 import { useEffect, useState, type ReactElement } from 'react';
+import { none, some, type Option } from '../../core/option';
+import type { Result } from '../../core/result';
 
 /**
  * A tree, read through the core when the view is first drawn. Until the tree is read, it says that
- * the tree is loading; if it cannot be read, it says so, and why when a reason is given. A tree
- * holds no tree item yet, so a tree that was read says that it has nothing yet (G-35).
+ * the tree is loading; if it cannot be read, it says so, and why when storage gives a reason. A
+ * tree holds no tree item yet, so a tree that was read says that it has nothing yet (G-35).
  *
  * @param props.readTheTree The operation of the core that reads the tree.
  * @param props.wordsOfTheTree What the view says about its tree.
  */
-export function TreeView(props: { readonly readTheTree: () => Promise<unknown>; readonly wordsOfTheTree: TheWordsOfATree }): ReactElement {
+export function TreeView(props: { readonly readTheTree: () => Promise<Result<unknown, ErrorReadingATree>>; readonly wordsOfTheTree: TheWordsOfATree }): ReactElement {
     const readingOfTheTree = useTheReadingOfATree(props.readTheTree, props.wordsOfTheTree.nameOfTheTreeInTheLog);
     switch (readingOfTheTree.stage) {
         case 'being read':
@@ -26,16 +31,25 @@ export function TreeView(props: { readonly readTheTree: () => Promise<unknown>; 
         case 'read':
             // The tree can hold no tree item yet, so a tree that was read is an empty one
             return <p className="tree-message">{props.wordsOfTheTree.onceItIsReadAndEmpty.textShownToTheUser}</p>;
-        case 'not read, with a reason':
+        case 'not read': {
+            const { textShownToTheUser } = props.wordsOfTheTree.whenItCouldNotBeRead;
             return (
                 <p className="tree-message">
-                    {`${props.wordsOfTheTree.whenItCouldNotBeRead.textShownToTheUser} ${readingOfTheTree.reasonItCouldNotBeRead.textShownToTheUser}`}
+                    {readingOfTheTree.reasonStorageGives.match({
+                        some: (reason) => `${textShownToTheUser} ${reason}`,
+                        none: () => textShownToTheUser,
+                    })}
                 </p>
             );
-        case 'not read, with no reason':
-            return <p className="tree-message">{props.wordsOfTheTree.whenItCouldNotBeRead.textShownToTheUser}</p>;
+        }
     }
 }
+
+/**
+ * What the view of a tree knows of the error reading it: only the reason storage gives, which it
+ * shows. The error reading each tree is one, so that the view is written for no layer (D-4).
+ */
+type ErrorReadingATree = { readonly reasonStorageGives: Option<string> };
 
 /**
  * What the view of a tree says about its tree, all in one record, given by the view of each layer.
@@ -50,7 +64,7 @@ export type TheWordsOfATree = {
     readonly onceItIsReadAndEmpty: ATextShownToTheUser;
     /**
      * What the view says when the tree could not be read, such as "The schema items could not be
-     * read.". The reason, when one is given, follows it, after a space.
+     * read.". The reason, when storage gives one, follows it, after a space.
      */
     readonly whenItCouldNotBeRead: ATextShownToTheUser;
 };
@@ -71,51 +85,47 @@ type ATextShownToTheUser = { readonly textShownToTheUser: string };
  * @param nameOfTheTreeInTheLog The tree, as the log names it when the reading fails. The reading
  *     depends on its text, not on the record that holds it, so that a record made anew with the
  *     same name does not read the tree again.
- * @returns Where the reading is. When the reading fails, the whole failure is logged on the
- *     console, for the developer, and the reason given to the view is the message of the Error the
- *     operation failed with: the operation is asked to fail with an Error, but a promise can fail
- *     with anything, and from anything else no reason is taken.
+ * @returns Where the reading is. When the reading gives an error, the whole error is logged on the
+ *     console, for the developer, with the tree it is about.
  */
-function useTheReadingOfATree(readTheTree: () => Promise<unknown>, nameOfTheTreeInTheLog: TheNameOfATreeInTheLog): TheReadingOfATree {
+function useTheReadingOfATree(readTheTree: () => Promise<Result<unknown, ErrorReadingATree>>, nameOfTheTreeInTheLog: TheNameOfATreeInTheLog): TheReadingOfATree {
     const { nameInTheLog } = nameOfTheTreeInTheLog;
-    // How the latest reading ended, with the operation it was made with: the reading of any other
-    // operation, a new one, has not ended yet, so it is being read
-    const [endOfTheReading, setEndOfTheReading] = useState<{ readonly ofTheOperation: () => Promise<unknown>; readonly whereItEnded: TheReadingOfATree } | undefined>(undefined);
+    // How the latest reading ended, with the operation it was made with, if one has ended: the
+    // reading of any other operation, a new one, has not ended yet, so it is being read
+    const [endOfTheReading, setEndOfTheReading] = useState<Option<{ readonly ofTheOperation: typeof readTheTree; readonly whereItEnded: TheReadingOfATree }>>(none);
     useEffect(() => {
         // Once the operation changes, or the view is gone, this reading is no longer wanted: what
         // it gives late must not replace what the reading that came after it gave
         let theReadingIsStillWanted = true;
-        const showIfTheReadingIsStillWanted = (whereTheReadingEnded: TheReadingOfATree): void => {
+        // The promise never rejects (A-22); one that did would be a bug, which is left to the
+        // handler of unexpected errors, and not taken for a tree that could not be read
+        readTheTree().then((resultOfTheReading) => {
+            const whereTheReadingEnded = resultOfTheReading.match<TheReadingOfATree>({
+                ok: () => ({ stage: 'read' }),
+                err: (errorReadingTheTree) => {
+                    // The whole error is kept for the developer, since the user is shown only its reason
+                    console.error(`${nameInTheLog} could not be read:`, errorReadingTheTree);
+                    return { stage: 'not read', reasonStorageGives: errorReadingTheTree.reasonStorageGives };
+                },
+            });
             if (theReadingIsStillWanted) {
-                setEndOfTheReading({ ofTheOperation: readTheTree, whereItEnded: whereTheReadingEnded });
+                setEndOfTheReading(some({ ofTheOperation: readTheTree, whereItEnded: whereTheReadingEnded }));
             }
-        };
-        readTheTree().then(
-            () => showIfTheReadingIsStillWanted({ stage: 'read' }),
-            (failure: unknown) => {
-                // The whole failure, its cause included, is kept for the developer, since the user
-                // is shown only its message
-                console.error(`${nameInTheLog} could not be read:`, failure);
-                showIfTheReadingIsStillWanted(
-                    failure instanceof Error
-                        ? { stage: 'not read, with a reason', reasonItCouldNotBeRead: { textShownToTheUser: failure.message } }
-                        : { stage: 'not read, with no reason' },
-                );
-            },
-        );
+        });
         return () => {
             theReadingIsStillWanted = false;
         };
     }, [readTheTree, nameInTheLog]);
-    return endOfTheReading?.ofTheOperation === readTheTree ? endOfTheReading.whereItEnded : { stage: 'being read' };
+    return endOfTheReading
+        .andThen((end) => (end.ofTheOperation === readTheTree ? some(end.whereItEnded) : none<TheReadingOfATree>()))
+        .unwrapOr({ stage: 'being read' });
 }
 
 /**
- * Where the reading of a tree is: still being read; read; not read, with the reason it could not be
- * read, which the user is shown; or not read, with no reason given.
+ * Where the reading of a tree is: still being read; read; or not read, with the reason storage
+ * gives, if it gives one, which the user is shown.
  */
 type TheReadingOfATree =
     | { readonly stage: 'being read' }
     | { readonly stage: 'read' }
-    | { readonly stage: 'not read, with a reason'; readonly reasonItCouldNotBeRead: ATextShownToTheUser }
-    | { readonly stage: 'not read, with no reason' };
+    | { readonly stage: 'not read'; readonly reasonStorageGives: Option<string> };

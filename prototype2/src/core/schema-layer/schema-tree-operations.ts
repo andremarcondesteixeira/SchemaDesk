@@ -3,6 +3,8 @@
  * with the Schema tree. They are made from the repository of the Schema tree that the core is
  * given. The Data tree has its own (D-1).
  */
+import type { Result } from '../result';
+import type { ErrorReadingTheSchemaTree } from './error-reading-the-schema-tree';
 import type { SchemaTree } from './schema-tree';
 import type { SchemaTreeRepository } from './schema-tree-repository';
 
@@ -12,8 +14,11 @@ import type { SchemaTreeRepository } from './schema-tree-repository';
  * expected. The operations are properties that hold functions, so each may be handed on alone.
  */
 export type SchemaTreeOperations = {
-    /** Reads the whole Schema tree. It fails with what the reading failed with. */
-    readonly readTheSchemaTree: () => Promise<SchemaTree>;
+    /**
+     * Reads the whole Schema tree: `Ok` with the tree, or `Err` with the error reading it, as its
+     * repository gives them. The promise always resolves (A-22).
+     */
+    readonly readTheSchemaTree: () => Promise<Result<SchemaTree, ErrorReadingTheSchemaTree>>;
 };
 
 /**

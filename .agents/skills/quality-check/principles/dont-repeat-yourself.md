@@ -42,7 +42,8 @@ reach every one of them.
   test sets up and the result it expects, written out in full.
 - A test that states an expected value which the code also states. A test that
   computed its expectation from the code's own constant would prove nothing.
-- Abstractions that were extracted too early, which the "WET" reviewer reports.
+- A responsibility written in two places, or an abstraction that joins code
+  with different responsibilities. The "WET" reviewer reports both.
 
 ## What a fix looks like
 

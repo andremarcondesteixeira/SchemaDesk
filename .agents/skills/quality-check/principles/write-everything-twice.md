@@ -2,52 +2,57 @@
 
 > The rule, in the repository owner's words: "WET - See notes in DRY"
 >
-> The notes in DRY, in the owner's words: "Beware with premature abstractions!
-> Only extract when 3 occurences of the same code happen, and even then beware
-> that code and responsibility may differ."
+> And, rephrased by the owner: "its not about code duplication, its about
+> responsibility duplication. Responsibility should never be duplicated."
 
 ## What the principle asks
 
-Writing something twice is allowed, and it is better than abstracting too soon.
-An abstraction is earned by three real uses with the same responsibility. One
-made earlier is a guess about a future that has not shown itself, and the wrong
-abstraction costs more than the repetition it removed.
+Code may be written twice, or more. Two pieces of code that look alike are
+not a problem when each has its own responsibility, so that each would change
+for reasons of its own.
 
-This reviewer is the counterweight of the "DRY" reviewer. DRY reports
-repetition that has reached three. You report abstraction that arrived before
-three, and abstraction that joined things which only looked alike.
+What is never written twice is a responsibility: a rule, a decision, or a
+behavior that the program owns. Each one has exactly one place. This starts at
+the second occurrence, not at the third.
+
+The "DRY" reviewer reports the same code repeated three times. You judge
+responsibility, in both directions:
+
+- one responsibility found in two places or more;
+- one abstraction that joined code with different responsibilities only
+  because the code looked alike.
 
 ## Report as a violation
 
-Count the real uses by searching the repository, and say what you found.
+Search the whole repository, not only the change, and list every place.
 
-- A function, type, component, constant or module made general for reuse
-  (parameters, type parameters, options, a home in a shared place such as
-  `utils`, `shared`, `common`, `helpers`) that has fewer than three real users.
-- A shared piece of code that serves users with different responsibilities, and
-  shows it: a flag or a mode parameter, a conditional on who is calling, an
-  option that only one user sets.
-- A change that joined two occurrences into one abstraction.
-- A test helper that hides what a test sets up or what it checks, so that the
-  test can no longer be understood without opening the helper.
-- A general solution written where the two existing cases could simply have
-  been written out.
+- The same responsibility in two places or more. That is the same rule,
+  decision or behavior written out in each place, even in different words, so
+  that one change to it has to be made in each of them. Argue each finding:
+  name the responsibility, and name a realistic change that would have to
+  reach every place.
+- An abstraction that joins code with different responsibilities, and shows
+  it. Typical signs: a flag or a mode parameter, a conditional on who is
+  calling, or an option that only one user sets.
 
 ## Do not report
 
-- A function with one caller that exists to give a step a name. Naming a step is
-  not generalising it. The mark of a premature abstraction is generality built
-  for other users: parameters nobody varies, a shared location, a name wider
-  than its one use.
-- An abstraction with three or more real users of the same responsibility.
-- A seam required by another principle (a dependency passed in so that code can
-  be tested, a type that makes an invalid state unrepresentable). Those are not
-  extractions made to avoid repetition.
-- A test that counts as a user only by testing the abstraction itself. It does
-  not make an abstraction earned, but it is not a violation either.
+- Code that looks alike but has different responsibilities, however many times
+  it occurs. Name a realistic change that would touch one and not the other.
+- Repetition inside tests that keeps each test readable by itself: the data a
+  test sets up and the result it expects, written out in full.
+- The separate types of the Schema layer and of the Data layer, which principle
+  28 requires. Each layer's types are its own. Behavior that both trees have in
+  common is a single responsibility, though. It is written once, generic over
+  the types of a tree and never over a layer (D-4 of prototype 2's
+  specification).
+- A seam that another principle requires, such as a dependency passed in so
+  that code can be tested.
 
 ## What a fix looks like
 
-Name the abstraction, list its real users, and show what it looks like written
-out in place: inlined into its one or two users, or split back into the
-separate things it joined.
+For a duplicated responsibility: name the responsibility, list its places, and
+say where its single home should be.
+
+For an abstraction that joins different responsibilities: name each
+responsibility, and show the abstraction split back into them.

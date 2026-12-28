@@ -22,9 +22,12 @@ T03.02.01       the first task nested in T03.02
 ```
 
 - The findings of a Quality Check are tasks too, in a series of their own:
-  `QC01` is one run of the Quality Check, on one commit, and `QC01.03` is its
-  third finding (see "After each commit" in the skill). They are done before
-  the work goes on with the next `T` task.
+  each finding is one `QC<nn>` task, numbered on from the last `QC` code, and a
+  run with no finding has no task (see "After each commit" in the skill). They
+  are done before the work goes on with the next `T` task. The tasks `QC01` to
+  `QC09` were written under an earlier rule, when each run was a task and its
+  findings were nested in it (`QC04.03`), and a run with no finding had a task
+  of its own (`QC03`, `QC08`); they keep their codes.
 - Each part has two digits, so that the files sort in order. A task with more
   than 99 nested tasks should be split.
 - A code is given once and never reused or renumbered, even when a task is
@@ -114,7 +117,7 @@ Anything that the next person to work on this task needs to know.
 | `code` | `T03.02` | The task code. The same as at the start of the file name. |
 | `title` | text | What the task makes true, as a sentence about the software. |
 | `kind` | `feature`, `change` | A `feature` changes what the user can see or do. A `change` does not: a linter rule, a build setting, a refactoring. |
-| `test-level` | `acceptance`, `integration`, `unit`, `check`, `none` | The level of this task's own test. A top-level `feature` is always `acceptance`. A nested task's level is the same as its parent's or lower. `check` is for a `change` that a tool verifies: the compiler, the linter, or the coverage threshold refusing what it must refuse. `none` is for a task with no test of its own: a pure refactoring, a change to text that runs nothing (documentation, the task files), or a `QC<nn>` run task. The tasks nested in a `QC<nn>` task have the level of their own fix, whatever the run task's level is. |
+| `test-level` | `acceptance`, `integration`, `unit`, `check`, `none` | The level of this task's own test. A top-level `feature` is always `acceptance`. A nested task's level is the same as its parent's or lower. `check` is for a `change` that a tool verifies: the compiler, the linter, or the coverage threshold refusing what it must refuse. `none` is for a task with no test of its own: a pure refactoring, or a change to text that runs nothing (documentation, the task files). |
 | `status` | `todo`, `doing`, `done`, `blocked`, `dropped` | The task's column on the board (see below). |
 | `requirements` | list of IDs | The requirements of the specification that the task carries out. It is required for a top-level `T` task, and may be left empty for a nested task and for a `QC` task, whose Justification names the principles instead. |
 | `blocked-by` | text | Only when `status` is `blocked`: what it waits for, such as an open question of the specification (`OQ-5`) or another task (`T02`). |

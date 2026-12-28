@@ -358,18 +358,22 @@ The owner's rule:
 
 1. **Run the Quality Check right after each commit**, on that commit, as the
    skill `quality-check` describes. Do not wait for several commits.
-2. **Each finding becomes a task on the board.** The findings of one run are
-   nested in one new task for the run:
-   - The run's task is `QC<nn>`, numbered one after the other (`QC01`, `QC02`).
-     Its title names the commit that was reviewed. Its kind is `change`, and its
-     test level is `none`, since it holds no code of its own. The tasks nested
-     in it are not bound by that level.
-   - Each finding is a task nested in it (`QC01.01`, `QC01.02`). Its title says
+2. **Each finding becomes a task on the board, and only a finding does.** The
+   owner's rule:
+
+   > Stop creating quality checks tasks for when the quality check finds no
+   > violations. The tasks should be for each violation found only.
+
+   - A run of the Quality Check has no task of its own: the board holds the
+     findings, not the runs. A run with no finding leaves no trace on the
+     board; it is told to the owner in the report of the turn.
+   - Each finding is a task of its own, `QC<nn>`, numbered on from the last
+     `QC` code given, in the order the findings are recorded. Its title says
      what will be true once the finding is corrected.
    - A finding task has the six sections like any other task. The
      Justification names the principle or principles and quotes the evidence.
-     The Context gives the location. The Tradeoffs give the proposed fix and
-     what it costs.
+     The Context names the commit that was checked and gives the location. The
+     Tradeoffs give the proposed fix and what it costs.
    - Its kind is `change` when no behavior changes (most findings). Its test
      level is the level of the test that shows the fix, and `none` for a pure
      refactoring or a correction of text that runs nothing. It is `feature` when the
@@ -387,5 +391,3 @@ The owner's rule:
 
    Every other finding is corrected without asking: recording the findings as
    tasks replaces the question that ends the Quality Check.
-5. **A run with no finding** still gets its `QC<nn>` task, with no nested task,
-   so that the board shows that the commit was checked. It is `done` at once.

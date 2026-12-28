@@ -1,9 +1,9 @@
 /**
  * The view of the Data tree, in the panel of the Data layer.
  */
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import { THE_EMPTY_DATA_TREE } from '../../core/data-layer/data-tree';
+import { THE_EMPTY_DATA_TREE, type DataTree } from '../../core/data-layer/data-tree';
 import { DataTreeView } from './data-tree-view';
 
 test('once the Data tree is read from storage, an empty one says that it has nothing yet', async () => {
@@ -29,4 +29,18 @@ test('when storage cannot read the Data tree and gives no reason, it says so alo
     render(<DataTreeView dataTreeStorage={{ readTheDataTree: () => Promise.reject('no Error') }} />);
 
     expect(await screen.findByText('The data items could not be read.')).toBeDefined();
+});
+
+test('given another storage, a failure of the earlier one, answered late, does not replace the Data tree of the later one', async () => {
+    let failTheEarlierReading: (failure: Error) => void = () => {};
+    const earlierStorage = { readTheDataTree: () => new Promise<DataTree>((_resolve, reject) => {
+        failTheEarlierReading = reject;
+    }) };
+    const { rerender } = render(<DataTreeView dataTreeStorage={earlierStorage} />);
+
+    rerender(<DataTreeView dataTreeStorage={{ readTheDataTree: async () => THE_EMPTY_DATA_TREE }} />);
+    expect(await screen.findByText('No data items yet.')).toBeDefined();
+    await act(async () => failTheEarlierReading(new Error('The earlier storage is gone.')));
+
+    expect(screen.getByText('No data items yet.')).toBeDefined();
 });

@@ -1,9 +1,9 @@
 /**
  * The view of the Schema tree, in the panel of the Schema layer.
  */
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import { THE_EMPTY_SCHEMA_TREE } from '../../core/schema-layer/schema-tree';
+import { THE_EMPTY_SCHEMA_TREE, type SchemaTree } from '../../core/schema-layer/schema-tree';
 import { SchemaTreeView } from './schema-tree-view';
 
 test('once the Schema tree is read from storage, an empty one says that it has nothing yet', async () => {
@@ -29,4 +29,18 @@ test('when storage cannot read the Schema tree and gives no reason, it says so a
     render(<SchemaTreeView schemaTreeStorage={{ readTheSchemaTree: () => Promise.reject('no Error') }} />);
 
     expect(await screen.findByText('The schema items could not be read.')).toBeDefined();
+});
+
+test('given another storage, a failure of the earlier one, answered late, does not replace the Schema tree of the later one', async () => {
+    let failTheEarlierReading: (failure: Error) => void = () => {};
+    const earlierStorage = { readTheSchemaTree: () => new Promise<SchemaTree>((_resolve, reject) => {
+        failTheEarlierReading = reject;
+    }) };
+    const { rerender } = render(<SchemaTreeView schemaTreeStorage={earlierStorage} />);
+
+    rerender(<SchemaTreeView schemaTreeStorage={{ readTheSchemaTree: async () => THE_EMPTY_SCHEMA_TREE }} />);
+    expect(await screen.findByText('No schema items yet.')).toBeDefined();
+    await act(async () => failTheEarlierReading(new Error('The earlier storage is gone.')));
+
+    expect(screen.getByText('No schema items yet.')).toBeDefined();
 });

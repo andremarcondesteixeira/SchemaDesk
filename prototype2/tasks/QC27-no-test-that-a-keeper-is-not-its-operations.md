@@ -3,7 +3,7 @@ code: QC27
 title: 'No test checks that a keeper of a tree is not the operations of that tree'
 kind: change
 test-level: none
-status: todo
+status: done
 requirements: []
 ---
 
@@ -31,5 +31,9 @@ The keeper and the operations keep their different names, which read better, but
 
 ## Definition of Done
 
-- [ ] The test file is gone, and nothing describes it.
-- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+- [x] The test file is gone, and nothing describes it.
+- [x] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+
+## Notes
+
+2026-12-28: removed, with its line in `src/core/README.md`; a note in QC26 says so. Type check, linter and stylelint passed; Vitest suite passed (41 tests), coverage 100%; Playwright suite passed (15 tests).

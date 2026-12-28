@@ -61,3 +61,4 @@ Reported by the owner on 2026-12-28, when principle 30 was added to the Quality 
 ## Notes
 
 The specification was reworded with the owner's decision: the diagram of section 5, A-1 to A-4, A-12, ST-7, ST-9 and the folders of section 8. `src/storage/tree-storage.ts` is gone: the keepers it declared are now declared by the core.
+The type test `a-keeper-is-never-taken-for-the-operations-of-its-tree.test.ts` was removed by QC27, at the owner's word: it was a useless test. The keeper and the operations keep their different names.

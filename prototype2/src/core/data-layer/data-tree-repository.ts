@@ -1,8 +1,8 @@
 /**
  * The repository of the Data tree (A-1, A-2): what the core needs from whatever keeps the Data
  * tree, declared by the core in its own words, and given to the core from outside. The core offers
- * the rest of the application its operations, and never this repository (A-3). The Schema tree has
- * its own (D-1).
+ * the rest of the application the shell of the tree, and never this repository (A-3). The Schema
+ * tree has its own (D-1).
  */
 import type { Result } from '../result';
 import type { DataTree } from './data-tree';

@@ -1,9 +1,9 @@
 /**
  * The view of a tree read through the core, the same for both trees (ST-9, D-4): it reads the tree
  * when it is first drawn, and says where the reading is, in the words of the tree it is given.
- * Each layer's view gives only its own words and its own operation, so that how a reading is shown
- * is written once (principle 15). It is never written for a layer: it knows the words it is given,
- * and no layer.
+ * Each layer's view gives only its own words and its own function of the shell, so that how a
+ * reading is shown is written once (principle 15). It is never written for a layer: it knows the
+ * words it is given, and no layer.
  *
  * The reading of the core always resolves (A-22): to `Ok` with the tree, or to `Err` with the error
  * reading it. So the view matches on the two, and catches nothing.
@@ -21,7 +21,7 @@ import type { Result } from '../../core/result';
  * the tree is loading; if it cannot be read, it says so, and why when the reading gives a reason. A
  * tree holds no tree item yet, so a tree that was read says that it has nothing yet (G-35).
  *
- * @param props.readTheTree The operation of the core that reads the tree.
+ * @param props.readTheTree The function of the shell that reads the tree.
  * @param props.wordsOfTheTree What the view says about its tree.
  */
 export function TreeView(props: { readonly readTheTree: () => Promise<Result<unknown, ErrorReadingATree>>; readonly wordsOfTheTree: TheWordsOfATree }): ReactElement {
@@ -81,8 +81,8 @@ type ATextShownToTheUser = { readonly textShownToTheUser: string };
  * Reads a tree when the component that calls it is first drawn, and gives where the reading is.
  * A tree holds no tree item yet, so what the reading gives is not kept.
  *
- * @param readTheTree The operation of the core that reads the tree. Another operation reads the
- *     tree again: the tree is being read until the new operation answers, and the reading of the
+ * @param readTheTree The function of the shell that reads the tree. Another function reads the
+ *     tree again: the tree is being read until the new function answers, and the reading of the
  *     earlier one is no longer wanted, so what it gives is not shown.
  * @param nameOfTheTreeInTheLog The tree, as the log names it when the reading fails. The reading
  *     depends on its text, not on the record that holds it, so that a record made anew with the
@@ -92,11 +92,11 @@ type ATextShownToTheUser = { readonly textShownToTheUser: string };
  */
 function useTheReadingOfATree(readTheTree: () => Promise<Result<unknown, ErrorReadingATree>>, nameOfTheTreeInTheLog: TheNameOfATreeInTheLog): TheReadingOfATree {
     const { nameInTheLog } = nameOfTheTreeInTheLog;
-    // How the latest reading ended, with the operation it was made with, if one has ended: the
-    // reading of any other operation, a new one, has not ended yet, so it is being read
-    const [endOfTheReading, setEndOfTheReading] = useState<Option<{ readonly ofTheOperation: typeof readTheTree; readonly whereItEnded: TheReadingOfATree }>>(none);
+    // How the latest reading ended, with the function it was made with, if one has ended: the
+    // reading of any other function, a new one, has not ended yet, so it is being read
+    const [endOfTheReading, setEndOfTheReading] = useState<Option<{ readonly ofTheFunction: typeof readTheTree; readonly whereItEnded: TheReadingOfATree }>>(none);
     useEffect(() => {
-        // Once the operation changes, or the view is gone, this reading is no longer wanted: what
+        // Once the function changes, or the view is gone, this reading is no longer wanted: what
         // it gives late must not replace what the reading that came after it gave
         let theReadingIsStillWanted = true;
         // The promise never rejects (A-22); one that did would be a bug, which is left to the
@@ -105,13 +105,14 @@ function useTheReadingOfATree(readTheTree: () => Promise<Result<unknown, ErrorRe
             const whereTheReadingEnded = resultOfTheReading.match<TheReadingOfATree>({
                 ok: () => ({ stage: 'read' }),
                 err: (errorReadingTheTree) => {
-                    // The whole error is kept for the developer, since the user is shown only its reason
+                    // The whole error is kept for the developer, since the user is shown only its
+                    // reason
                     console.error(`${nameInTheLog} could not be read:`, errorReadingTheTree);
                     return { stage: 'not read', reasonItCouldNotBeRead: errorReadingTheTree.reasonItCouldNotBeRead };
                 },
             });
             if (theReadingIsStillWanted) {
-                setEndOfTheReading(some({ ofTheOperation: readTheTree, whereItEnded: whereTheReadingEnded }));
+                setEndOfTheReading(some({ ofTheFunction: readTheTree, whereItEnded: whereTheReadingEnded }));
             }
         });
         return () => {
@@ -119,7 +120,7 @@ function useTheReadingOfATree(readTheTree: () => Promise<Result<unknown, ErrorRe
         };
     }, [readTheTree, nameInTheLog]);
     return endOfTheReading
-        .andThen((end) => (end.ofTheOperation === readTheTree ? some(end.whereItEnded) : none<TheReadingOfATree>()))
+        .andThen((end) => (end.ofTheFunction === readTheTree ? some(end.whereItEnded) : none<TheReadingOfATree>()))
         .unwrapOr({ stage: 'being read' });
 }
 

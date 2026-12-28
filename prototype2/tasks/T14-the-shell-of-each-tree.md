@@ -3,7 +3,7 @@ code: T14
 title: 'Each tree has a shell, and the linter keeps its functional core pure'
 kind: change
 test-level: check
-status: todo
+status: doing
 requirements: [A-1, A-3, A-4, A-7, A-9]
 ---
 

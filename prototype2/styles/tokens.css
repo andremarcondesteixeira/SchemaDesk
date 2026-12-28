@@ -3,11 +3,18 @@
  * sizes from (S-CSS-2, S-CSS-4). Only the tokens in use are here; the tokens of prototype 1 (git
  * history, commit d57c388, prototype/styles/tokens.css) are where the next ones come from.
  */
+
+/* The font's faces, from its npm package and served with the page (T-8). Only the regular weight
+   is used so far; a bold or an italic face is imported when a style first needs it. */
+@import '@fontsource/atkinson-hyperlegible/400.css' layer(tokens);
+
 @layer tokens {
     :root {
         /* The width the navigation panel has when the page opens, before it is resized (G-2) */
         --navigation-panel-starting-width: 24rem;
         /* The width of the handle between the navigation panel and the main panel */
         --resize-handle-width: 0.375rem;
+        /* The font of all the page's text, and the fonts drawn while it loads or if it fails (T-8) */
+        --font-family-of-the-text: 'Atkinson Hyperlegible', system-ui, sans-serif;
     }
 }

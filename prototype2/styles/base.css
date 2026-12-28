@@ -1,0 +1,9 @@
+/*
+ * The `base` layer: the elements with no class (S-CSS-2), such as the body, whose font every
+ * other element inherits.
+ */
+@layer base {
+    body {
+        font-family: var(--font-family-of-the-text);
+    }
+}

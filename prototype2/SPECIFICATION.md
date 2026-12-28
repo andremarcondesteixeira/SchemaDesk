@@ -16,9 +16,9 @@ every message quoted here.
 ## 1. Purpose
 
 Prototype 2 is a new prototype of the SchemaDesk GUI, written from scratch in
-React, with a design of its own. It replaces the first prototype, which was
-deleted and is not a reference for anything in prototype 2: not its code, not
-its look, not its behavior.
+React, with a design of its own. It replaces prototype 1, the first prototype,
+which was deleted and is not a reference for anything in prototype 2: not its
+code, not its look, not its behavior.
 
 Prototype 2 does what sections 4 and 6 say. It has no care for assistive
 technology: it is a prototype only. It is built on what the owner decided in
@@ -322,7 +322,7 @@ or what the owner decided in review.
 
 | # | Question | Assumed for now |
 | --- | --- | --- |
-| OQ-1 | Prototype 1's unfinished refactoring was committed as `8eff448` ("Interrupted claude work"), and does not compile at that commit. Is prototype 1 frozen as it is, or should it go back to its last working commit? **Moot:** prototype 1 was deleted (commit 3c57dd4), and stays in git history only, as a reference. |
+| OQ-1 | Prototype 1's unfinished refactoring was committed as `8eff448` ("Interrupted claude work"), and does not compile at that commit. Is prototype 1 frozen as it is, or should it go back to its last working commit? **Moot:** prototype 1 was deleted (commit 3c57dd4). |
 | OQ-2 | Does D-12 (no two items with the same name in a folder) cover folders and entries together, as in prototype 1? The decision log of 2026-12-09 says "no 2 entries". | **Decided:** no two folders with the same name in the same parent folder, and no two entries either. See D-12. |
 | OQ-3 | Should the in-memory storage start with example trees, so that there is something to look at, or empty? | **Decided:** empty. See ST-3. |
 | OQ-4 | The storage interface: whole trees (read the Schema tree, write the Schema tree), or one operation per change (store a folder, store a move, store a saved entry)? | **Deferred** to when storage is built (task T03.02). See ST-2. |

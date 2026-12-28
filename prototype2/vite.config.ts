@@ -10,7 +10,7 @@ import { defineConfig } from 'vitest/config';
  * Where the dev server listens. The acceptance tests (playwright.config.ts) open the page there.
  * 127.0.0.1 rather than localhost, which may resolve to IPv6 on Windows.
  */
-export const DEV_SERVER_ADDRESS = { host: '127.0.0.1', port: 4174 } as const;
+const DEV_SERVER_ADDRESS = { host: '127.0.0.1', port: 4174 } as const;
 
 /** The address of the dev server as a URL, for the browser of the acceptance tests. */
 export const DEV_SERVER_URL = `http://${DEV_SERVER_ADDRESS.host}:${DEV_SERVER_ADDRESS.port}`;

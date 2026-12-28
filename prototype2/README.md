@@ -46,7 +46,7 @@ The first time, Playwright needs its browser: `npx playwright install chromium`.
 | `index.html` | The page. It links the stylesheets and loads `src/main.tsx`. |
 | `package.json` | The npm scripts above, and the packages. React and React DOM are the only packages the page runs. |
 | `tsconfig.json` | The TypeScript options: strict, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. |
-| `vite.config.ts` | The dev server, the build, and Vitest with its 100 % coverage threshold. It also exports the dev server's address. |
+| `vite.config.ts` | The dev server, the build, and Vitest with its 100 % coverage threshold. It also exports the URL of the dev server, for Playwright. |
 | `vitest.setup.ts` | What runs around every Vitest test: removing what a test rendered. |
 | `playwright.config.ts` | Playwright: the browser, the window size, and the dev server it starts. |
 | `.oxlintrc.json` | The linter's rules. |

@@ -274,6 +274,35 @@ No commit and no `done` task leaves coverage below 100%. A line that no test
 runs was written outside the cycle. Either remove it, or put it back through
 the cycle: delete it, write the test, see it fail, write the line again.
 
+## How the code is written: literate programming, as far as it goes
+
+The owner's rule:
+
+> try to follow literate programming, but dont take it as dogma or gospel.
+> when its impossible, its fine.
+
+Write each file to be read by a person, from top to bottom, as an
+explanation of what the computer is asked to do and why. That holds for code
+and tests alike, and in every step of the cycle, the refactoring included:
+
+- **Start with the idea.** The file opens with prose that says what it is about
+  and why. Then comes its main part (the exported function, component or type
+  the file is about), and after it the details that serve it, wherever the
+  language allows that order: a function declaration can be used before it is
+  written; a `const` cannot.
+- **Keep the reasoning next to the code it is about.** The prose says how the
+  parts make the whole, why they are split this way, and what the code guards
+  against, so that the reader follows the thought and does not rebuild it from
+  the instructions. Prose that would only repeat the code is left out.
+- **Order a test file as a statement of what the unit does**, the main case
+  first, then the cases that refine it.
+
+It is a direction, not a dogma. Where the language or a tool fixes the order
+(the imports at the top, a declaration needed before its use, the cascade of a
+stylesheet, the schema of a configuration file), or where following it would
+make the code worse, do what the code needs and go on. The Quality Check holds
+the code to it as principle 31, with the same allowance.
+
 ## Fixing a bug
 
 A bug fix is a task like any other. It starts with a test that **reproduces

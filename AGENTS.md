@@ -3,11 +3,15 @@
 This file is read by every AI coding agent that works here. Claude Code reads it
 through `CLAUDE.md`, which imports it.
 
-## Development methodology: strict TDD
+## Development methodology: strict ATDD in nested cycles
 
-Every change to what the software does is written test first. Always see a
-test fail first, and for the correct reason, with no exceptions. The method,
-step by step, is a skill:
+Every feature starts with an end-to-end acceptance test (Playwright), seen
+failing. Then a failing integration test, then a failing unit test, and they
+are made green from the innermost out: unit, integration, acceptance. Every
+test is seen failing first, for the correct reason, with no exceptions.
+Coverage is 100%, always. Each loop of the cycle is a task with a task code,
+kept in a file of the task board (`prototype2/tasks/`). The method, step by
+step, is a skill:
 [.agents/skills/ai-agents-development-methodology/SKILL.md](.agents/skills/ai-agents-development-methodology/SKILL.md).
 
 Read that file in full before you write or change code, tests, styles or

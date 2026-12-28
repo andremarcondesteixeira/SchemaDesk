@@ -2,23 +2,32 @@
 
 **Status: draft for review.** Nothing in `prototype2/` is built yet. This
 document says what will be built and how. Code is written only once the owner
-has reviewed and refined it. The questions, with the answers given in review so far, are listed in
-[section 10](#10-open-questions). Each requirement has an identifier (`D-3`,
-`G-12`) so that it can be referred to in review.
+has reviewed and refined it. The questions, with the answers given in review
+so far, are listed in [section 10](#10-open-questions).
+
+Each requirement has an identifier (`D-3`, `G-12`) so that it can be referred
+to in review. An identifier is never reused. When a requirement is dropped, its
+number stays unused.
+
+**Starting values.** A value marked *(from prototype 1)* was copied from
+prototype 1 as a starting point. It is not a decision, and can change freely.
+The same holds for the exact wording of every message quoted here.
 
 ## 1. Purpose
 
 Prototype 2 is a new prototype of the SchemaDesk GUI, written from scratch in
 React. It replaces `prototype/`, the prototype in plain TypeScript. Prototype 1
-stays in the repository, unchanged, as a reference for behavior.
+stays in the repository as a reference for behavior.
 
-Prototype 2 does everything prototype 1 does (sections 4 and 6), plus what the
-owner decided in December 2026:
+Prototype 2 does what prototype 1 does (sections 4 and 6), except for
+prototype 1's care for assistive technology: prototype 2 is a prototype only.
+It adds what the owner decided in December 2026:
 
 - the core models know nothing about storage or the GUI;
 - a storage layer keeps what the user makes;
 - a new entry is a draft until it is saved with Ctrl+S;
-- the types of the Schema layer and of the Data layer are never mixed.
+- the types of the Schema layer and of the Data layer are never mixed;
+- one selected tree item per tree, and a preview tab, as in Visual Studio Code.
 
 **Not in scope:** the editors of the entries. An open entry's tab shows a
 placeholder (`Composite "Order"`), as in prototype 1. Prototype 2 also has no
@@ -43,14 +52,14 @@ for the same things.
 | **saved entry** | An entry that is in storage. |
 | **expand / collapse** | What is done to a folder. A folder is never said to be "opened". |
 | **open / close** | What is done to an entry. An entry is open while it has a tab in the main panel. |
+| **selected tree item** | The one tree item of a tree that the user is working on: the one they clicked or reached with the keys last, or the entry of the selected tab. It is shown as selected. The Tab key stops on it, and new tree items go into its folder. Each tree has at most one. |
 | **tab** | The tab of an open entry, in the row at the top of the main panel. |
 | **selected tab** | The tab whose entry the main panel shows. |
-| **current tree item** | The tree item that last had the keyboard focus in a tree. The Tab key stops on it, and new tree items go into its folder. |
-| **highlighted tree item** | The tree item drawn with a darker background: the entry of the selected tab, or the tree item clicked last. |
+| **preview tab** | A tab that shows an entry for a look only: its name is in italics, and the next entry opened for a look takes its place. There is at most one. |
+| **kept tab** | A tab that stays open until the user closes it. |
 | **cut tree item** | The tree item the user cut with Ctrl+X, waiting to be moved with Ctrl+V. |
 | **drop target** | The folder that would take the dragged tree item if it were dropped now. |
 | **refused drop** | A move a folder does not accept, and the sentence that explains why. |
-| **announcement** | A sentence said to assistive technology through a live region. |
 
 ## 3. Technology
 
@@ -61,20 +70,18 @@ for the same things.
 | T-3 | **Vanilla CSS.** Plain `.css` files with no preprocessor and no CSS modules. The stylesheets are organized in **cascade layers** (`@layer`), whose order is declared once (see S-CSS-1). |
 | T-4 | Page layout with **CSS Grid**: the navigation panel, the resize handle and the main panel are three columns of one grid. Rows of things (the "+" buttons, a tree row, the row of tabs) use **Flexbox**. Floats, absolute positioning for layout, and fixed pixel sizes for panels are not used. |
 | T-5 | TypeScript with every strict option on, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` included. No `any`. No type assertion (`as`) unless a comment explains why the compiler cannot see what the code knows. |
-| T-6 | Tests: **Vitest** with **React Testing Library** and `@testing-library/user-event`, on jsdom, for everything that does not need a real browser. **Playwright** (Chromium) for what does: layout, real dragging, scrolling, forced colors. |
-| T-7 | Linter: **oxlint**, with its React and React hooks rules on. (typescript-eslint does not support TypeScript 7 yet.) |
+| T-6 | Tests: **Playwright** (Chromium) for the acceptance tests, which start every feature (Q-1). **Vitest** with **React Testing Library** and `@testing-library/user-event`, on jsdom, for the integration and unit tests. |
 | T-8 | The font is **Atkinson Hyperlegible**, served from an npm package and not from another site. |
-| T-9 | The page has a **Content-Security-Policy**: scripts, stylesheets and fonts come only from the page's own server, with no inline `<script>` or `<style>`. React's `style` prop is set through the CSSOM, which this policy allows; it is used only for the one value that the state decides (the navigation panel's width, as a CSS custom property). |
+| T-9 | The page has a **Content-Security-Policy**: scripts, stylesheets and fonts come only from the page's own server, with no inline `<script>` or `<style>`. |
 
 ### Cascade layers
 
 | ID | Requirement |
 | --- | --- |
-| S-CSS-1 | One file declares the order of the layers, and is loaded first: `@layer reset, tokens, base, layout, components, states, forced-colors;` |
-| S-CSS-2 | `reset`: the browser defaults that get in the way. `tokens`: the custom properties (colors, spaces, sizes, radii, font). `base`: elements with no class (body, buttons, inputs). `layout`: the page grid and the panels. `components`: one file per component, its classes named after it. `states`: drop target, refused drop, cut, highlighted, focus ring. `forced-colors`: the `@media (forced-colors: active)` rules. |
+| S-CSS-1 | One file declares the order of the layers, and is loaded first: `@layer reset, tokens, base, layout, components, states;` |
+| S-CSS-2 | `reset`: the browser defaults that get in the way. `tokens`: the custom properties (colors, spaces, sizes, radii, font). `base`: elements with no class (body, buttons, inputs). `layout`: the page grid and the panels. `components`: one file per component, its classes named after it. `states`: selected, preview, drop target, refused drop, cut, focus ring. |
 | S-CSS-3 | No `!important`. A rule that must win goes in a later layer. |
 | S-CSS-4 | Every color, space and size comes from a token. The tokens of prototype 1 (`prototype/styles/tokens.css`) are the starting point. |
-| S-CSS-5 | Every pointer target is at least 24 × 24 px (WCAG 2.5.8). |
 
 ## 4. The core: application layers, trees and their rules
 
@@ -86,23 +93,23 @@ a completely different interface.
 
 | ID | Requirement |
 | --- | --- |
-| D-1 | The Schema layer and the Data layer have **separate types** for everything: `SchemaFolder` and `DataFolder`, `SchemaEntry` and `DataEntry`, `SchemaEntryKind` and `DataEntryKind`, `SchemaFolderId` and `DataFolderId`, `SchemaEntryId` and `DataEntryId`, `SchemaTree` and `DataTree`. |
-| D-2 | **The application layer is never a type parameter**, and no type is indexed or mapped by the layer. There is no `Entry<Layer>`, and no `Record<Layer, …>` of tree types. |
-| D-3 | No union mixes the two layers, such as `SchemaEntry \| DataEntry`, even a discriminated one. The **only** exception is the row of tabs (G-40): `SchemaEntryTab \| DataEntryTab`. |
-| D-4 | The rules that are the same for both trees are written once, as a **generic tree over its item types**: `FolderTree<FolderOfTree, EntryOfTree>`. Its type parameters are the folder and entry types of one layer, never a layer. The owner chose this ("option 2") over writing each tree out in full. |
-| D-5 | Ids are typed by layer and by kind of tree item: `schema-folder-${number}`, `schema-entry-${number}`, `data-folder-${number}`, `data-entry-${number}`. A Schema id is not accepted where a Data id is expected, nor a folder id where an entry id is. Neither id is accepted where the other is expected, and no plain `string` is accepted as an id. |
+| D-1 | The Schema layer and the Data layer have **separate types** for everything: their folders, their entries, their entry kinds, their ids and their trees. |
+| D-2 | **The application layer is never a type parameter**, and no type is indexed or mapped by the layer. |
+| D-3 | No union mixes the two layers, such as a union of a Schema entry and a Data entry, even a discriminated one. The **only** exception is the row of tabs (G-40), which holds tabs of entries of both layers, each tab saying its layer. |
+| D-4 | Code that is the same for both trees may be written once, generic over the folder and entry types of a tree. It is never generic over a layer. |
+| D-5 | Ids are typed by layer and by kind of tree item. A Schema id is not accepted where a Data id is expected, nor a folder id where an entry id is, nor a plain `string` where any id is. |
 
 ### Rules of a tree
 
 | ID | Requirement |
 | --- | --- |
 | D-10 | Every tree item is in exactly one folder: a folder of the same tree, or the root folder. |
-| D-11 | **A name is required.** The typed text is trimmed. An empty result is refused with `Enter a name.` A name exists only as a parsed type (`TreeItemName`), which can only be made by the function that checks it. |
+| D-11 | **A name is required.** The typed text is trimmed. An empty result is refused with `Enter a name.` A name exists only once it has been checked: only the function that checks it can make one. |
 | D-12 | **Two folders directly in the same folder cannot have the same name, and neither can two entries** (of any kind), compared without case and after Unicode normalization (NFC). A folder and an entry can have the same name: a folder "Sales" and an entry "sales" can be in the same folder. The refusal says `A folder "Sales" already exists in this folder.` or `An entry "Order" already exists in this folder.` (Decided in review, OQ-2.) |
 | D-13 | **Order inside a folder:** folders first, then entries, each group in natural order (`Item 2` before `Item 10`), case-insensitive. |
 | D-14 | **Moving a tree item into a folder is refused** when the tree item is already directly in that folder, when the folder is the tree item itself or is inside it, or when the folder already has a folder of that name (for a folder being moved) or an entry of that name (for an entry being moved), as D-12 says. The core gives the reason. There is no way to move a tree item without these checks. |
 | D-15 | A tree item never moves to the other layer's tree. The types make that impossible (D-1). |
-| D-16 | A new tree item gets an id that no tree item of its tree has had. |
+| D-16 | Every tree item has an id that is unique in its tree. |
 
 ## 5. Architecture
 
@@ -130,7 +137,7 @@ and allows the user to interact with the app."*
 | A-2 | `src/storage/` imports `core/` only. It declares the storage interface and holds its in-memory implementation. |
 | A-3 | `src/gui/` imports `core/`, and from `storage/` the interface only, never an implementation. It receives the storage it uses as a dependency (dependency inversion). |
 | A-4 | `src/main.tsx` is the only place that creates the in-memory storage and hands it to the GUI. |
-| A-5 | These import rules are enforced by the linter (`no-restricted-imports` per folder), not left to review. |
+| A-5 | These import rules are enforced by the linter, not left to review. |
 | A-6 | Every folder has a `README.md` that describes each of its files. |
 
 ### Storage
@@ -151,11 +158,11 @@ and allows the user to interact with the app."*
 
 | ID | Requirement |
 | --- | --- |
-| A-10 | What is only about the screen lives in the GUI and **never in the core models**: which entries have a tab, the order of the tabs, the selected tab, which entries are drafts, which folders are expanded, the current and highlighted tree items, the tree item being named, the cut tree item, the drag, the refused drop, the panel widths, the announcements, and where the keyboard focus must go. |
-| A-11 | The GUI state is changed by **pure reducer functions** (`useReducer`), one action per thing the user can do. An action is named as an order, after the reducer case that carries it out (`closeEntryTab`). A reducer case asks the core for every business rule and never states one itself. |
-| A-12 | Side effects (writing to storage, moving the keyboard focus, timers, measuring the panels) are in effects and event handlers, not in reducers. |
-| A-13 | Each layer has its own GUI state type (`SchemaTreeGuiState`, `DataTreeGuiState`) and its own actions (`SchemaTreeAction`, `DataTreeAction`), following D-1 to D-4. |
-| A-14 | A value that can be worked out from the state is not stored: it is computed by a selector. For example, the row of tabs is computed from the tabs of both trees. |
+| A-10 | What is only about the screen lives in the GUI and **never in the core models**: the tabs (which entries have one, their order, which is the preview tab, which is selected), which entries are drafts, which folders are expanded, the selected tree item of each tree, the tree item being named, the cut tree item, the drag, the refused drop, and the width the user gave the navigation panel. |
+| A-11 | A change of the GUI state asks the core for every business rule and never states one itself. How React holds the GUI state (state, reducers, context) is decided when it is built. |
+| A-12 | Side effects (writing to storage, moving the keyboard focus, timers) are kept out of the code that computes the next GUI state, so that it can be tested as pure functions. |
+| A-13 | Each layer has its own GUI state type and its own actions, following D-1 to D-4. |
+| A-14 | A value that can be worked out from the state is not stored. For example, the tree items visible from top to bottom are worked out from the tree and its expanded folders. |
 
 ## 6. The GUI
 
@@ -164,69 +171,68 @@ and allows the user to interact with the app."*
 | ID | Requirement |
 | --- | --- |
 | G-1 | The page is one grid of three columns: the **navigation panel** on the left, the **resize handle**, and the **main panel** on the right. It fills the window. |
-| G-2 | The navigation panel starts at 24rem. Neither panel can be narrower than 160 px. When the window is too narrow for the width the user asked for, the navigation panel gets narrower than asked, and gets the asked width back when the window widens. |
+| G-2 | The navigation panel starts at 24rem *(from prototype 1)*. Neither panel can be narrower than 160 px *(from prototype 1)*. When the window is too narrow for the width the user asked for, the navigation panel gets narrower than asked, and gets the asked width back when the window widens. |
 
 ### Navigation panel: layer tabs
 
 | ID | Requirement |
 | --- | --- |
-| G-10 | A row of two tabs, **Schema** and **Data** (ARIA tabs). Schema is selected at start. |
+| G-10 | A row of two tabs, **Schema** and **Data**. Schema is selected at start. |
 | G-11 | Arrow keys move between them and wrap around. Home and End go to the first and last. Moving selects (the focus and the selection go together). |
-| G-12 | The panel of the selected layer shows its "+" buttons, then its tree. The tree of the other layer keeps its state (expanded folders, current tree item) while hidden. |
+| G-12 | The panel of the selected layer shows its "+" buttons, then its tree. The tree of the other layer keeps its state (expanded folders, selected tree item) while hidden. |
 
 ### "+" buttons and naming a new tree item
 
 | ID | Requirement |
 | --- | --- |
-| G-20 | Schema has **+ Enumeration**, **+ Composite**, **+ Folder**, in that order. Data has **+ Folder**, **+ Collection**, **+ Chart**. |
-| G-21 | Pressing a "+" button shows a name input in the folder of the current tree item (inside it, if it is a folder), at the place where an item of that kind will go (D-13). That folder is expanded. The input gets the focus. |
-| G-22 | **Enter** submits. A refused name (D-11, D-12) stays in the input with its error message under it, linked by `aria-describedby`, and `aria-invalid` set. Typing clears the error. |
+| G-20 | Schema has **+ Enumeration**, **+ Composite**, **+ Folder**, in that order *(from prototype 1)*. Data has **+ Folder**, **+ Collection**, **+ Chart** *(from prototype 1)*. |
+| G-21 | Pressing a "+" button shows a name input in the folder of the selected tree item (inside it, if it is a folder; in the root folder if no tree item is selected), at the place where an item of that kind will go (D-13). That folder is expanded. The input gets the focus. |
+| G-22 | **Enter** submits. A refused name (D-11, D-12) stays in the input, with its error message under it. Typing clears the error. |
 | G-23 | **Escape** gives up and returns the focus to the "+" button. Clicking or tabbing elsewhere gives up too, and leaves the focus where the user put it. |
 | G-24 | Pressing another "+" button while naming starts over with an empty input of the new kind. |
-| G-25 | A held Enter does not submit twice, nor press the "+" button again after the item was added. |
-| G-26 | A new **folder** is created and stored at once (ST-4), and becomes the current tree item. A new **entry** is created as a **draft** (G-60) and opens in a new selected tab. Either way the user hears `"Order" added to "Sales".` |
+| G-26 | A new **folder** is created and stored at once (ST-4), and becomes the selected tree item. A new **entry** is created as a **draft** (G-60), becomes the selected tree item, and opens in a new **kept** tab, which is selected. |
 | G-27 | Keys composing a character in an input method editor (IME) are not taken as Enter or Escape. |
 
 ### The tree
 
 | ID | Requirement |
 | --- | --- |
-| G-30 | The tree follows the ARIA tree view pattern: `role="tree"` named after the layer, `role="treeitem"`, `role="group"`, `aria-expanded` on folders only, and `aria-selected` on the highlighted tree item. |
-| G-31 | A row shows: for a folder, a chevron that turns when it is expanded; the icon of the kind; the name; and for a draft, the unsaved dot. |
-| G-32 | Each tree item's accessible name is "Order, Composite", or "Order, Composite, unsaved" for a draft. The tab of the entry uses the same name. |
-| G-33 | Only one tree item is a stop for the Tab key: the current tree item, otherwise the first. |
-| G-34 | Keys: Down and Up go to the next and previous visible tree item. Home and End go to the first and last. Right expands a collapsed folder, or goes into an expanded one. Left collapses an expanded folder, or goes to the parent folder. Enter, Space or a click activates: a folder is expanded or collapsed, and an entry is opened in the selected tab. |
-| G-35 | An expanded folder with nothing in it shows "Empty". A tree with nothing in it shows "No schema items yet." or "No data items yet." |
-| G-36 | Clicking the empty space of the tree clears the current and highlighted tree items. |
+| G-30 | The tree is a list nested by folders: what an expanded folder holds is shown under it, indented. |
+| G-31 | A row shows: for a folder, a chevron that turns when it is expanded; the icon of the kind; the name; and for a draft, the unsaved dot. The selected tree item's row is shown as selected. |
+| G-33 | Only one tree item is a stop for the Tab key: the selected tree item, otherwise the first. |
+| G-34 | Keys: Down and Up select the next and previous visible tree item. Home and End select the first and last. Right expands a collapsed folder, or selects the first item inside an expanded one. Left collapses an expanded folder, or selects the parent folder. Selecting with the keys opens nothing. Enter or Space on a folder, or a click on it, selects it and expands or collapses it. On an entry, see G-46 and G-47. |
+| G-35 | An expanded folder with nothing in it shows "Empty". A tree with nothing in it shows "No schema items yet." or "No data items yet." *(all three from prototype 1)* |
+| G-36 | Clicking the empty space of the tree leaves it with no selected tree item. |
 
 ### Moving tree items
 
 | ID | Requirement |
 | --- | --- |
-| G-50 | **Dragging.** A row can be dragged onto a folder (into it), onto an entry (into that entry's folder), or onto the tree's empty space (into the root folder). The drop target is outlined, and the whole tree is outlined for the root folder. A folder that would refuse the move (D-14) does not accept the drop. If the reason is a name conflict, its explanation is shown under the folder. The explanation stays after the drag, until the user does something else. |
-| G-51 | A collapsed folder under the dragged tree item expands after it has stayed there 600 ms. |
-| G-52 | **With the keyboard.** Ctrl+X (⌘X on a Mac) cuts the tree item. Ctrl+V on a folder moves it into that folder. Ctrl+V on an entry moves it into that entry's folder. Ctrl+Shift+V moves it to the root folder. Escape leaves it where it is. While an item is cut, it is drawn as cut, and a line under the tree recalls the keys. Each outcome is announced: `"Order" moved to "Sales".`, `"Order" is already in "Sales".`, `"Sales" can't be moved into itself.`, `"Order" stays where it is.` |
-| G-53 | After a move, the moved tree item is the current one and has the focus, and the destination folder is expanded. A move is stored at once (ST-5). |
+| G-50 | **Dragging.** A row can be dragged onto a folder (into it), onto an entry (into that entry's folder), or onto the tree's empty space (into the root folder). The drop target is outlined, and the whole tree is outlined for the root folder *(from prototype 1)*. A folder that would refuse the move (D-14) does not accept the drop. If the reason is a name conflict, its explanation is shown under the folder. The explanation stays after the drag, until the user does something else. |
+| G-51 | A collapsed folder under the dragged tree item expands after it has stayed there 600 ms *(from prototype 1)*. |
+| G-52 | **With the keyboard.** Ctrl+X (⌘X on a Mac) cuts the selected tree item. Ctrl+V on a folder moves it into that folder. Ctrl+V on an entry moves it into that entry's folder. Ctrl+Shift+V moves it to the root folder. Escape leaves it where it is. While an item is cut, it is drawn as cut, and a line under the tree recalls the keys. A refused move shows its reason under the destination folder, as a refused drop does (G-50): `"Order" is already in "Sales".`, `"Sales" can't be moved into itself.`, or the name conflict of D-12. |
+| G-53 | After a move, the moved tree item is the selected one and has the focus, and the destination folder is expanded. A move is stored at once (ST-5). |
 
 ### Main panel: the tabs of open entries
 
 | ID | Requirement |
 | --- | --- |
-| G-40 | One row of tabs holds the open entries of **both** layers, in the order they were opened. A tab is a `SchemaEntryTab` or a `DataEntryTab`, each knowing its own layer (the exception of D-3). An entry never has two tabs. |
-| G-41 | Selecting a tab shows its entry's placeholder, highlights the entry in its tree, and expands the folders around it. The other tree highlights nothing. Selecting a tab does not change the selected layer. |
+| G-40 | One row of tabs holds the open entries of **both** layers. The tabs are kept in one list, in the order of the row. Each tab is the tab of an entry of one layer, and says which layer (the exception of D-3). An entry never has two tabs. While no tab is open, the main panel says `No entry open.` *(from prototype 1)* |
+| G-41 | Selecting a tab shows its entry's placeholder, makes its entry the selected tree item of its tree, and expands the folders around it. It does not change the selected layer, nor the selected tree item of the other tree. |
 | G-42 | Arrow keys move between tabs and wrap around, across both layers. Home and End go to the first and last. Delete or Backspace closes the focused tab. |
 | G-43 | Each tab has a close button for the mouse, which is not a Tab key stop. The button and the tab form one visual tab. Tabs do not stretch to fill the row. |
-| G-44 | When a tab closes, the tab selected before it becomes selected, and the focus goes to it. When the last tab closes, the focus goes to the "No entry open." message. |
 | G-45 | The selected tab is scrolled into view when the row overflows. |
+| G-46 | **The preview tab.** A click on an entry in a tree selects it and opens it in the **preview tab**, which is selected. The preview tab shows the entry's name in italics. There is at most one preview tab in the row, whatever the layer. Opening another entry for a preview replaces the entry of the preview tab, in the same place in the row. When there is no preview tab, it is added at the end of the row. An entry that already has a tab is not opened again: its tab is selected. |
+| G-47 | **Keeping a tab.** A preview tab becomes a kept tab when the user double-clicks its entry in the tree, double-clicks the tab, or changes the entry (once entries have editors). A double click on an entry that has no tab opens it straight in a new kept tab at the end of the row. A kept tab stays open until the user closes it. For the keys that preview and keep from the keyboard, see OQ-11. |
 
 ### Drafts and saving
 
 | ID | Requirement |
 | --- | --- |
-| G-60 | **A new entry is a draft.** It is shown in its tree and in its tab with the unsaved dot, and is not in storage. |
-| G-61 | **Ctrl+S** (⌘S on a Mac), pressed anywhere in the application, **saves the entry of the selected tab** when it is a draft. It is then stored (ST-5), loses its unsaved dot, and the user hears `"Order" saved.` The browser's "save page" is prevented. |
-| G-62 | Ctrl+S with no tab open, or on a saved entry, saves nothing. The user hears why (`Nothing to save.`, see OQ-5). |
-| G-63 | **Closing a draft's tab asks for confirmation first** (decided in review, OQ-6), whether it is closed with the close button or with Delete or Backspace. A modal dialog (`<dialog>`, opened with `showModal()`) asks `Discard "Order"? It was never saved.`, with two buttons: **Keep** (which has the focus when the dialog opens) and **Discard**. Escape is the same as Keep. Keep closes the dialog, leaves the tab open, and returns the focus to the tab. Discard closes the tab and the draft leaves the tree. The focus then moves as G-44 says, and the user hears `"Order" was never saved, and is gone.` A saved entry's tab closes without asking. |
+| G-60 | **A new entry is a draft.** It is shown in its tree and in its tab with the unsaved dot, and is not in storage. Its tab is always a kept tab. |
+| G-61 | **Ctrl+S** (⌘S on a Mac), pressed anywhere in the application, **saves the entry of the selected tab** when it is a draft. It is then stored (ST-5), and loses its unsaved dot. The browser's "save page" is prevented. |
+| G-62 | Ctrl+S with no tab open, or on a saved entry, does nothing. |
+| G-63 | **Closing a draft's tab asks for confirmation first** (decided in review, OQ-6), whether it is closed with the close button or with Delete or Backspace. A modal dialog asks `Discard "Order"? It was never saved.`, with two buttons: **Keep** (which has the focus when the dialog opens) and **Discard**. Escape is the same as Keep. Keep closes the dialog and leaves the tab open. Discard closes the tab, and the draft leaves the tree. A saved entry's tab closes without asking. |
 | G-64 | A draft can be moved like any tree item. It stays a draft, and nothing is stored. When it is saved, it is stored in the folder where it is then. |
 | G-65 | Moving a folder that contains drafts stores the folder and its saved contents, and leaves the drafts as drafts, still inside the folder. |
 
@@ -234,85 +240,95 @@ and allows the user to interact with the app."*
 
 | ID | Requirement |
 | --- | --- |
-| G-70 | The resize handle is an ARIA `separator` with its value (the navigation panel's share of the width). It can be dragged with the pointer, and the cursor stays the resize cursor over the whole page during the drag. |
-| G-71 | Left and Right arrows change the width by 16 px. Home and End go to the narrowest and widest allowed. |
-| G-72 | The width the user asked for and the width the panel really has are kept apart (G-2). The real widths are measured from the page with a `ResizeObserver`. |
+| G-70 | The resize handle between the panels can be dragged with the pointer. The resize cursor stays over the whole page during the drag. |
+| G-71 | With the handle focused, Left and Right change the width by 16 px *(from prototype 1)*. Home and End go to the narrowest and widest allowed. |
 
-### Accessibility, throughout
+### Keyboard, throughout
 
 | ID | Requirement |
 | --- | --- |
 | G-80 | Everything can be done with the keyboard alone. |
-| G-81 | Every outcome the user did not see happen in place is announced in one polite live region, which is in the page from the start. The same sentence said twice is announced twice. |
-| G-82 | Icons are hidden from assistive technology. What an icon tells is always said in words too. |
-| G-83 | Windows High Contrast (forced colors) keeps the focus ring, the highlight, the drop target, the cut state and the unsaved dot visible. |
-| G-84 | Text and its background meet WCAG AA contrast. Focus rings and borders meet 3:1. (Prototype 1 misses this for the focus ring on a highlighted row; see OQ-7.) |
-| G-85 | The keyboard focus is never lost to `<body>` after an action: each action that removes the focused element says where the focus goes. |
+| G-85 | The keyboard focus is never lost to `<body>` after an action. |
 
 ## 7. Quality
 
 | ID | Requirement |
 | --- | --- |
-| Q-1 | **Strict TDD, with no exceptions**, as the skill `ai-agents-development-methodology` describes: no line of behavior is written before a test for it has been seen failing for the correct reason. |
-| Q-2 | **100 % coverage** of statements, branches, functions and lines in the unit tests. The run fails below it. Only `main.tsx` is left out, and the end-to-end tests run it. |
-| Q-3 | A rule is tested at the lowest level that can show it: core rules as pure functions, reducers as pure functions, components with Testing Library through roles and accessible names (never through CSS classes or test ids), and the real browser only for what only a browser shows. |
+| Q-1 | **Strict ATDD in nested cycles, with no exceptions**, as the skill `ai-agents-development-methodology` describes. Every feature starts with a Playwright acceptance test seen failing, then an integration test and unit tests seen failing, made green from the innermost out. An integration test is left out only when it would check nothing that the other two levels do not, and the task file says why. Every feature has unit tests. |
+| Q-2 | **100 % coverage** of statements, branches, functions and lines by the Vitest suite (unit and integration tests), always, with no file left out. The run fails below it. Lines that only the acceptance tests run do not count. |
+| Q-3 | Each loop of the cycle is a **task**, kept in a file of the task board, `prototype2/tasks/` (format in its README). The tasks are created from this specification, and each top-level task names the requirements it carries out. |
 | Q-4 | The code follows the 28 principles of the Quality Check, and the Quality Check runs after every commit (`AGENTS.md`). |
 | Q-5 | Names are long and describe what they name. Every file starts with a comment that says what it is for. Every exported function, type, component and property is documented. |
 | Q-6 | Rules are enforced by the types first, then by the linter, and only last by documentation. |
+| Q-7 | Acceptance tests, integration tests and the unit tests of components go through what the user sees and does: visible text, labels, and the native roles of elements (a button, a text box). They never use CSS classes or test ids. Core functions and the code that computes the GUI state are unit-tested as pure functions. |
 
 ## 8. Folders of `prototype2/`
 
 ```
 prototype2/
   SPECIFICATION.md        this file
+  tasks/                  the task board: one file per task (Q-3)
   README.md               commands, the map of the folders, how the code works
   index.html              the page, with its Content-Security-Policy and the icon symbols
-  package.json, tsconfig.json, vite.config.ts, playwright.config.ts, .oxlintrc.json
+  package.json, tsconfig.json, vite.config.ts, playwright.config.ts, the linter's configuration
   src/
     main.tsx              creates the in-memory storage and renders the application
     core/                 the domain (section 4): pure TypeScript
       schema-layer/       the Schema layer's types and rules
       data-layer/         the Data layer's types and rules
-      folder-trees/       the generic tree over its item types (D-4), and names
+      folder-trees/       what both trees share (D-4), and names
     storage/              the storage interface and the in-memory storage (section 5)
-    gui/                  React: components, GUI state, reducers, selectors, hooks
+    gui/                  React: components and the GUI state
   styles/                 the cascade layers (section 3), one file per component
-  tests/                  the Playwright end-to-end tests
+  tests/                  the Playwright acceptance tests
 ```
 
 ## 9. How it will be built
 
-The work goes in small steps, one behavior at a time (Q-1), each committed,
-each followed by a Quality Check. A proposed order:
+The work goes one task at a time (Q-1, Q-3), each committed, each followed by
+a Quality Check. The tasks are on the board, `tasks/`, and are done in the
+order of their codes:
 
-1. The project's tools: Vite, React, TypeScript, Vitest with coverage,
-   Playwright, oxlint with the import rules (A-5). First test: the application
-   renders its two panels.
-2. The core: names (D-11, D-12), order (D-13), the generic tree, moves (D-14),
-   the Schema and Data layers (D-1 to D-5).
-3. Storage: the interface and the in-memory storage, with its tests (ST-1 to ST-7).
-4. The layout and the layer tabs (G-1, G-10 to G-12).
-5. The trees: showing, keyboard navigation, expanding (G-30 to G-36).
-6. Naming new tree items, and drafts (G-20 to G-27, G-60).
-7. The tabs of the main panel (G-40 to G-45, G-63).
-8. Saving with Ctrl+S (G-61, G-62), and storing every change (ST-4, ST-5, ST-8, ST-9).
-9. Moving: with the keyboard (G-52), then by dragging (G-50, G-51).
-10. Resizing the panels (G-70 to G-72).
-11. Forced colors, contrast, and the end-to-end tests of the whole (G-80 to G-85).
+| Task | What it carries out |
+| --- | --- |
+| T01 | The application opens with its two panels, and the project's tools |
+| T02 | The layer tabs |
+| T03 | The trees come from storage, and start empty |
+| T04 | Adding folders and entries, and drafts |
+| T05 | Selecting tree items and expanding folders |
+| T06 | The tabs of open entries: preview and kept |
+| T07 | Saving drafts with Ctrl+S, and discarding them |
+| T08 | Moving with the keyboard |
+| T09 | Moving by dragging |
+| T10 | Resizing the panels |
+| T11 | The keyboard throughout |
+
+**The core and storage are not built first, on their own.** Under ATDD every
+feature starts from an acceptance test in the browser and goes inward. So
+each rule of the core and each part of storage is built inside the first
+feature that needs it, as a nested task. For example, the rule that a name is
+required is T04.02.01, inside "adding a folder".
+
+**Adding tree items comes before navigating the tree.** Storage starts empty
+(ST-3), so the acceptance tests create every tree item through the page. That
+is why T04 (adding) comes before T05 (selecting and navigating), and why, until
+T05.08, a new tree item goes into the root folder.
 
 ## 10. Open questions
 
-These need the owner's decision. Each says what this draft assumes until then, or what the owner decided in review.
+These need the owner's decision. Each says what this draft assumes until then,
+or what the owner decided in review.
 
 | # | Question | Assumed for now |
 | --- | --- | --- |
-| OQ-1 | Does prototype 2 replace prototype 1, so that prototype 1 is frozen and later removed? And what becomes of prototype 1's unfinished refactoring, which is uncommitted in the working tree? | Prototype 1 is frozen as a reference. The unfinished refactoring is left as it is until you decide. |
+| OQ-1 | Prototype 1's unfinished refactoring was committed as `8eff448` ("Interrupted claude work"), and does not compile at that commit. Is prototype 1 frozen as it is, or should it go back to its last working commit? | Frozen as it is, as a reference. |
 | OQ-2 | Does D-12 (no two items with the same name in a folder) cover folders and entries together, as in prototype 1? The decision log of 2026-12-09 says "no 2 entries". | **Decided:** no two folders with the same name in the same parent folder, and no two entries either. See D-12. |
 | OQ-3 | Should the in-memory storage start with example trees, so that there is something to look at, or empty? | **Decided:** empty. See ST-3. |
-| OQ-4 | The storage interface: whole trees (read the Schema tree, write the Schema tree), or one operation per change (store a folder, store a move, store a saved entry)? | **Deferred** to when storage is built (step 3 of section 9). See ST-2. |
-| OQ-5 | Ctrl+S with nothing to save: announce "Nothing to save.", or stay silent? | Announce it. |
-| OQ-6 | Closing a draft's tab discards it at once (G-63). Should it ask for confirmation first? Prototype 1's TODO says it should, "once entries hold real work". | **Decided:** yes, it asks first. See G-63. |
-| OQ-7 | The focus ring on a highlighted row is 2.8:1 in prototype 1, where 3:1 is required. Which colors? | Darken the ring until it meets 3:1. |
+| OQ-4 | The storage interface: whole trees (read the Schema tree, write the Schema tree), or one operation per change (store a folder, store a move, store a saved entry)? | **Deferred** to when storage is built (task T03.02). See ST-2. |
+| OQ-5 | Ctrl+S with nothing to save: announce "Nothing to save.", or stay silent? | **Dropped** with the care for assistive technology: it does nothing (G-62). |
+| OQ-6 | Should closing a draft's tab ask for confirmation first? | **Decided:** yes, it asks first. See G-63. |
+| OQ-7 | The focus ring on a highlighted row is 2.8:1 in prototype 1, where 3:1 is required. Which colors? | **Dropped** with the care for assistive technology. |
 | OQ-8 | Should Ctrl+S save only the selected tab's draft, or every draft (Ctrl+Shift+S, for example)? | Only the selected tab's. |
-| OQ-9 | Prototype 1's TODO lists improvements not in prototype 1 (a "Move to…" menu, type-ahead in the trees, a different way to explain a refused drop to screen readers). Are any of them in scope for prototype 2? | No. Parity with prototype 1 first. |
+| OQ-9 | Prototype 1's TODO lists improvements not in prototype 1 (a "Move to…" menu, type-ahead in the trees). Are any of them in scope for prototype 2? | No. |
 | OQ-10 | Any conventions for React itself: function components only, one component per file, hooks named `use…`, and no `useEffect` for what can be computed while rendering. | Yes to all four. |
+| OQ-11 | Which keys preview and keep an entry from the keyboard, in place of the click and the double click (G-46, G-47)? | Space on an entry opens it in the preview tab. Enter on an entry opens it in a kept tab, or keeps its preview tab. |

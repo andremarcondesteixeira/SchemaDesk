@@ -1,6 +1,6 @@
 ---
 name: ai-agents-development-methodology
-description: The development methodology every AI coding agent follows in this repository. Strict TDD - always see a test failing first, and for the correct reason, with no exceptions. Use it whenever you write, change or fix code, tests, styles or configuration that changes what the software does.
+description: The development methodology every AI coding agent follows in this repository. Strict ATDD in nested cycles. Every feature starts with a failing end-to-end acceptance test (Playwright), then failing integration and unit tests, made green from the innermost out. Every test is seen failing first, for the correct reason. Each cycle is a task with a task code, kept in a file of the task board. Coverage is 100%, always. Use it whenever you write, change or fix code, tests, styles or configuration that changes what the software does.
 ---
 
 # AI agents development methodology (pointer for Claude Code)

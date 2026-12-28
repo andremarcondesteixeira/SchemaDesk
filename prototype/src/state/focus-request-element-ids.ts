@@ -28,14 +28,14 @@
  *
  * THE TREE ITEMS HAVE NO FUNCTION HERE, ALTHOUGH THEY GET THE FOCUS
  *
- * The element of a tree item has the item's own id as its id ("entry-3"), which is unique across both
+ * The element of a tree item has the item's own id as its id ("schema-entry-3"), which is unique across both
  * layers. There is nothing to build, so there is no function for it: the update function that asks for
  * the focus on a tree item passes the item's id as it is, and the folder tree view gives the same id to
  * the item's element. (A function for it could only return what it was given.)
  */
-import type { TreeItemKind } from '../domain/tree-item-kinds';
-import type { EntryId, TreeItemId } from '../domain/tree-items';
 import type { Layer } from '../domain/layers';
+import type { EntryIdOfAnyTree, FolderIdOfAnyTree, TreeEntry, TreeItemKindIn } from '../domain/tree-items';
+import type { TreeOfLayer } from './trees-of-layers';
 
 /**
  * The "No entry open." message that the main panel shows while no tab is open.
@@ -46,18 +46,23 @@ export const NO_ENTRY_OPEN_MESSAGE_ID = 'No-Entry-Open';
 /** The id of the tab of a layer: "Schema-Tab". */
 export type LayerTabId = `${Layer}-Tab`;
 
-/** The id of one of a layer's "+" buttons: "Schema-Add-composite". */
-export type AddTreeItemButtonId = `${Layer}-Add-${TreeItemKind}`;
+/**
+ * The id of one of a layer's "+" buttons: "Schema-Add-composite". The kind is written as any text here,
+ * so that this one type holds the buttons of both layers, whose kinds are of two types. That a layer is
+ * only paired with a kind of its own is checked where the id is made: see `getAddTreeItemButtonId`.
+ */
+export type AddTreeItemButtonId = `${Layer}-Add-${string}`;
 
 /** The id of the input where the user types a new tree item's name: "Schema-Tree-new-tree-item". */
 export type NewTreeItemNameInputId = `${Layer}-Tree-new-tree-item`;
 
-/** The id of the tab of an open entry: "entry-3-Tab". */
-export type EntryTabId = `${EntryId}-Tab`;
+/** The id of the tab of an open entry: "schema-entry-3-Tab". */
+export type EntryTabId = `${EntryIdOfAnyTree}-Tab`;
 
 /** The id of any element that the state can ask the keyboard focus for. */
 export type FocusableElementId =
-    | TreeItemId
+    | FolderIdOfAnyTree
+    | EntryIdOfAnyTree
     | LayerTabId
     | AddTreeItemButtonId
     | NewTreeItemNameInputId
@@ -72,9 +77,15 @@ export function getLayerTabId(layer: Layer): LayerTabId {
 /**
  * One of a layer's "+" buttons: "Schema-Add-composite".
  * It gets the focus back when the tree item it added has its name, or when the user gives up with Escape.
+ *
+ * It is given the layer's tree, and a kind of THAT tree: `getAddTreeItemButtonId(SCHEMA_TREE, 'chart')`
+ * does not compile, so no id is made for a button that does not exist.
  */
-export function getAddTreeItemButtonId(layer: Layer, treeItemKind: TreeItemKind): AddTreeItemButtonId {
-    return `${layer}-Add-${treeItemKind}`;
+export function getAddTreeItemButtonId<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
+    treeItemKind: TreeItemKindIn<EntryOfTree>,
+): AddTreeItemButtonId {
+    return `${tree.layer}-Add-${treeItemKind}`;
 }
 
 /**
@@ -86,9 +97,9 @@ export function getNewTreeItemNameInputId(layer: Layer): NewTreeItemNameInputId 
 }
 
 /**
- * The tab of an open entry, in the main panel: "entry-3-Tab".
+ * The tab of an open entry, in the main panel: "schema-entry-3-Tab".
  * It gets the focus when a key selects it, and when the tab next to it is closed.
  */
-export function getEntryTabId(entryId: EntryId): EntryTabId {
+export function getEntryTabId(entryId: EntryIdOfAnyTree): EntryTabId {
     return `${entryId}-Tab`;
 }

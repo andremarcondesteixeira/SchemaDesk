@@ -20,23 +20,29 @@
  *
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
-import { getFolderName, getNameAlreadyExistsMessage, getTreeItemById, type ParentFolderId, type TreeItemId } from '../../domain/tree-items';
-import type { Layer } from '../../domain/layers';
+import {
+    getFolderName, getNameAlreadyExistsMessage, getTreeItemById,
+    type FolderIdOfAnyTree, type ParentFolderIdIn, type TreeEntry, type TreeItemIdIn,
+} from '../../domain/tree-items';
 import type { ApplicationState } from '../application-state';
+import type { TreeOfLayer } from '../trees-of-layers';
 import { announce } from './announcements';
 import { moveTreeItemIntoFolderAndShowIt } from './tree-item-moves';
-import { changeTreeState } from './tree-state-changes';
 
 /**
  * Cuts a tree item: marks it as the item that `moveCutTreeItemIntoFolder` will move.
  * A tree has one cut item at most: cutting another item takes the place of the first.
  */
-export function cutTreeItem(state: ApplicationState, layer: Layer, treeItemId: TreeItemId): ApplicationState {
-    const treeItemName = getTreeItemById(state.treeByLayer[layer].treeItemsById, treeItemId).name;
+export function cutTreeItem<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
+    state: ApplicationState,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
+    treeItemId: TreeItemIdIn<FolderIdOfTree, EntryOfTree>,
+): ApplicationState {
+    const treeItemName = getTreeItemById(tree.getTreeState(state).tree, treeItemId).name;
     return announce(
-        changeTreeState(state, layer, { cutTreeItemId: treeItemId }),
+        tree.changeTreeState(state, { cutTreeItemId: treeItemId }),
         `"${treeItemName}" is cut. Press Control+V on a folder to move it there, `
-        + `Control+Shift+V to move it to "${layer}", or Escape to leave it where it is.`,
+        + `Control+Shift+V to move it to "${tree.layer}", or Escape to leave it where it is.`,
     );
 }
 
@@ -53,24 +59,28 @@ export function cutTreeItem(state: ApplicationState, layer: Layer, treeItemId: T
  *
  * @param destinationFolderId the folder to move the cut tree item into, or `ROOT_FOLDER`.
  */
-export function moveCutTreeItemIntoFolder(state: ApplicationState, layer: Layer, destinationFolderId: ParentFolderId): ApplicationState {
-    const treeState = state.treeByLayer[layer];
+export function moveCutTreeItemIntoFolder<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
+    state: ApplicationState,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
+    destinationFolderId: ParentFolderIdIn<FolderIdOfTree>,
+): ApplicationState {
+    const treeState = tree.getTreeState(state);
     const cutTreeItemId = treeState.cutTreeItemId;
     if (cutTreeItemId === null) {
         return state; // nothing is cut in this tree
     }
-    const moveResult = moveTreeItemIntoFolderAndShowIt(state, layer, cutTreeItemId, destinationFolderId);
+    const moveResult = moveTreeItemIntoFolderAndShowIt(state, tree, cutTreeItemId, destinationFolderId);
     if (moveResult.outcome === 'moved') {
         return moveResult.stateAfterMove;
     }
-    const cutTreeItemName = getTreeItemById(treeState.treeItemsById, cutTreeItemId).name;
-    const destinationFolderName = getFolderName(treeState.treeItemsById, layer, destinationFolderId);
+    const cutTreeItemName = getTreeItemById(treeState.tree, cutTreeItemId).name;
+    const destinationFolderName = getFolderName(treeState.tree, tree.layer, destinationFolderId);
 
     switch (moveResult.reason) {
         case 'name-already-exists': {
             const explanation = getNameAlreadyExistsMessage(cutTreeItemName);
             return announce(
-                changeTreeState(state, layer, { refusedDrop: { refusingFolderId: destinationFolderId, explanation } }),
+                tree.changeTreeState(state, { refusedDrop: { refusingFolderId: destinationFolderId, explanation } }),
                 `"${cutTreeItemName}" was not moved to "${destinationFolderName}": ${explanation}`,
             );
         }
@@ -83,11 +93,14 @@ export function moveCutTreeItemIntoFolder(state: ApplicationState, layer: Layer,
 }
 
 /** Gives up the move: the cut tree item stays where it is, and is no longer cut. */
-export function cancelCutOfTreeItem(state: ApplicationState, layer: Layer): ApplicationState {
-    const treeState = state.treeByLayer[layer];
+export function cancelCutOfTreeItem<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
+    state: ApplicationState,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
+): ApplicationState {
+    const treeState = tree.getTreeState(state);
     if (treeState.cutTreeItemId === null) {
         return state; // nothing is cut in this tree
     }
-    const cutTreeItemName = getTreeItemById(treeState.treeItemsById, treeState.cutTreeItemId).name;
-    return announce(changeTreeState(state, layer, { cutTreeItemId: null }), `"${cutTreeItemName}" stays where it is.`);
+    const cutTreeItemName = getTreeItemById(treeState.tree, treeState.cutTreeItemId).name;
+    return announce(tree.changeTreeState(state, { cutTreeItemId: null }), `"${cutTreeItemName}" stays where it is.`);
 }

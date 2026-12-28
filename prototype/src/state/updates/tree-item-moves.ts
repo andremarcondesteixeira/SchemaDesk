@@ -12,14 +12,14 @@
  * it was given as it was.
  */
 import {
-    expandFolder, getFolderName, getTreeItemById, moveTreeItemToFolder,
-    type ParentFolderId, type ReasonTreeItemCannotMove, type TreeItemId,
+    getFolderName, getTreeItemById, moveTreeItemToFolder,
+    type FolderIdOfAnyTree, type ParentFolderIdIn, type ReasonTreeItemCannotMove, type TreeEntry, type TreeItemIdIn,
 } from '../../domain/tree-items';
-import type { Layer } from '../../domain/layers';
 import type { ApplicationState } from '../application-state';
+import type { TreeOfLayer } from '../trees-of-layers';
 import { announce } from './announcements';
+import { expandFolder } from './folder-expansions';
 import { requestFocusOnElement } from './focus-requests';
-import { changeTreeState } from './tree-state-changes';
 
 /**
  * What comes of asking for a tree item to be moved into a folder: the state after the move,
@@ -43,27 +43,27 @@ type TreeItemMoveIntoFolderResult =
  * `moveTreeItemToFolder` applies its own rules, and its refusal is handed back as it is, for the caller
  * to tell the user in its own way.
  */
-export function moveTreeItemIntoFolderAndShowIt(
+export function moveTreeItemIntoFolderAndShowIt<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
     state: ApplicationState,
-    layer: Layer,
-    movedTreeItemId: TreeItemId,
-    destinationFolderId: ParentFolderId,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
+    movedTreeItemId: TreeItemIdIn<FolderIdOfTree, EntryOfTree>,
+    destinationFolderId: ParentFolderIdIn<FolderIdOfTree>,
 ): TreeItemMoveIntoFolderResult {
-    const treeItemsById = state.treeByLayer[layer].treeItemsById;
-    const moveResult = moveTreeItemToFolder(treeItemsById, movedTreeItemId, destinationFolderId);
+    const treeBeforeMove = tree.getTreeState(state).tree;
+    const moveResult = moveTreeItemToFolder(treeBeforeMove, movedTreeItemId, destinationFolderId);
     if (moveResult.outcome === 'refused') {
         return moveResult;
     }
 
-    const stateWithTreeItemMoved = changeTreeState(state, layer, {
-        treeItemsById: expandFolder(moveResult.treeItemsById, destinationFolderId),
+    const stateWithTreeItemMoved = expandFolder(tree.changeTreeState(state, {
+        tree: moveResult.tree,
         currentTreeItemId: movedTreeItemId,
         treeItemDrag: null,
         cutTreeItemId: null,
         refusedDrop: null,
-    });
-    const movedTreeItemName = getTreeItemById(treeItemsById, movedTreeItemId).name;
-    const destinationFolderName = getFolderName(treeItemsById, layer, destinationFolderId);
+    }), tree, destinationFolderId);
+    const movedTreeItemName = getTreeItemById(treeBeforeMove, movedTreeItemId).name;
+    const destinationFolderName = getFolderName(treeBeforeMove, tree.layer, destinationFolderId);
     // The element of a tree item has the item's own id as its id (see focus-request-element-ids.ts)
     const stateAfterMove = announce(
         requestFocusOnElement(stateWithTreeItemMoved, movedTreeItemId),

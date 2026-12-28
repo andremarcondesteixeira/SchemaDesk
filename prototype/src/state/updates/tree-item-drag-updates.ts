@@ -21,18 +21,22 @@
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
 import {
-    expandFolder, getNameAlreadyExistsMessage, getReasonTreeItemCannotMoveToFolder, getTreeItemById,
-    type FolderId, type ParentFolderId, type TreeItemId,
+    getNameAlreadyExistsMessage, getReasonTreeItemCannotMoveToFolder, getTreeItemById,
+    type FolderIdOfAnyTree, type ParentFolderIdIn, type TreeEntry, type TreeItemIdIn,
 } from '../../domain/tree-items';
-import { LAYERS, type Layer } from '../../domain/layers';
 import type { Action, PlaceWhereTreeItemDragEnded } from '../actions';
 import { POINTER_OUTSIDE_TREE, type ApplicationState } from '../application-state';
+import { DATA_TREE, SCHEMA_TREE, type TreeOfLayer } from '../trees-of-layers';
+import { expandFolder } from './folder-expansions';
 import { moveTreeItemIntoFolderAndShowIt } from './tree-item-moves';
-import { changeTreeState } from './tree-state-changes';
 
 /** Starts a drag: remembers which tree item is being dragged. The pointer is not over a destination yet. */
-export function startTreeItemDrag(state: ApplicationState, layer: Layer, draggedTreeItemId: TreeItemId): ApplicationState {
-    return changeTreeState(state, layer, {
+export function startTreeItemDrag<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
+    state: ApplicationState,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
+    draggedTreeItemId: TreeItemIdIn<FolderIdOfTree, EntryOfTree>,
+): ApplicationState {
+    return tree.changeTreeState(state, {
         treeItemDrag: { draggedTreeItemId, destinationFolderIdUnderPointer: POINTER_OUTSIDE_TREE },
         refusedDrop: null, // an explanation left on screen by an earlier drag goes away when a new drag starts
     });
@@ -48,12 +52,12 @@ export function startTreeItemDrag(state: ApplicationState, layer: Layer, dragged
  *
  * @param destinationFolderId the folder under the pointer, or `ROOT_FOLDER`.
  */
-export function recordFolderUnderDraggedTreeItem(
+export function recordFolderUnderDraggedTreeItem<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
     state: ApplicationState,
-    layer: Layer,
-    destinationFolderId: ParentFolderId,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
+    destinationFolderId: ParentFolderIdIn<FolderIdOfTree>,
 ): ApplicationState {
-    const treeState = state.treeByLayer[layer];
+    const treeState = tree.getTreeState(state);
     const treeItemDrag = treeState.treeItemDrag;
     if (treeItemDrag === null) {
         return state; // what is being dragged over this tree is not one of its tree items
@@ -65,10 +69,10 @@ export function recordFolderUnderDraggedTreeItem(
     }
 
     const reasonTreeItemCannotMove =
-        getReasonTreeItemCannotMoveToFolder(treeState.treeItemsById, treeItemDrag.draggedTreeItemId, destinationFolderId);
-    const draggedTreeItemName = getTreeItemById(treeState.treeItemsById, treeItemDrag.draggedTreeItemId).name;
+        getReasonTreeItemCannotMoveToFolder(treeState.tree, treeItemDrag.draggedTreeItemId, destinationFolderId);
+    const draggedTreeItemName = getTreeItemById(treeState.tree, treeItemDrag.draggedTreeItemId).name;
 
-    return changeTreeState(state, layer, {
+    return tree.changeTreeState(state, {
         treeItemDrag: { ...treeItemDrag, destinationFolderIdUnderPointer: destinationFolderId },
         refusedDrop: reasonTreeItemCannotMove === 'name-already-exists'
             ? { refusingFolderId: destinationFolderId, explanation: getNameAlreadyExistsMessage(draggedTreeItemName) }
@@ -84,12 +88,15 @@ export function recordFolderUnderDraggedTreeItem(
  * the end of the drag, even when the tree item was released inside the tree; `endTreeItemDrag`, which is told
  * where the tree item really was released, decides what happens to the explanation.
  */
-export function recordDraggedTreeItemLeftTree(state: ApplicationState, layer: Layer): ApplicationState {
-    const treeItemDrag = state.treeByLayer[layer].treeItemDrag;
+export function recordDraggedTreeItemLeftTree<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
+    state: ApplicationState,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
+): ApplicationState {
+    const treeItemDrag = tree.getTreeState(state).treeItemDrag;
     if (treeItemDrag === null || treeItemDrag.destinationFolderIdUnderPointer === POINTER_OUTSIDE_TREE) {
         return state; // nothing is being dragged, or the pointer was outside already
     }
-    return changeTreeState(state, layer, {
+    return tree.changeTreeState(state, {
         treeItemDrag: { ...treeItemDrag, destinationFolderIdUnderPointer: POINTER_OUTSIDE_TREE },
     });
 }
@@ -101,12 +108,15 @@ export function recordDraggedTreeItemLeftTree(state: ApplicationState, layer: La
  * The timer that leads here was started a moment ago; if the pointer has moved to another place since,
  * the folder stays collapsed.
  */
-export function expandFolderUnderDraggedTreeItem(state: ApplicationState, layer: Layer, folderId: FolderId): ApplicationState {
-    const treeState = state.treeByLayer[layer];
-    if (treeState.treeItemDrag?.destinationFolderIdUnderPointer !== folderId) {
+export function expandFolderUnderDraggedTreeItem<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
+    state: ApplicationState,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
+    folderId: FolderIdOfTree,
+): ApplicationState {
+    if (tree.getTreeState(state).treeItemDrag?.destinationFolderIdUnderPointer !== folderId) {
         return state; // the drag is over, or the pointer is no longer on this folder
     }
-    return changeTreeState(state, layer, { treeItemsById: expandFolder(treeState.treeItemsById, folderId) });
+    return expandFolder(state, tree, folderId);
 }
 
 /**
@@ -122,16 +132,16 @@ export function expandFolderUnderDraggedTreeItem(state: ApplicationState, layer:
  * Neither the view nor this function checks whether the item can go there before asking for the move:
  * the domain applies its own rules when it is asked to move the item, and says what came of it.
  */
-export function dropDraggedTreeItemIntoFolder(
+export function dropDraggedTreeItemIntoFolder<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
     state: ApplicationState,
-    layer: Layer,
-    destinationFolderId: ParentFolderId,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
+    destinationFolderId: ParentFolderIdIn<FolderIdOfTree>,
 ): ApplicationState {
-    const treeItemDrag = state.treeByLayer[layer].treeItemDrag;
+    const treeItemDrag = tree.getTreeState(state).treeItemDrag;
     if (treeItemDrag === null) {
         return state; // what was dropped on this tree is not one of its tree items
     }
-    const moveResult = moveTreeItemIntoFolderAndShowIt(state, layer, treeItemDrag.draggedTreeItemId, destinationFolderId);
+    const moveResult = moveTreeItemIntoFolderAndShowIt(state, tree, treeItemDrag.draggedTreeItemId, destinationFolderId);
     return moveResult.outcome === 'moved' ? moveResult.stateAfterMove : state;
 }
 
@@ -144,16 +154,16 @@ export function dropDraggedTreeItemIntoFolder(
  *     (see `removeExplanationOfRefusedDropWhenUserDoesSomethingElse`, below).
  *   - outside the tree: the user gave up the move, so there is nothing left to explain.
  */
-export function endTreeItemDrag(
+export function endTreeItemDrag<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
     state: ApplicationState,
-    layer: Layer,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
     placeWhereDragEnded: PlaceWhereTreeItemDragEnded,
 ): ApplicationState {
-    const treeState = state.treeByLayer[layer];
+    const treeState = tree.getTreeState(state);
     if (treeState.treeItemDrag === null) {
         return state; // the drag ended already: the tree item was dropped
     }
-    return changeTreeState(state, layer, {
+    return tree.changeTreeState(state, {
         treeItemDrag: null,
         refusedDrop: placeWhereDragEnded === 'inside-tree' ? treeState.refusedDrop : null,
     });
@@ -283,11 +293,14 @@ export function removeExplanationOfRefusedDropWhenUserDoesSomethingElse(state: A
  * When neither tree has one, the state is returned as it is: the very same object.
  */
 function removeExplanationOfRefusedDropFromEveryTree(state: ApplicationState): ApplicationState {
-    let stateWithoutExplanations = state;
-    for (const layer of LAYERS) {
-        if (stateWithoutExplanations.treeByLayer[layer].refusedDrop !== null) {
-            stateWithoutExplanations = changeTreeState(stateWithoutExplanations, layer, { refusedDrop: null });
-        }
-    }
-    return stateWithoutExplanations;
+    // Written out once per tree
+    return removeExplanationOfRefusedDrop(removeExplanationOfRefusedDrop(state, SCHEMA_TREE), DATA_TREE);
+}
+
+/** Removes the explanation of a refused drop from one tree. The very same state when the tree has none. */
+function removeExplanationOfRefusedDrop<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
+    state: ApplicationState,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
+): ApplicationState {
+    return tree.getTreeState(state).refusedDrop === null ? state : tree.changeTreeState(state, { refusedDrop: null });
 }

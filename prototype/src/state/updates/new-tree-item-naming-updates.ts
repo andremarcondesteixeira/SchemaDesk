@@ -11,20 +11,23 @@
  * which tab opens. The rules about the tree item itself (which names are allowed, what a new item is like)
  * are not written here: they are asked of src/domain/tree-items.ts.
  *
+ * Every function here works on either layer's tree: it is given the tree (`SCHEMA_TREE` or `DATA_TREE`,
+ * src/state/trees-of-layers.ts), and the kinds it is given can only be kinds of that tree.
+ *
  * Every function here is pure: it returns the next state and leaves the one it was given as it was.
  */
 import {
-    addOrReplaceTreeItem, createNewTreeItem, expandFolder, getDestinationFolderId, getFolderName, getTreeItemNumberAfter,
-    isEntry, parseNameOfNewTreeItem,
+    addOrReplaceTreeItem, getDestinationFolderId, getFolderName, getTreeItemNumberAfter, isEntry, parseNameOfNewTreeItem,
+    type FolderIdOfAnyTree, type TreeEntry, type TreeItemKindIn,
 } from '../../domain/tree-items';
-import type { Layer, LayerAndTreeItemKindOf } from '../../domain/layers';
 import type { KeyboardFocusAfterNamingIsGivenUp } from '../actions';
 import type { ApplicationState } from '../application-state';
 import { getAddTreeItemButtonId, getNewTreeItemNameInputId } from '../focus-request-element-ids';
+import type { TreeOfLayer } from '../trees-of-layers';
 import { announce } from './announcements';
-import { showEntryInSelectedTab } from './entry-tab-updates';
+import { showNewEntryInSelectedTab } from './entry-tab-updates';
+import { expandFolder } from './folder-expansions';
 import { requestFocusOnElement } from './focus-requests';
-import { changeTreeState } from './tree-state-changes';
 
 /**
  * Starts naming a new tree item: an input row appears in the tree, and the keyboard focus goes into it.
@@ -36,33 +39,35 @@ import { changeTreeState } from './tree-state-changes';
  * If the user was already naming a tree item in this tree, this replaces it: pressing another "+" button
  * switches to a tree item of that other kind.
  *
- * @param newTreeItem the layer, and the kind of tree item to add to its tree. The type only allows a kind
- *                    that the layer's tree can contain.
+ * @param treeItemKind the kind of tree item to add. The type only allows a kind that this tree can contain.
  */
-export function startNamingNewTreeItem<SomeLayer extends Layer>(
+export function startNamingNewTreeItem<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
     state: ApplicationState,
-    { layer, treeItemKind }: LayerAndTreeItemKindOf<SomeLayer>,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
+    treeItemKind: TreeItemKindIn<EntryOfTree>,
 ): ApplicationState {
-    const treeState = state.treeByLayer[layer];
-    const parentFolderId = getDestinationFolderId(treeState.treeItemsById, treeState.currentTreeItemId);
+    const treeState = tree.getTreeState(state);
+    const parentFolderId = getDestinationFolderId(treeState.tree, treeState.currentTreeItemId);
 
-    const stateWithNameInput = changeTreeState(state, layer, {
-        treeItemsById: expandFolder(treeState.treeItemsById, parentFolderId),
+    const stateWithNameInput = tree.changeTreeState(expandFolder(state, tree, parentFolderId), {
         newTreeItemBeingNamed: { treeItemKind, parentFolderId, errorMessage: null },
     });
-    return requestFocusOnElement(stateWithNameInput, getNewTreeItemNameInputId(layer));
+    return requestFocusOnElement(stateWithNameInput, getNewTreeItemNameInputId(tree.layer));
 }
 
 /**
  * Removes the error message under the name input as soon as the user edits the name:
  * the message was about a name that is no longer the one in the input.
  */
-export function clearNewTreeItemNameError<SomeLayer extends Layer>(state: ApplicationState, layer: SomeLayer): ApplicationState {
-    const newTreeItemBeingNamed = state.treeByLayer[layer].newTreeItemBeingNamed;
+export function clearNewTreeItemNameError<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
+    state: ApplicationState,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
+): ApplicationState {
+    const newTreeItemBeingNamed = tree.getTreeState(state).newTreeItemBeingNamed;
     if (!newTreeItemBeingNamed || newTreeItemBeingNamed.errorMessage === null) {
         return state; // there is no error to clear: nothing changes, so the page is not drawn again
     }
-    return changeTreeState(state, layer, { newTreeItemBeingNamed: { ...newTreeItemBeingNamed, errorMessage: null } });
+    return tree.changeTreeState(state, { newTreeItemBeingNamed: { ...newTreeItemBeingNamed, errorMessage: null } });
 }
 
 /**
@@ -75,43 +80,44 @@ export function clearNewTreeItemNameError<SomeLayer extends Layer>(state: Applic
  *   - the keyboard focus goes back to the "+" button that was pressed, so that pressing it again adds
  *     another tree item of the same kind, into the same folder;
  *   - assistive technology is told what was added, and where;
- *   - a new ENTRY is opened in a tab at once, so that the user can start working on it;
+ *   - a new ENTRY is opened in a tab at once, so that the user can start working on it. It is a draft
+ *     until it is saved;
  *   - a new FOLDER opens no tab (a folder is never opened in a tab).
  *
  * @param typedName the text of the input, exactly as typed. The domain makes a name of it, or refuses it.
  */
-export function addTreeItemWithSubmittedName<SomeLayer extends Layer>(
+export function addTreeItemWithSubmittedName<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
     state: ApplicationState,
-    layer: SomeLayer,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
     typedName: string,
 ): ApplicationState {
-    const treeState = state.treeByLayer[layer];
+    const treeState = tree.getTreeState(state);
     const newTreeItemBeingNamed = treeState.newTreeItemBeingNamed;
     if (!newTreeItemBeingNamed) {
         return state; // nothing is being named in this tree
     }
     const { treeItemKind, parentFolderId } = newTreeItemBeingNamed;
 
-    const parsingResult = parseNameOfNewTreeItem(treeState.treeItemsById, parentFolderId, typedName);
+    const parsingResult = parseNameOfNewTreeItem(treeState.tree, parentFolderId, typedName);
     if (parsingResult.outcome === 'refused') {
         const { errorMessage } = parsingResult;
-        return changeTreeState(state, layer, { newTreeItemBeingNamed: { ...newTreeItemBeingNamed, errorMessage } });
+        return tree.changeTreeState(state, { newTreeItemBeingNamed: { ...newTreeItemBeingNamed, errorMessage } });
     }
 
-    const newTreeItem = createNewTreeItem(state.nextTreeItemNumber, treeItemKind, parsingResult.name, parentFolderId);
+    const newTreeItem = tree.createNewTreeItem(state.nextTreeItemNumber, treeItemKind, parsingResult.name, parentFolderId);
 
     const stateWithNumberOfNewTreeItemTaken = { ...state, nextTreeItemNumber: getTreeItemNumberAfter(state.nextTreeItemNumber) };
-    const stateWithNewTreeItem = changeTreeState(stateWithNumberOfNewTreeItemTaken, layer, {
-        treeItemsById: addOrReplaceTreeItem(treeState.treeItemsById, newTreeItem),
+    const stateWithNewTreeItem = tree.changeTreeState(stateWithNumberOfNewTreeItemTaken, {
+        tree: addOrReplaceTreeItem(treeState.tree, newTreeItem),
         newTreeItemBeingNamed: null,
     });
     const stateWithFocusOnAddTreeItemButton = announce(
-        requestFocusOnElement(stateWithNewTreeItem, getAddTreeItemButtonId(layer, treeItemKind)),
-        `"${newTreeItem.name}" added to "${getFolderName(treeState.treeItemsById, layer, parentFolderId)}".`,
+        requestFocusOnElement(stateWithNewTreeItem, getAddTreeItemButtonId(tree, treeItemKind)),
+        `"${newTreeItem.name}" added to "${getFolderName(treeState.tree, tree.layer, parentFolderId)}".`,
     );
 
     return isEntry(newTreeItem)
-        ? showEntryInSelectedTab(stateWithFocusOnAddTreeItemButton, layer, newTreeItem.id)
+        ? showNewEntryInSelectedTab(stateWithFocusOnAddTreeItemButton, tree, newTreeItem.id)
         : stateWithFocusOnAddTreeItemButton;
 }
 
@@ -121,19 +127,19 @@ export function addTreeItemWithSubmittedName<SomeLayer extends Layer>(
  * @param keyboardFocus where the keyboard focus goes: back to the "+" button that was pressed (after
  *                      Escape), or nowhere, because the user has already put it where they want it.
  */
-export function cancelNamingNewTreeItem(
+export function cancelNamingNewTreeItem<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
     state: ApplicationState,
-    layer: Layer,
+    tree: TreeOfLayer<FolderIdOfTree, EntryOfTree>,
     keyboardFocus: KeyboardFocusAfterNamingIsGivenUp,
 ): ApplicationState {
-    const newTreeItemBeingNamed = state.treeByLayer[layer].newTreeItemBeingNamed;
+    const newTreeItemBeingNamed = tree.getTreeState(state).newTreeItemBeingNamed;
     if (!newTreeItemBeingNamed) {
         return state; // nothing is being named in this tree
     }
-    const stateWithoutNameInput = changeTreeState(state, layer, { newTreeItemBeingNamed: null });
+    const stateWithoutNameInput = tree.changeTreeState(state, { newTreeItemBeingNamed: null });
     switch (keyboardFocus) {
         case 'returns-to-add-tree-item-button':
-            return requestFocusOnElement(stateWithoutNameInput, getAddTreeItemButtonId(layer, newTreeItemBeingNamed.treeItemKind));
+            return requestFocusOnElement(stateWithoutNameInput, getAddTreeItemButtonId(tree, newTreeItemBeingNamed.treeItemKind));
         case 'stays-where-the-user-put-it':
             return stateWithoutNameInput;
     }

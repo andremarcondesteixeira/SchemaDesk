@@ -3,9 +3,21 @@
  *
  * THE STATE IS EVERYTHING THE PAGE SHOWS
  *
- * One plain object describes all of it: the tree items of each tree, which folders are expanded, which entries
- * are open in a tab, what is being dragged, how wide the panels are. The views (src/views/) draw the page from this object and
- * from nothing else, so two equal states always give the same page.
+ * One plain object describes all of it: the tree of each layer, which folders are expanded, which entries
+ * are open in a tab, what is being dragged, how wide the panels are. The views (src/views/) draw the page
+ * from this object and from nothing else, so two equal states always give the same page.
+ *
+ * WHAT IS THE TREE'S, AND WHAT IS THE GUI'S
+ *
+ * Each layer's tree (`TreeState.tree`) is what SchemaDesk is about: folders and entries, with their names,
+ * as the domain models them (src/domain/). Everything else in this file is the GUI's: how the tree is shown
+ * (expanded folders, the highlighted and the current tree item), the tabs of the entries, the drafts that
+ * were never saved, the drags. The domain knows nothing of it.
+ *
+ * EACH LAYER HAS ITS OWN TYPES
+ *
+ * The Schema tree's state is a `SchemaTreeState`, the Data tree's a `DataTreeState`. Both are a
+ * `TreeState` given the types of their own layer's tree, so that nothing of the one can be put in the other.
  *
  * THE STATE IS NEVER CHANGED IN PLACE
  *
@@ -16,11 +28,15 @@
  *   - how the state changes is in update-application-state.ts and the files in updates/;
  *   - values worked out from the state are in state-selectors.ts.
  */
-import type { Layer, TreeItemKindByLayer } from '../domain/layers';
+import type { DataEntry, DataFolderId } from '../domain/data-layer';
+import type { Layer } from '../domain/layers';
+import type { SchemaEntry, SchemaFolderId } from '../domain/schema-layer';
 import {
-    FIRST_TREE_ITEM_NUMBER, NO_TREE_ITEMS,
-    type ParentFolderId, type TreeItemId, type TreeItemNumber, type TreeItemsById,
+    createEmptyFolderTree, FIRST_TREE_ITEM_NUMBER,
+    type FolderIdOfAnyTree, type FolderTree, type ParentFolderIdIn, type TreeEntry, type TreeItemIdIn, type TreeItemKindIn,
+    type TreeItemNumber,
 } from '../domain/tree-items';
+import type { EntryTab } from './entry-tabs';
 import type { FocusableElementId } from './focus-request-element-ids';
 import type { PixelPosition, PixelWidth } from './pixels';
 
@@ -33,17 +49,15 @@ import type { PixelPosition, PixelWidth } from './pixels';
  * the user presses Enter with a name that is allowed. Until then the tree shows an input row in its place.
  *
  * The text being typed is NOT here: it stays in the page's <input> and is read when Enter is pressed.
- *
- * @template SomeLayer the layer whose tree the item is being added to.
  */
-export interface NewTreeItemBeingNamed<SomeLayer extends Layer> {
+export interface NewTreeItemBeingNamed<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>> {
     /**
      * What the new tree item will be. Decided by the "+" button that was pressed.
-     * It can only be one of the kinds that the layer's tree can contain.
+     * It can only be one of the kinds that this tree can contain.
      */
-    readonly treeItemKind: TreeItemKindByLayer[SomeLayer];
+    readonly treeItemKind: TreeItemKindIn<EntryOfTree>;
     /** The folder the new tree item will be created in. The input row is shown inside this folder. */
-    readonly parentFolderId: ParentFolderId;
+    readonly parentFolderId: ParentFolderIdIn<FolderIdOfTree>;
     /** What is wrong with the name that was submitted last, as a sentence for the user; `null` when nothing is. */
     readonly errorMessage: string | null;
 }
@@ -57,8 +71,8 @@ export interface NewTreeItemBeingNamed<SomeLayer extends Layer> {
 export const POINTER_OUTSIDE_TREE = undefined;
 
 /** A tree item of the tree that the user is dragging right now, to move it to another folder. */
-export interface TreeItemDrag {
-    readonly draggedTreeItemId: TreeItemId;
+export interface TreeItemDrag<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>> {
+    readonly draggedTreeItemId: TreeItemIdIn<FolderIdOfTree, EntryOfTree>;
     /**
      * The folder the dragged tree item would go into if it were dropped at this instant:
      *   - a folder's id:          the pointer is over that folder's row, or over an entry inside that folder;
@@ -67,7 +81,7 @@ export interface TreeItemDrag {
      *
      * This says where the pointer is, not whether the drop is allowed there.
      */
-    readonly destinationFolderIdUnderPointer: ParentFolderId | typeof POINTER_OUTSIDE_TREE;
+    readonly destinationFolderIdUnderPointer: ParentFolderIdIn<FolderIdOfTree> | typeof POINTER_OUTSIDE_TREE;
 }
 
 /**
@@ -77,27 +91,37 @@ export interface TreeItemDrag {
  * "Drop" covers both ways of moving a tree item: releasing a dragged item on the folder, and moving
  * a cut item into it with the keyboard (see `TreeState.cutTreeItemId`).
  */
-export interface RefusedDrop {
+export interface RefusedDrop<FolderIdOfTree extends FolderIdOfAnyTree> {
     /** The folder that refuses the tree item; `ROOT_FOLDER` when it is the root folder that refuses it. */
-    readonly refusingFolderId: ParentFolderId;
+    readonly refusingFolderId: ParentFolderIdIn<FolderIdOfTree>;
     /** The sentence shown to the user. */
     readonly explanation: string;
 }
 
 /**
- * Everything about one layer's tree. Each layer has its own, and they don't affect each other.
+ * Everything about one layer's tree: the tree itself, and how the GUI shows it.
+ * Each layer has its own (`SchemaTreeState`, `DataTreeState`), and they don't affect each other.
  *
- * @template SomeLayer the layer whose tree this is. Code that works on either tree leaves it out,
- *                     and gets a `TreeState` that may be the one or the other.
+ * The two type parameters are the types of the tree's folder ids and entries, which each layer has its own of.
  */
-export interface TreeState<SomeLayer extends Layer = Layer> {
-    /** Every tree item of the tree. See src/domain/tree-items.ts for how a tree is stored. */
-    readonly treeItemsById: TreeItemsById;
+export interface TreeState<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>> {
+    /** The tree: every folder and entry of it, as the domain models it (src/domain/tree-items.ts). */
+    readonly tree: FolderTree<FolderIdOfTree, EntryOfTree>;
+    /**
+     * The folders of the tree that are expanded, showing what they contain. Every other folder is collapsed.
+     * The root folder is not in it: it is always expanded.
+     */
+    readonly expandedFolderIds: ReadonlySet<FolderIdOfTree>;
+    /**
+     * The tabs of the entries of this tree that are open in the main panel, by the entry's id.
+     * The rules about tabs are in entry-tabs.ts. An entry that is not here has no tab.
+     */
+    readonly entryTabsByEntryId: ReadonlyMap<EntryOfTree['id'], EntryTab>;
     /**
      * The id of the tree item drawn with a highlighted background (and announced as "selected"), or `null` for none.
      * It is the entry of the selected tab, or the tree item the user clicked last (which may be a folder).
      */
-    readonly highlightedTreeItemId: TreeItemId | null;
+    readonly highlightedTreeItemId: TreeItemIdIn<FolderIdOfTree, EntryOfTree> | null;
     /**
      * The id of the tree's "current tree item": the item the keyboard focus was on last, or `null` for none.
      * It matters for two things:
@@ -107,28 +131,30 @@ export interface TreeState<SomeLayer extends Layer = Layer> {
      * It is not the same as the highlighted tree item: moving with the arrow keys changes the current item
      * and leaves the highlight where it was.
      */
-    readonly currentTreeItemId: TreeItemId | null;
+    readonly currentTreeItemId: TreeItemIdIn<FolderIdOfTree, EntryOfTree> | null;
     /** The new tree item being named, or `null` when the user is not adding an item to this tree. */
-    readonly newTreeItemBeingNamed: NewTreeItemBeingNamed<SomeLayer> | null;
+    readonly newTreeItemBeingNamed: NewTreeItemBeingNamed<FolderIdOfTree, EntryOfTree> | null;
     /**
      * The id of the tree item that the user has cut with the keyboard, to move it to another folder,
      * or `null` when none is cut. It is the keyboard's way of doing what a drag does with the mouse:
      * Control+X cuts the tree item the keyboard is on, and Control+V moves it to where the keyboard is then.
      * The tree shows the cut item dimmed until it is moved, or until the user gives the move up.
      */
-    readonly cutTreeItemId: TreeItemId | null;
+    readonly cutTreeItemId: TreeItemIdIn<FolderIdOfTree, EntryOfTree> | null;
     /** The drag in progress in this tree, or `null` when nothing of this tree is being dragged. */
-    readonly treeItemDrag: TreeItemDrag | null;
+    readonly treeItemDrag: TreeItemDrag<FolderIdOfTree, EntryOfTree> | null;
     /**
      * The refused drop to explain, or `null`. It outlives the drag: the explanation stays on screen
      * after the tree item is released, until the user does anything else, so that there is time to read it.
      */
-    readonly refusedDrop: RefusedDrop | null;
+    readonly refusedDrop: RefusedDrop<FolderIdOfTree> | null;
 }
 
+/** The state of the Schema layer's tree. */
+export type SchemaTreeState = TreeState<SchemaFolderId, SchemaEntry>;
 
-/** The state of the tree of each layer. Each tree can only be naming a new tree item of a kind of its own layer. */
-export type TreeStateByLayer = { readonly [SomeLayer in Layer]: TreeState<SomeLayer> };
+/** The state of the Data layer's tree. */
+export type DataTreeState = TreeState<DataFolderId, DataEntry>;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The state of the two panels
@@ -216,14 +242,10 @@ export interface Announcement {
 export interface ApplicationState {
     /** The layer whose tab is selected in the navigation panel. Its tree is the one on screen. */
     readonly selectedLayer: Layer;
-    /**
-     * The state of each layer's tree. Both are kept, though only the selected layer's is on screen.
-     *
-     * The trees are also where the tabs of the main panel are: an entry that is open carries its tab
-     * (see src/domain/entry-tabs.ts). Which entries are open, in which order, and which tab is selected
-     * is worked out from the trees by `getOpenEntries` (state-selectors.ts), and stored nowhere else.
-     */
-    readonly treeByLayer: TreeStateByLayer;
+    /** The state of the Schema layer's tree. It is kept while the Data layer is on screen, and the other way round. */
+    readonly schemaTreeState: SchemaTreeState;
+    /** The state of the Data layer's tree. */
+    readonly dataTreeState: DataTreeState;
 
     /**
      * The width the user gave the navigation panel with the resize handle, in pixels.
@@ -249,22 +271,27 @@ export interface ApplicationState {
     readonly announcement: Announcement | null;
 
     /**
-     * The number the next new tree item gets in its id ("folder-1", "entry-2", ...). One counter for both layers,
-     * so that no two tree items ever share an id, and never reused, so that an id never comes back for another item.
+     * The number the next new tree item gets in its id ("schema-folder-1", "data-entry-2", ...). One counter for
+     * both layers, never reused, so that a number never comes back for another tree item.
      */
     readonly nextTreeItemNumber: TreeItemNumber;
 }
 
-/** A tree with no tree item in it, and nothing going on. */
-const EMPTY_TREE_STATE = {
-    treeItemsById: NO_TREE_ITEMS,
-    highlightedTreeItemId: null,
-    currentTreeItemId: null,
-    newTreeItemBeingNamed: null,
-    cutTreeItemId: null,
-    treeItemDrag: null,
-    refusedDrop: null,
-} as const satisfies TreeState;
+/** The state of a tree with no tree item in it, and nothing going on. */
+function createEmptyTreeState<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>>(
+): TreeState<FolderIdOfTree, EntryOfTree> {
+    return {
+        tree: createEmptyFolderTree(),
+        expandedFolderIds: new Set(),
+        entryTabsByEntryId: new Map(),
+        highlightedTreeItemId: null,
+        currentTreeItemId: null,
+        newTreeItemBeingNamed: null,
+        cutTreeItemId: null,
+        treeItemDrag: null,
+        refusedDrop: null,
+    };
+}
 
 /**
  * The state the application starts with: the Schema layer selected, both trees empty, no tab open.
@@ -276,7 +303,8 @@ const EMPTY_TREE_STATE = {
 export function createInitialApplicationState(measuredPanelWidths: MeasuredPanelWidths): ApplicationState {
     return {
         selectedLayer: 'Schema',
-        treeByLayer: { Schema: EMPTY_TREE_STATE, Data: EMPTY_TREE_STATE },
+        schemaTreeState: createEmptyTreeState(),
+        dataTreeState: createEmptyTreeState(),
         requestedNavigationPanelWidth: null,
         measuredPanelWidths,
         resizeHandleDrag: null,

@@ -3,7 +3,7 @@
  *
  * An ACTION is a small plain object that ASKS FOR SOMETHING TO BE DONE to the state:
  *
- *     { type: 'closeEntryTab', entryId: 'entry-3' }
+ *     { type: 'closeEntryTab', layer: 'Schema', entryId: 'schema-entry-3' }
  *
  * Every action has a `type`, which names what is asked for. The other properties carry the details
  * that can't be known from the state alone (which tree item, which key, where the pointer is).
@@ -35,19 +35,26 @@
  *
  * THE ACTIONS OF A LAYER, AND THE OTHERS
  *
- * Most actions are about one layer's tree, and name the layer. They are written once, in `LayerAction`,
- * and exist once per layer: `SchemaLayerAction` and `DataLayerAction`. That is what keeps an action from
- * pairing a layer with something of the other layer: `startNamingNewTreeItem` in the Schema layer
- * takes the kinds of tree item of the Schema layer, and a chart does not compile there.
+ * Most actions are about one layer's tree, or about the tab of one of its entries. They are written once,
+ * in `TreeAction`, which is given the types of a tree: its folder ids and its entries. Each layer has its
+ * own: `SchemaLayerAction` is `TreeAction` given the Schema tree's types, with `layer: 'Schema'`, and
+ * `DataLayerAction` the same for the Data layer. That is what keeps an action from pairing a layer with
+ * something of the other layer: `startNamingNewTreeItem` in the Schema layer takes the kinds of tree item
+ * of the Schema layer, and a chart does not compile there; `closeEntryTab` in the Schema layer takes the id
+ * of a Schema entry, and the id of a Data entry does not compile there.
  * The actions that are about no layer in particular are in `PageAction`.
  *
- * To add something the user can do: write its update function, add its action to `LayerAction` or to
+ * To add something the user can do: write its update function, add its action to `TreeAction` or to
  * `PageAction` below under the same name, then handle it in `updateApplicationState`. TypeScript reports
  * an error there until every action is handled, and another one in updates/tree-item-drag-updates.ts
  * until the action is given its place in `WHAT_EACH_ACTION_IS_TO_A_REFUSED_DROP`.
  */
-import type { EntryId, FolderId, ParentFolderId, TreeItemId } from '../domain/tree-items';
-import type { Layer, TreeItemKindByLayer } from '../domain/layers';
+import type { DataEntry, DataFolderId } from '../domain/data-layer';
+import type { Layer } from '../domain/layers';
+import type { SchemaEntry, SchemaFolderId } from '../domain/schema-layer';
+import type {
+    FolderIdOfAnyTree, ParentFolderIdIn, TreeEntry, TreeItemIdIn, TreeItemKindIn,
+} from '../domain/tree-items';
 import type { MeasuredPanelWidths } from './application-state';
 import type { PixelPosition } from './pixels';
 
@@ -86,11 +93,14 @@ export type KeyboardFocusAfterNamingIsGivenUp = 'returns-to-add-tree-item-button
 export type PlaceWhereTreeItemDragEnded = 'inside-tree' | 'outside-tree';
 
 /**
- * The actions that are about one layer's tree. Each names its layer.
+ * The actions that are about one tree: its tree items, and the tabs of its entries.
  *
- * @template SomeLayer the layer. `SchemaLayerAction` and `DataLayerAction`, below, are this type for each layer.
+ * They are given the types of the tree (its folder ids and its entries), not its layer: `SchemaLayerAction`
+ * and `DataLayerAction`, below, are these actions for each layer's tree, each with the name of its layer.
+ * The views of a tree dispatch them without the layer, and the layer's `toLayerAction` adds it
+ * (src/state/trees-of-layers.ts).
  */
-export type LayerAction<SomeLayer extends Layer> =
+export type TreeAction<FolderIdOfTree extends FolderIdOfAnyTree, EntryOfTree extends TreeEntry<FolderIdOfTree>> =
     // -----------------------------------------------------------------------------------------------------------------
     // Naming a new tree item: from a press of a "+" button to Enter or Escape in the name input
     // -----------------------------------------------------------------------------------------------------------------
@@ -100,25 +110,24 @@ export type LayerAction<SomeLayer extends Layer> =
      * Dispatched when the user presses one of a layer's "+" buttons.
      * The kind is one of the kinds that this layer's tree can contain: no other compiles.
      */
-    | { readonly type: 'startNamingNewTreeItem'; readonly layer: SomeLayer; readonly treeItemKind: TreeItemKindByLayer[SomeLayer] }
+    | { readonly type: 'startNamingNewTreeItem'; readonly treeItemKind: TreeItemKindIn<EntryOfTree> }
     /**
      * Remove the error message under the name input: it was about a name that is no longer the one typed.
      * Dispatched when the user changes the text in the name input. The text itself is not sent: it stays in the input.
      */
-    | { readonly type: 'clearNewTreeItemNameError'; readonly layer: SomeLayer }
+    | { readonly type: 'clearNewTreeItemNameError' }
     /**
      * Add the tree item that is being named, under the name that was typed, if that name is allowed.
      * Dispatched when the user presses Enter in the name input. `typedName` is the input's text, exactly as typed:
      * it is not a name yet, and the update function makes one of it or refuses it.
      */
-    | { readonly type: 'addTreeItemWithSubmittedName'; readonly layer: SomeLayer; readonly typedName: string }
+    | { readonly type: 'addTreeItemWithSubmittedName'; readonly typedName: string }
     /**
      * Give up naming the new tree item: nothing is added.
      * Dispatched when the user presses Escape in the name input, or leaves the input.
      */
     | {
         readonly type: 'cancelNamingNewTreeItem';
-        readonly layer: SomeLayer;
         readonly keyboardFocus: KeyboardFocusAfterNamingIsGivenUp;
     }
 
@@ -131,27 +140,26 @@ export type LayerAction<SomeLayer extends Layer> =
      * Dispatched when the keyboard focus arrives on the tree item, whichever way: a click, the Tab key,
      * or a focus request.
      */
-    | { readonly type: 'makeTreeItemCurrent'; readonly layer: SomeLayer; readonly treeItemId: TreeItemId }
+    | { readonly type: 'makeTreeItemCurrent'; readonly treeItemId: TreeItemIdIn<FolderIdOfTree, EntryOfTree> }
     /**
      * Activate a tree item: expand or collapse it if it is a folder, show it in the main panel if it is an entry.
      * Dispatched when the user clicks the tree item's row, or presses Enter or Space on the item.
      */
-    | { readonly type: 'activateTreeItem'; readonly layer: SomeLayer; readonly treeItemId: TreeItemId }
+    | { readonly type: 'activateTreeItem'; readonly treeItemId: TreeItemIdIn<FolderIdOfTree, EntryOfTree> }
     /**
      * Go where a key leads in the tree, from the tree item `fromTreeItemId`.
      * Dispatched when the user presses an arrow key, Home or End while that tree item has the keyboard focus.
      */
     | {
         readonly type: 'navigateTreeWithKey';
-        readonly layer: SomeLayer;
-        readonly fromTreeItemId: TreeItemId;
+        readonly fromTreeItemId: TreeItemIdIn<FolderIdOfTree, EntryOfTree>;
         readonly direction: TreeNavigationDirection;
     }
     /**
      * Leave the tree with no current and no highlighted tree item.
      * Dispatched when the user clicks in a tree, but on none of its rows: on the empty space below or beside them.
      */
-    | { readonly type: 'clearCurrentAndHighlightedTreeItems'; readonly layer: SomeLayer }
+    | { readonly type: 'clearCurrentAndHighlightedTreeItems' }
 
     // -----------------------------------------------------------------------------------------------------------------
     // Moving a tree item to another folder of the same tree with the keyboard: cut it, then move it
@@ -161,62 +169,80 @@ export type LayerAction<SomeLayer extends Layer> =
      * Cut this tree item: mark it as the item that the next "move" will move.
      * Dispatched when the user presses Control+X (Command+X on a Mac) on the tree item.
      */
-    | { readonly type: 'cutTreeItem'; readonly layer: SomeLayer; readonly treeItemId: TreeItemId }
+    | { readonly type: 'cutTreeItem'; readonly treeItemId: TreeItemIdIn<FolderIdOfTree, EntryOfTree> }
     /**
      * Move the cut tree item into the folder `destinationFolderId`.
      * Dispatched when the user presses Control+V on a tree item (the destination is then that folder, or the
      * folder that entry is in), or Control+Shift+V anywhere in the tree (the destination is then the root folder).
      */
-    | { readonly type: 'moveCutTreeItemIntoFolder'; readonly layer: SomeLayer; readonly destinationFolderId: ParentFolderId }
+    | { readonly type: 'moveCutTreeItemIntoFolder'; readonly destinationFolderId: ParentFolderIdIn<FolderIdOfTree> }
     /**
      * Give up moving the cut tree item: it stays where it is, and is no longer cut.
      * Dispatched when the user presses Escape on a tree item.
      */
-    | { readonly type: 'cancelCutOfTreeItem'; readonly layer: SomeLayer }
+    | { readonly type: 'cancelCutOfTreeItem' }
 
     // -----------------------------------------------------------------------------------------------------------------
     // Dragging a tree item to another folder of the same tree
     // -----------------------------------------------------------------------------------------------------------------
 
     /** Start a drag of this tree item. Dispatched when the user starts dragging the tree item's row. */
-    | { readonly type: 'startTreeItemDrag'; readonly layer: SomeLayer; readonly treeItemId: TreeItemId }
+    | { readonly type: 'startTreeItemDrag'; readonly treeItemId: TreeItemIdIn<FolderIdOfTree, EntryOfTree> }
     /**
      * Record that the dragged tree item is now over a place where a drop would go into `destinationFolderId`.
      * Nothing is moved: the tree item moves when it is dropped.
      * Dispatched for each "dragover" of the browser, which sends them many times a second for as long as
      * the pointer is there.
      */
-    | { readonly type: 'recordFolderUnderDraggedTreeItem'; readonly layer: SomeLayer; readonly destinationFolderId: ParentFolderId }
+    | { readonly type: 'recordFolderUnderDraggedTreeItem'; readonly destinationFolderId: ParentFolderIdIn<FolderIdOfTree> }
     /** Record that the dragged tree item is no longer over the tree. Dispatched when the pointer leaves the tree. */
-    | { readonly type: 'recordDraggedTreeItemLeftTree'; readonly layer: SomeLayer }
+    | { readonly type: 'recordDraggedTreeItemLeftTree' }
     /**
      * Expand the collapsed folder `folderId`, which the dragged tree item is resting on.
      * Dispatched by the folder auto-expanding service, not by a view: when the tree item has rested on the folder
      * for long enough, which the service knows from a timer.
      */
-    | { readonly type: 'expandFolderUnderDraggedTreeItem'; readonly layer: SomeLayer; readonly folderId: FolderId }
+    | { readonly type: 'expandFolderUnderDraggedTreeItem'; readonly folderId: FolderIdOfTree }
     /**
      * Move the dragged tree item into the folder `destinationFolderId`, if it can go there.
      * Dispatched when the user releases the tree item where a drop goes into that folder.
      */
-    | { readonly type: 'dropDraggedTreeItemIntoFolder'; readonly layer: SomeLayer; readonly destinationFolderId: ParentFolderId }
+    | { readonly type: 'dropDraggedTreeItemIntoFolder'; readonly destinationFolderId: ParentFolderIdIn<FolderIdOfTree> }
     /**
      * End the drag.
      * Dispatched when the browser says that the drag is over, however it ended: a drop, a release where no drop
      * is allowed, or the Escape key.
      */
-    | { readonly type: 'endTreeItemDrag'; readonly layer: SomeLayer; readonly placeWhereDragEnded: PlaceWhereTreeItemDragEnded };
+    | { readonly type: 'endTreeItemDrag'; readonly placeWhereDragEnded: PlaceWhereTreeItemDragEnded }
 
-/** The actions that are about the tree of the Schema layer. */
-export type SchemaLayerAction = LayerAction<'Schema'>;
+    // -----------------------------------------------------------------------------------------------------------------
+    // The entry tabs, at the top of the main panel
+    // -----------------------------------------------------------------------------------------------------------------
 
-/** The actions that are about the tree of the Data layer. */
-export type DataLayerAction = LayerAction<'Data'>;
+    /** Select the tab of an open entry. Dispatched when the user clicks the tab. */
+    | { readonly type: 'selectEntryTab'; readonly entryId: EntryOfTree['id'] }
+    /**
+     * Select the entry tab that a key leads to, from the tab of the entry `fromEntryId`.
+     * Dispatched when the user presses an arrow key, Home or End while that tab has the keyboard focus.
+     */
+    | {
+        readonly type: 'selectEntryTabReachedByNavigationKey';
+        readonly fromEntryId: EntryOfTree['id'];
+        readonly direction: TabNavigationDirection;
+    }
+    /**
+     * Close an entry's tab.
+     * Dispatched when the user clicks the tab's close button, or presses Delete or Backspace on the tab.
+     */
+    | { readonly type: 'closeEntryTab'; readonly entryId: EntryOfTree['id'] };
 
-/**
- * The actions that are about no layer's tree in particular: the layer tabs, the entry tabs (their row
- * holds the open entries of both layers), and the width of the panels.
- */
+/** The actions that are about the tree of the Schema layer, and the tabs of its entries. */
+export type SchemaLayerAction = TreeAction<SchemaFolderId, SchemaEntry> & { readonly layer: 'Schema' };
+
+/** The actions that are about the tree of the Data layer, and the tabs of its entries. */
+export type DataLayerAction = TreeAction<DataFolderId, DataEntry> & { readonly layer: 'Data' };
+
+/** The actions that are about no layer's tree in particular: the layer tabs, and the width of the panels. */
 export type PageAction =
     // -----------------------------------------------------------------------------------------------------------------
     // The layer tabs, at the top of the navigation panel
@@ -229,27 +255,6 @@ export type PageAction =
      * Dispatched when the user presses an arrow key, Home or End while a layer tab has the keyboard focus.
      */
     | { readonly type: 'selectLayerReachedByNavigationKey'; readonly direction: TabNavigationDirection }
-
-    // -----------------------------------------------------------------------------------------------------------------
-    // The entry tabs, at the top of the main panel
-    // -----------------------------------------------------------------------------------------------------------------
-
-    /** Select the tab of an open entry. Dispatched when the user clicks the tab. */
-    | { readonly type: 'selectEntryTab'; readonly entryId: EntryId }
-    /**
-     * Select the entry tab that a key leads to, from the tab of the entry `fromEntryId`.
-     * Dispatched when the user presses an arrow key, Home or End while that tab has the keyboard focus.
-     */
-    | {
-        readonly type: 'selectEntryTabReachedByNavigationKey';
-        readonly fromEntryId: EntryId;
-        readonly direction: TabNavigationDirection;
-    }
-    /**
-     * Close an entry's tab.
-     * Dispatched when the user clicks the tab's close button, or presses Delete or Backspace on the tab.
-     */
-    | { readonly type: 'closeEntryTab'; readonly entryId: EntryId }
 
     // -----------------------------------------------------------------------------------------------------------------
     // The width of the panels, and the resize handle between them

@@ -127,11 +127,11 @@ only."*
         │  gui/                        │        │  storage/              │
         │  React components, GUI state │        │  keeps the trees       │
         └──────────────┬───────────────┘        └───────────┬────────────┘
-                       │ uses the operations                │ implements the keepers
+                       │ uses the operations                │ implements the repositories
                        ▼                                    ▼
                 ┌──────────────────────────────────────────────────┐
                 │  core/   the domain: its operations, and the     │
-                │          keepers of the trees it needs           │
+                │          repositories of the trees it needs      │
                 └──────────────────────────────────────────────────┘
 
         main.tsx knows all three: it gives the storage to the core,
@@ -140,10 +140,10 @@ only."*
 
 | ID | Requirement |
 | --- | --- |
-| A-1 | `src/core/` imports nothing from the other folders, and nothing from React or the browser. It is pure TypeScript functions and types. What it needs from outside itself, such as a keeper of each tree, it declares in its own words, and it offers the rest of the application its operations. |
-| A-2 | `src/storage/` imports `core/` only, and knows no other layer, not even in a name or a comment. It holds the in-memory storage, which implements the keepers that the core declares. |
-| A-3 | `src/gui/` talks to the core only: it imports `core/` and nothing from `storage/`, and knows no other layer, not even in a name or a comment. It is given the operations of the core as a dependency (inversion of control), and never anything made by storage. |
-| A-4 | `src/main.tsx` is the only place that knows every layer: it creates the in-memory storage, gives it to the core as the keeper of the trees, and gives the GUI the operations the core gives back. |
+| A-1 | `src/core/` imports nothing from the other folders, and nothing from React or the browser. It is pure TypeScript functions and types. What it needs from outside itself, such as a repository of each tree, it declares in its own words, and it offers the rest of the application its operations. |
+| A-2 | `src/storage/` imports `core/` only, and knows no other layer, not even in a name or a comment. It holds the in-memory storage, which implements the repositories that the core declares. |
+| A-3 | `src/gui/` talks to the core only: it imports `core/` and nothing from `storage/`, and knows no other layer, not even in a name or a comment. It is given the operations of the core as a dependency (inversion of control), never anything made by storage, and knows none of the repositories the core needs. |
+| A-4 | `src/main.tsx` is the only place that knows every layer: it creates the in-memory storage, gives it to the core as the repository of the trees, and gives the GUI the operations the core gives back. |
 | A-5 | These import rules are enforced by the linter, not left to review. |
 | A-6 | Every folder has a `README.md` that describes each of its files. |
 
@@ -157,7 +157,7 @@ only."*
 | ST-4 | **A folder is stored as soon as it is created, even empty.** |
 | ST-5 | **Every change the user makes is stored as soon as possible.** Creating a folder, moving a tree item and saving a draft are each stored right away. |
 | ST-6 | **Drafts are never stored** (G-60). |
-| ST-7 | The keepers of the trees are asynchronous (they return promises), so that a real storage can replace the in-memory one later without changing the core or the GUI. The in-memory implementation resolves at once. |
+| ST-7 | The repositories of the trees are asynchronous (they return promises), so that a real storage can replace the in-memory one later without changing the core or the GUI. The in-memory implementation resolves at once. |
 | ST-8 | When a write fails, the user is told in words what was not stored, and nothing on screen claims that it was. (The in-memory storage does not fail, but its tests use a failing fake.) |
 | ST-9 | At start, the GUI reads both trees through the core, which reads them from storage. It shows a loading state until they arrive, and an error that explains itself if they do not: "Loading the schema items…", and "The schema items could not be read." followed by the reason storage gives, if it gives one; the same with "data items" for the Data tree. *(starting values)* |
 
@@ -284,7 +284,7 @@ prototype2/
       schema-layer/       the Schema layer's types and rules
       data-layer/         the Data layer's types and rules
       folder-trees/       what both trees share (D-4), and names
-    storage/              the in-memory storage, keeper of the trees (section 5)
+    storage/              the in-memory storage, repository of the trees (section 5)
     gui/                  React: components and the GUI state
   styles/                 the cascade layers (section 3), one file per component
   tests/                  the Playwright acceptance tests

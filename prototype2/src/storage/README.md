@@ -1,6 +1,6 @@
 # src/storage
 
-Storage keeps the trees (ST-1). It is the keeper of both trees that the core
+Storage keeps the trees (ST-1). It is the repository of both trees that the core
 declares, and it knows the core only (A-2): it imports `core/` and nothing
 else, which the linter enforces. It is created in `src/main.tsx` only, and
 given to the core there (A-4).

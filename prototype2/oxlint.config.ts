@@ -61,6 +61,7 @@ export default defineConfig({
                 'no-restricted-imports': ['error', {
                     patterns: [
                         { group: ['**/storage', '**/storage/**', '**/in-memory-*'], message: 'gui/ imports core/ only: it talks to the core, and is given what the core offers (A-3).' },
+                        { group: ['**/*-tree-repository'], message: 'gui/ knows no repository: it is given the operations of the core, never what the core reads the trees from (A-3).' },
                         ENTRY_POINT_IS_IMPORTED_BY_NOTHING,
                     ],
                 }],

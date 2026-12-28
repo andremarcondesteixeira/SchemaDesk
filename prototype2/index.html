@@ -3,6 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- The Content-Security-Policy (T-9), before everything it governs. Scripts, stylesheets and fonts come only from
+         the page's own server, and none is written in the page. connect-src lets Vite's development client reach
+         its server. Everything else is refused, and base-uri and form-action, which do not fall back to
+         default-src, are refused too. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
     <title>SchemaDesk</title>
     <!-- TypeScript and JSX, served and compiled by Vite: open this page with `npm start`, not from disk -->
     <!-- Stylesheets are linked here, never imported from scripts: Vite would put an imported one inline, as a <style> element -->

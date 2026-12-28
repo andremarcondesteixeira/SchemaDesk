@@ -43,7 +43,7 @@ The first time, Playwright needs its browser: `npx playwright install chromium`.
 | [`tests/`](tests/README.md) | The acceptance tests, which drive the page in a real browser. |
 | [`tasks/`](tasks/README.md) | The task board. |
 | `SPECIFICATION.md` | What the prototype must do. |
-| `index.html` | The page. It links the stylesheets and loads `src/main.tsx`. |
+| `index.html` | The page. It holds the Content-Security-Policy, links the stylesheets and loads `src/main.tsx`. |
 | `package.json` | The npm scripts above, and the packages. React and React DOM are the only packages the page runs. |
 | `tsconfig.json` | The TypeScript options: strict, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. |
 | `vite.config.ts` | The dev server, the build, and Vitest with its 100 % coverage threshold. It also exports the URL of the dev server, for Playwright. |

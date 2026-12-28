@@ -17,6 +17,7 @@ is looked at before it is committed.
 | `box-of.ts` | A helper, not a test: where a part of the page is drawn, with an error that names the part when it is not drawn. |
 | `the-application-opens.spec.ts` | The page opens with the navigation panel on the left and the main panel on the right. |
 | `the-cascade-layers.spec.ts` | The styles as the browser parsed them: the six layers declared first, every rule in a layer with no `!important`, and every color and length outside `tokens` taken from a token. |
+| `the-content-security-policy.spec.ts` | The page breaks no rule of its own policy as it opens, and the policy refuses a style or a script written in the page, and a stylesheet, a script or a font from another site. |
 | `the-font.spec.ts` | The text is in Atkinson Hyperlegible, its font is loaded from the page's own server, and the page loads nothing from another site. |
 | `the-page-grid.spec.ts` | The three columns fill the window side by side; the navigation panel starts 24rem wide; the resize handle shows no resize cursor before it can be dragged; and the snapshot of the page as it opens. |
 | `the-page-grid.spec.ts-snapshots/` | The baseline images of that file's snapshot tests, for Chromium on Windows. |

@@ -91,6 +91,7 @@ this file.
 | 27 | Code is always covered by automated tests, 100% | [automated-test-coverage.md](principles/automated-test-coverage.md) |
 | 28 | Types of the Schema layer and of the Data layer are never mixed | [separate-schema-and-data-layer-types.md](principles/separate-schema-and-data-layer-types.md) |
 | 29 | CSS uses the most modern approach that the latest Chrome, Edge and Firefox support | [modern-css.md](principles/modern-css.md) |
+| 30 | The architectural layers follow Inversion of Control, strictly | [layers-follow-inversion-of-control.md](principles/layers-follow-inversion-of-control.md) |
 
 The principles go to the reviewers in the order of the table, five at a time:
 
@@ -101,7 +102,7 @@ The principles go to the reviewers in the order of the table, five at a time:
 | C | 11 to 15 |
 | D | 16 to 20 |
 | E | 21 to 25 |
-| F | 26 to 29 |
+| F | 26 to 30 |
 
 Rules for starting them:
 

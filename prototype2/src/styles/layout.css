@@ -1,0 +1,23 @@
+/*
+ * The page grid (G-1, T-4): the navigation panel, the resize handle and the main panel are the
+ * three columns of one grid, which fills the window.
+ */
+@layer layout {
+    html,
+    body,
+    #application {
+        height: 100%;
+        margin: 0;
+    }
+
+    .application {
+        display: grid;
+        /* The navigation panel's starting width and its limits come with T10.01 */
+        grid-template-columns: 20rem 0.375rem 1fr;
+        height: 100%;
+    }
+
+    .resize-handle {
+        cursor: col-resize;
+    }
+}

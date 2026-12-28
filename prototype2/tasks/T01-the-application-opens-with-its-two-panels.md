@@ -3,7 +3,7 @@ code: T01
 title: 'The application opens with its two panels side by side'
 kind: feature
 test-level: acceptance
-status: todo
+status: doing
 requirements: [G-1, T-1, T-2, T-3, T-4, T-5, T-6, T-8, T-9, S-CSS-1, S-CSS-2, S-CSS-3, S-CSS-4, A-1, A-2, A-3, A-4, A-5, Q-2]
 ---
 
@@ -31,5 +31,17 @@ The tools are set up before the first test can run, which is the only work of th
 
 ## Definition of Done
 
-- [ ] The page opens in the browser with the navigation panel on the left and the main panel on the right.
+- [x] The page opens in the browser with the navigation panel on the left and the main panel on the right.
 - [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+
+## Test
+
+- `tests/the-application-opens.spec.ts`: `opening the page shows the navigation panel on the left and the main panel on the right`
+
+## Red
+
+2026-12-28: Playwright: `expect(locator).toBeVisible() failed ... getByRole('navigation') ... element(s) not found`. The page had no navigation panel yet.
+
+## Green
+
+2026-12-28: passed, once T01.06 and T01.02 were green. Vitest suite (100 % coverage) and Playwright suite passed.

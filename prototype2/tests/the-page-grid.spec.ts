@@ -2,6 +2,8 @@
  * The page is one grid of three columns (G-1, T-4).
  * It starts with the navigation panel 24rem wide (G-2), and with a resize handle that promises no drag
  * before it can be dragged.
+ * The page as it opens is also compared, pixel for pixel, with its baseline image in
+ * the-page-grid.spec.ts-snapshots/, to catch a visual regression.
  */
 import { expect, test } from '@playwright/test';
 import { boxOf } from './box-of';

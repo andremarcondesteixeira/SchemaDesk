@@ -40,3 +40,10 @@ test('the resize handle shows no resize cursor before it can be dragged', async 
     // The resize cursor comes once dragging the handle resizes the panels (G-70)
     await expect(page.getByRole('separator', { name: 'Resize the navigation panel' })).not.toHaveCSS('cursor', 'col-resize');
 });
+
+test('the page as it opens looks as its baseline image', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('main')).toBeVisible();
+
+    await expect(page).toHaveScreenshot('the-page-as-it-opens.png');
+});

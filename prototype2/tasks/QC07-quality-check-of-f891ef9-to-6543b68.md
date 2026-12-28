@@ -27,7 +27,7 @@ Both commits change only Markdown. 4 principles passed, 1 had a finding, 24 were
 
 ## Tradeoffs
 
-The two commits were checked in one run, as step 1 of the Quality Check allows, since both are owner's rules written into the skills one after the other; one run cost a sixth of the reviewers' time of two.
+The two commits were checked in one run, as step 1 of the Quality Check allows, since both are owner's rules written into the skills one after the other; one run cost half the reviewers' time of two.
 
 ## Definition of Done
 

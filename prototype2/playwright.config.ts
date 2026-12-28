@@ -11,6 +11,11 @@ export default defineConfig({
     // A test.only left in by mistake must not let the rest of the suite go unrun
     forbidOnly: true,
     reporter: 'list',
+    expect: {
+        // A snapshot must see a light grey panel on a white page: the default tolerance of 0.2 for each pixel
+        // takes #f3f3f3 for white. The baselines are made and compared on one machine, so no pixel may differ.
+        toHaveScreenshot: { threshold: 0, maxDiffPixels: 0 },
+    },
     webServer: {
         command: 'npx vite',
         url: DEV_SERVER_URL,

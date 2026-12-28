@@ -3,7 +3,7 @@ code: QC21
 title: 'A tree that could not be read leaves the whole failure for the developer'
 kind: change
 test-level: unit
-status: todo
+status: done
 requirements: []
 ---
 
@@ -31,5 +31,18 @@ The reviewer proposed turning any failure into an Error shown to the user; that 
 
 ## Definition of Done
 
-- [ ] Each view logs the whole failure, naming its tree, when storage fails, with an Error or with anything else.
-- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+- [x] Each view logs the whole failure, naming its tree, when storage fails, with an Error or with anything else.
+- [x] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+
+## Test
+
+- `src/gui/trees/schema-tree-view.test.tsx`: `when storage cannot read the Schema tree, the whole failure is logged for the developer, with the tree it is about, whatever storage failed with`
+- `src/gui/trees/data-tree-view.test.tsx`: `when storage cannot read the Data tree, the whole failure is logged for the developer, with the tree it is about, whatever storage failed with`
+
+## Red
+
+2026-12-28: both: `expected "error" to be called with arguments: [ …(2) ]`: nothing was logged.
+
+## Green
+
+2026-12-28: both passed, with every suite, coverage 100 %.

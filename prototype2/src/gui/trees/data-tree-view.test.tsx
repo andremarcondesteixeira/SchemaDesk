@@ -2,7 +2,7 @@
  * The view of the Data tree, in the panel of the Data layer.
  */
 import { act, render, screen } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { THE_EMPTY_DATA_TREE, type DataTree } from '../../core/data-layer/data-tree';
 import { DataTreeView } from './data-tree-view';
 
@@ -43,4 +43,18 @@ test('given another storage, a failure of the earlier one, answered late, does n
     await act(async () => failTheEarlierReading(new Error('The earlier storage is gone.')));
 
     expect(screen.getByText('No data items yet.')).toBeDefined();
+});
+
+test('when storage cannot read the Data tree, the whole failure is logged for the developer, with the tree it is about, whatever storage failed with', async () => {
+    const logOfErrors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failureThatIsAnError = new Error('The disk is full.', { cause: 'the quota of the origin' });
+    const failureThatIsNoError = { code: 507 };
+
+    render(<DataTreeView dataTreeStorage={{ readTheDataTree: () => Promise.reject(failureThatIsAnError) }} />);
+    render(<DataTreeView dataTreeStorage={{ readTheDataTree: () => Promise.reject(failureThatIsNoError) }} />);
+    await screen.findAllByText(/^The data items could not be read\./);
+
+    expect(logOfErrors).toHaveBeenCalledWith('The Data tree could not be read from storage:', failureThatIsAnError);
+    expect(logOfErrors).toHaveBeenCalledWith('The Data tree could not be read from storage:', failureThatIsNoError);
+    logOfErrors.mockRestore();
 });

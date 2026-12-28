@@ -16,7 +16,7 @@ type TheReadingOfTheSchemaTree =
 /**
  * The Schema tree, read from storage when the view is first drawn (ST-9). Until storage answers, it
  * says that the tree is loading; if storage fails, it says that the tree could not be read, and why
- * when storage says why.
+ * when storage says why. The whole failure is logged on the console, for the developer.
  *
  * @param props.schemaTreeStorage The storage the Schema tree is read from. Another storage reads the tree
  *     again, and the reading of the earlier one is then no longer wanted: what it gives is not shown.
@@ -33,11 +33,16 @@ export function SchemaTreeView(props: { readonly schemaTreeStorage: SchemaTreeSt
                 setReadingOfTheSchemaTree(whereTheReadingEnded);
             }
         };
-        // Storage is asked to fail with an Error, but a promise can fail with anything: from
-        // anything else, no reason is taken
         readTheSchemaTree().then(
             () => showIfTheReadingIsStillWanted({ stage: 'read' }),
-            (failure: unknown) => showIfTheReadingIsStillWanted({ stage: 'not read', reasonStorageGave: failure instanceof Error ? failure.message : undefined }),
+            (failure: unknown) => {
+                // The whole failure, its cause included, is kept for the developer, since the user
+                // is shown only its message
+                console.error('The Schema tree could not be read from storage:', failure);
+                // Storage is asked to fail with an Error, but a promise can fail with anything:
+                // from anything else, no reason is taken
+                showIfTheReadingIsStillWanted({ stage: 'not read', reasonStorageGave: failure instanceof Error ? failure.message : undefined });
+            },
         );
         return () => {
             theReadingIsStillWanted = false;

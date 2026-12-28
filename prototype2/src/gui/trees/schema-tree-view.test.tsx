@@ -2,7 +2,7 @@
  * The view of the Schema tree, in the panel of the Schema layer.
  */
 import { act, render, screen } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { THE_EMPTY_SCHEMA_TREE, type SchemaTree } from '../../core/schema-layer/schema-tree';
 import { SchemaTreeView } from './schema-tree-view';
 
@@ -43,4 +43,18 @@ test('given another storage, a failure of the earlier one, answered late, does n
     await act(async () => failTheEarlierReading(new Error('The earlier storage is gone.')));
 
     expect(screen.getByText('No schema items yet.')).toBeDefined();
+});
+
+test('when storage cannot read the Schema tree, the whole failure is logged for the developer, with the tree it is about, whatever storage failed with', async () => {
+    const logOfErrors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failureThatIsAnError = new Error('The disk is full.', { cause: 'the quota of the origin' });
+    const failureThatIsNoError = { code: 507 };
+
+    render(<SchemaTreeView schemaTreeStorage={{ readTheSchemaTree: () => Promise.reject(failureThatIsAnError) }} />);
+    render(<SchemaTreeView schemaTreeStorage={{ readTheSchemaTree: () => Promise.reject(failureThatIsNoError) }} />);
+    await screen.findAllByText(/^The schema items could not be read\./);
+
+    expect(logOfErrors).toHaveBeenCalledWith('The Schema tree could not be read from storage:', failureThatIsAnError);
+    expect(logOfErrors).toHaveBeenCalledWith('The Schema tree could not be read from storage:', failureThatIsNoError);
+    logOfErrors.mockRestore();
 });

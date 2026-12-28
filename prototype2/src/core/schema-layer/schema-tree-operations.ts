@@ -1,7 +1,7 @@
 /**
  * The operations of the Schema tree (A-1, A-3): what the core lets the rest of the application do
- * with the Schema tree. They are made from the repository of the Schema tree, in
- * `src/main.tsx`, and the GUI is given them. The Data tree has its own (D-1).
+ * with the Schema tree. They are made from the repository of the Schema tree that the core is
+ * given. The Data tree has its own (D-1).
  */
 import type { SchemaTree } from './schema-tree';
 import type { SchemaTreeRepository } from './schema-tree-repository';

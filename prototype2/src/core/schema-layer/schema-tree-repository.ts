@@ -1,8 +1,8 @@
 /**
  * The repository of the Schema tree (A-1, A-2): what the core needs from whatever keeps the Schema
- * tree, declared by the core in its own words. Storage implements it, and `src/main.tsx` gives it
- * to the core. Only the core and what implements it know it: the GUI is given the operations of the
- * core, and never the repository, which the linter enforces (A-3). The Data tree has its own (D-1).
+ * tree, declared by the core in its own words, and given to the core from outside. The core offers
+ * the rest of the application its operations, and never this repository (A-3). The Data tree has
+ * its own (D-1).
  */
 import type { SchemaTree } from './schema-tree';
 

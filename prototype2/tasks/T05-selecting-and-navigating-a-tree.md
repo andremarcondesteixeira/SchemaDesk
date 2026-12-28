@@ -19,7 +19,7 @@ Each tree has one selected tree item, shown as selected; clicks and keys select 
 
 ## Justification
 
-G-12, G-21, G-30, G-31, G-33 to G-36 and A-14. The selected tree item unifies prototype 1's current and highlighted tree items (decided in review).
+G-12, G-21, G-30, G-31, G-33 to G-36 and A-14. One selected tree item per tree, rather than a current and a highlighted one (decided in review).
 
 ## Context
 

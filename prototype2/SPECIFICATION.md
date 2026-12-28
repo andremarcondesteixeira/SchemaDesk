@@ -9,19 +9,20 @@ Each requirement has an identifier (`D-3`, `G-12`) so that it can be referred
 to in review. An identifier is never reused. When a requirement is dropped, its
 number stays unused.
 
-**Starting values.** A value marked *(from prototype 1)* was copied from
-prototype 1 as a starting point. It is not a decision, and can change freely.
-The same holds for the exact wording of every message quoted here.
+**Starting values.** A value marked *(starting value)* is a first choice, not
+a decision, and can change freely. The same holds for the exact wording of
+every message quoted here.
 
 ## 1. Purpose
 
 Prototype 2 is a new prototype of the SchemaDesk GUI, written from scratch in
-React. It replaces `prototype/`, the prototype in plain TypeScript. Prototype 1
-stays in the repository as a reference for behavior.
+React, with a design of its own. It replaces the first prototype, which was
+deleted and is not a reference for anything in prototype 2: not its code, not
+its look, not its behavior.
 
-Prototype 2 does what prototype 1 does (sections 4 and 6), except for
-prototype 1's care for assistive technology: prototype 2 is a prototype only.
-It adds what the owner decided in December 2026:
+Prototype 2 does what sections 4 and 6 say. It has no care for assistive
+technology: it is a prototype only. It is built on what the owner decided in
+December 2026:
 
 - the core models know nothing about storage or the GUI;
 - a storage layer keeps what the user makes;
@@ -30,8 +31,8 @@ It adds what the owner decided in December 2026:
 - one selected tree item per tree, and a preview tab, as in Visual Studio Code.
 
 **Not in scope:** the editors of the entries. An open entry's tab shows a
-placeholder (`Composite "Order"`), as in prototype 1. Prototype 2 also has no
-renaming, no deleting and no search. They are not in prototype 1 either.
+placeholder (`Composite "Order"`). Prototype 2 also has no renaming, no
+deleting and no search.
 
 ## 2. Words used
 
@@ -81,7 +82,7 @@ for the same things.
 | S-CSS-1 | One file declares the order of the layers, and is loaded first: `@layer reset, tokens, base, layout, components, states;` |
 | S-CSS-2 | `reset`: the browser defaults that get in the way. `tokens`: the custom properties (colors, spaces, sizes, radii, font). `base`: elements with no class (body, buttons, inputs). `layout`: the page grid and the panels. `components`: one file per component, its classes named after it. `states`: selected, preview, drop target, refused drop, cut, focus ring. |
 | S-CSS-3 | No `!important`. A rule that must win goes in a later layer. |
-| S-CSS-4 | Every color, space and size comes from a token. The tokens of prototype 1 are the starting point: prototype 1 is gone from the working tree, and its tokens are in git history (`git show d57c388:prototype/styles/tokens.css`). A token is added when a style first needs it. |
+| S-CSS-4 | Every color, space and size comes from a token. A token is added when a style first needs it. |
 
 ## 4. The core: application layers, trees and their rules
 
@@ -171,7 +172,7 @@ and allows the user to interact with the app."*
 | ID | Requirement |
 | --- | --- |
 | G-1 | The page is one grid of three columns: the **navigation panel** on the left, the **resize handle**, and the **main panel** on the right. It fills the window. |
-| G-2 | The navigation panel starts at 24rem *(from prototype 1)*. Neither panel can be narrower than 160 px *(from prototype 1)*. When the window is too narrow for the width the user asked for, the navigation panel gets narrower than asked, and gets the asked width back when the window widens. |
+| G-2 | The navigation panel starts at 24rem *(starting value)*. Neither panel can be narrower than 160 px *(starting value)*. When the window is too narrow for the width the user asked for, the navigation panel gets narrower than asked, and gets the asked width back when the window widens. |
 
 ### Navigation panel: layer tabs
 
@@ -185,7 +186,7 @@ and allows the user to interact with the app."*
 
 | ID | Requirement |
 | --- | --- |
-| G-20 | Schema has **+ Enumeration**, **+ Composite**, **+ Folder**, in that order *(from prototype 1)*. Data has **+ Folder**, **+ Collection**, **+ Chart** *(from prototype 1)*. |
+| G-20 | Schema has **+ Enumeration**, **+ Composite**, **+ Folder**, in that order *(starting value)*. Data has **+ Folder**, **+ Collection**, **+ Chart** *(starting value)*. |
 | G-21 | Pressing a "+" button shows a name input in the folder of the selected tree item (inside it, if it is a folder; in the root folder if no tree item is selected), at the place where an item of that kind will go (D-13). That folder is expanded. The input gets the focus. |
 | G-22 | **Enter** submits. A refused name (D-11, D-12) stays in the input, with its error message under it. Typing clears the error. |
 | G-23 | **Escape** gives up and returns the focus to the "+" button. Clicking or tabbing elsewhere gives up too, and leaves the focus where the user put it. |
@@ -201,15 +202,15 @@ and allows the user to interact with the app."*
 | G-31 | A row shows: for a folder, a chevron that turns when it is expanded; the icon of the kind; the name; and for a draft, the unsaved dot. The selected tree item's row is shown as selected. |
 | G-33 | Only one tree item is a stop for the Tab key: the selected tree item, otherwise the first. |
 | G-34 | Keys: Down and Up select the next and previous visible tree item. Home and End select the first and last. Right expands a collapsed folder, or selects the first item inside an expanded one. Left collapses an expanded folder, or selects the parent folder. Selecting with the keys opens nothing. Enter or Space on a folder, or a click on it, selects it and expands or collapses it. On an entry, see G-46 and G-47. |
-| G-35 | An expanded folder with nothing in it shows "Empty". A tree with nothing in it shows "No schema items yet." or "No data items yet." *(all three from prototype 1)* |
+| G-35 | An expanded folder with nothing in it shows "Empty". A tree with nothing in it shows "No schema items yet." or "No data items yet." *(starting values)* |
 | G-36 | Clicking the empty space of the tree leaves it with no selected tree item. |
 
 ### Moving tree items
 
 | ID | Requirement |
 | --- | --- |
-| G-50 | **Dragging.** A row can be dragged onto a folder (into it), onto an entry (into that entry's folder), or onto the tree's empty space (into the root folder). The drop target is outlined, and the whole tree is outlined for the root folder *(from prototype 1)*. A folder that would refuse the move (D-14) does not accept the drop. If the reason is a name conflict, its explanation is shown under the folder. The explanation stays after the drag, until the user does something else. |
-| G-51 | A collapsed folder under the dragged tree item expands after it has stayed there 600 ms *(from prototype 1)*. |
+| G-50 | **Dragging.** A row can be dragged onto a folder (into it), onto an entry (into that entry's folder), or onto the tree's empty space (into the root folder). The drop target is outlined, and the whole tree is outlined for the root folder *(starting value)*. A folder that would refuse the move (D-14) does not accept the drop. If the reason is a name conflict, its explanation is shown under the folder. The explanation stays after the drag, until the user does something else. |
+| G-51 | A collapsed folder under the dragged tree item expands after it has stayed there 600 ms *(starting value)*. |
 | G-52 | **With the keyboard.** Ctrl+X (⌘X on a Mac) cuts the selected tree item. Ctrl+V on a folder moves it into that folder. Ctrl+V on an entry moves it into that entry's folder. Ctrl+Shift+V moves it to the root folder. Escape leaves it where it is. While an item is cut, it is drawn as cut, and a line under the tree recalls the keys. A refused move shows its reason under the destination folder, as a refused drop does (G-50): `"Order" is already in "Sales".`, `"Sales" can't be moved into itself.`, or the name conflict of D-12. |
 | G-53 | After a move, the moved tree item is the selected one and has the focus, and the destination folder is expanded. A move is stored at once (ST-5). |
 
@@ -217,7 +218,7 @@ and allows the user to interact with the app."*
 
 | ID | Requirement |
 | --- | --- |
-| G-40 | One row of tabs holds the open entries of **both** layers. The tabs are kept in one list, in the order of the row. Each tab is the tab of an entry of one layer, and says which layer (the exception of D-3). An entry never has two tabs. While no tab is open, the main panel says `No entry open.` *(from prototype 1)* |
+| G-40 | One row of tabs holds the open entries of **both** layers. The tabs are kept in one list, in the order of the row. Each tab is the tab of an entry of one layer, and says which layer (the exception of D-3). An entry never has two tabs. While no tab is open, the main panel says `No entry open.` *(starting value)* |
 | G-41 | Selecting a tab shows its entry's placeholder, makes its entry the selected tree item of its tree, and expands the folders around it. It does not change the selected layer, nor the selected tree item of the other tree. |
 | G-42 | Arrow keys move between tabs and wrap around, across both layers. Home and End go to the first and last. Delete or Backspace closes the focused tab. |
 | G-43 | Each tab has a close button for the mouse, which is not a Tab key stop. The button and the tab form one visual tab. Tabs do not stretch to fill the row. |
@@ -241,7 +242,7 @@ and allows the user to interact with the app."*
 | ID | Requirement |
 | --- | --- |
 | G-70 | The resize handle between the panels can be dragged with the pointer. The resize cursor stays over the whole page during the drag. |
-| G-71 | With the handle focused, Left and Right change the width by 16 px *(from prototype 1)*. Home and End go to the narrowest and widest allowed. |
+| G-71 | With the handle focused, Left and Right change the width by 16 px *(starting value)*. Home and End go to the narrowest and widest allowed. |
 
 ### Keyboard, throughout
 

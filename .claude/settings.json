@@ -11,7 +11,7 @@
               "${CLAUDE_PROJECT_DIR}/.claude/hooks/quality-check-after-commit/announce-quality-check-rule-after-commit.mjs"
             ],
             "timeout": 10,
-            "statusMessage": "Checking whether a commit awaits its Quality Check"
+            "statusMessage": "Checking whether a commit was made, to give the rule of the Quality Check"
           }
         ]
       }

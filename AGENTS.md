@@ -3,6 +3,17 @@
 This file is read by every AI coding agent that works here. Claude Code reads it
 through `CLAUDE.md`, which imports it.
 
+## Development methodology: strict TDD
+
+Every change to what the software does is written test first. Always see a
+test fail first, and for the correct reason, with no exceptions. The method,
+step by step, is a skill:
+[.agents/skills/ai-agents-development-methodology/SKILL.md](.agents/skills/ai-agents-development-methodology/SKILL.md).
+
+Read that file in full before you write or change code, tests, styles or
+configuration, and follow it. If your tool lists a skill named
+`ai-agents-development-methodology`, invoking that skill does the same.
+
 ## Quality Check
 
 The Quality Check is a skill. It reviews code against the 28 design principles

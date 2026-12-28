@@ -175,8 +175,9 @@ The open loops of the nested cycle are the `doing` tasks. At any moment the
 board shows which task is being worked on and every loop around it. Work that
 was interrupted resumes from here.
 
-To see a column, search the front matter, for example:
+To see a column, search the front matter of the task files, for example (the
+README is left out because its template holds a front matter too):
 
 ```
-grep -l "^status: doing" prototype2/tasks/*.md
+grep -l --exclude=README.md "^status: doing" prototype2/tasks/*.md
 ```

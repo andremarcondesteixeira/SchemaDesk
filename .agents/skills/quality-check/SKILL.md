@@ -93,6 +93,7 @@ this file.
 | 29 | CSS uses the most modern approach that the latest Chrome, Edge and Firefox support | [modern-css.md](principles/modern-css.md) |
 | 30 | The architectural layers follow Inversion of Control, strictly | [layers-follow-inversion-of-control.md](principles/layers-follow-inversion-of-control.md) |
 | 31 | Literate programming, as far as it goes | [literate-programming.md](principles/literate-programming.md) |
+| 32 | No useless tests, ever | [no-useless-tests.md](principles/no-useless-tests.md) |
 
 The principles go to the reviewers in the order of the table, five at a time:
 
@@ -104,7 +105,7 @@ The principles go to the reviewers in the order of the table, five at a time:
 | D | 16 to 20 |
 | E | 21 to 25 |
 | F | 26 to 30 |
-| G | 31 |
+| G | 31 to 32 |
 
 Rules for starting them:
 

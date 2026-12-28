@@ -3,7 +3,7 @@ code: T02
 title: 'The layer tabs show the panel of each application layer'
 kind: feature
 test-level: acceptance
-status: doing
+status: done
 requirements: [G-10, G-11, G-12]
 ---
 
@@ -31,5 +31,9 @@ The layer tabs are plain buttons with the ARIA tab roles and states, which the t
 
 ## Definition of Done
 
-- [ ] The user can switch between the two layers with a click and with the keys, and sees each layer's panel.
-- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+- [x] The user can switch between the two layers with a click and with the keys, and sees each layer's panel.
+- [x] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+
+## Notes
+
+2026-12-28: T02 has no acceptance test of its own: each of its three behaviors (the start, the click, the keys) has its own, in `tests/the-layer-tabs.spec.ts`, in the nested tasks T02.01, T02.02 and T02.03, each seen red then green there. After the last of them, every suite passed, with coverage at 100 %.

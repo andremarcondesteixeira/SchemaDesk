@@ -8,5 +8,9 @@ and the look of the selected tab in [`../../../styles/states.css`](../../../styl
 
 | File | What it holds |
 | --- | --- |
-| `layer-tabs.tsx` | The component: the tabs, with the ARIA roles `tablist`, `tab` and `tabpanel`, Schema selected at start, a click that selects a tab, and each panel labelled by its tab. |
-| `layer-tabs.test.tsx` | Its unit tests. |
+| `application-layers.ts` | The two application layers, in the order of their tabs, and their type as the layer tabs name them. |
+| `layer-tabs.tsx` | The component: the tabs, with the ARIA roles `tablist`, `tab` and `tabpanel`, Schema selected at start, a click or a key that selects a tab, and each panel labelled by its tab. A key that selects a tab moves the focus to it. |
+| `layer-tabs.test.tsx` | Its unit tests: the start, and a click. |
+| `layer-tabs.integration.test.tsx` | Its integration tests with the rule of the keys: a key selects the tab it leads to and moves the focus there, and any other key changes nothing. |
+| `the-layer-tab-a-key-leads-to.ts` | The rule of the keys, as a pure function: ArrowRight and ArrowLeft lead to the next and the previous tab, wrapping around, Home and End to the first and the last (G-11). |
+| `the-layer-tab-a-key-leads-to.test.ts` | Its unit tests. |

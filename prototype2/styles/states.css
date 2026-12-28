@@ -3,6 +3,15 @@
  * comes last, so that a state wins over the look of the component it is the state of.
  */
 @layer states {
+    /*
+     * What has the keyboard focus: a ring in the accent's color, drawn just inside its edge, so that
+     * a part that touches the edge of its panel, such as a layer tab, shows the whole ring.
+     */
+    :focus-visible {
+        outline: var(--width-of-the-focus-ring) solid var(--color-of-the-accent);
+        outline-offset: calc(-1 * var(--width-of-the-focus-ring));
+    }
+
     /* The selected layer tab: in the color of the text, with the accent's mark under it */
     .layer-tab[aria-selected='true'] {
         border-block-end-color: var(--color-of-the-accent);

@@ -3,22 +3,16 @@
  * under it the panel of each application layer, of which only the selected layer's is shown
  * (G-10, G-12).
  */
-import { useId, useState, type ReactElement } from 'react';
-
-/** The application layers, in the order of their tabs in the row (G-10). */
-const APPLICATION_LAYERS_IN_THE_ORDER_OF_THEIR_TABS = ['Schema', 'Data'] as const;
-
-/**
- * An application layer, as the layer tabs name it. It names the layer of a tab and of a panel of
- * the GUI, and holds nothing of either layer's own types (D-1 to D-3).
- */
-type ApplicationLayer = (typeof APPLICATION_LAYERS_IN_THE_ORDER_OF_THEIR_TABS)[number];
+import { useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { APPLICATION_LAYERS_IN_THE_ORDER_OF_THEIR_TABS, type ApplicationLayer } from './application-layers';
+import { theLayerTabAKeyLeadsTo } from './the-layer-tab-a-key-leads-to';
 
 /** The layer whose tab is selected when the page opens (G-10). */
 const LAYER_SELECTED_AT_START: ApplicationLayer = 'Schema';
 
 /**
- * The layer tabs and the panels of the two application layers. A click on a tab selects it. A panel
+ * The layer tabs and the panels of the two application layers. A click on a tab selects it, and so
+ * does a key that leads to it from the focused tab, which moves the focus there too (G-11). A panel
  * is labelled by its tab, and the panel of the layer that is not selected stays in the page, hidden,
  * so that what it holds keeps its state (G-12).
  */
@@ -27,6 +21,18 @@ export function LayerTabs(): ReactElement {
     const idOfTheseLayerTabs = useId();
     const idOfTheTabOf = (layer: ApplicationLayer): string => `${idOfTheseLayerTabs}-tab-of-${layer}`;
     const [selectedLayer, selectLayer] = useState<ApplicationLayer>(LAYER_SELECTED_AT_START);
+    // The element of each tab, by its layer, to move the focus to the tab that a key selects. React's
+    // types allow a ref to receive null, which React 19 no longer passes when the ref returns a cleanup.
+    const tabElementOfEachLayer = useRef(new Map<ApplicationLayer, HTMLButtonElement | null>());
+
+    const selectTheLayerTabTheKeyLeadsTo = (keyboardEvent: KeyboardEvent): void => {
+        const layerTheKeyLeadsTo = theLayerTabAKeyLeadsTo(selectedLayer, keyboardEvent.key);
+        if (layerTheKeyLeadsTo === undefined) {
+            return;
+        }
+        selectLayer(layerTheKeyLeadsTo);
+        tabElementOfEachLayer.current.get(layerTheKeyLeadsTo)?.focus();
+    };
 
     return (
         <div className="layer-tabs">
@@ -40,6 +46,13 @@ export function LayerTabs(): ReactElement {
                         id={idOfTheTabOf(layer)}
                         aria-selected={layer === selectedLayer}
                         onClick={() => selectLayer(layer)}
+                        onKeyDown={selectTheLayerTabTheKeyLeadsTo}
+                        ref={(tabElement) => {
+                            tabElementOfEachLayer.current.set(layer, tabElement);
+                            return () => {
+                                tabElementOfEachLayer.current.delete(layer);
+                            };
+                        }}
                     >
                         {layer}
                     </button>

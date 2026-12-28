@@ -33,6 +33,8 @@
         --width-of-a-dividing-line: 1px;
         /* The bar under the selected layer tab */
         --thickness-of-the-selected-tab-mark: 0.125rem;
+        /* The ring around what has the keyboard focus */
+        --width-of-the-focus-ring: 0.125rem;
 
         /* The spaces */
         --space-small: 0.5rem;

@@ -18,8 +18,8 @@ export function DataTreeView(props: { readonly dataTreeOperations: DataTreeOpera
 
 /** What the view says about the Data tree (ST-9, G-35). */
 const THE_WORDS_OF_THE_DATA_TREE: TheWordsOfATree = {
-    nameOfTheTreeInTheLog: 'The Data tree',
-    whileItIsBeingRead: 'Loading the data items…',
-    onceItIsReadAndEmpty: 'No data items yet.',
-    whenItCouldNotBeRead: 'The data items could not be read.',
+    nameOfTheTreeInTheLog: { nameInTheLog: 'The Data tree' },
+    whileItIsBeingRead: { textShownToTheUser: 'Loading the data items…' },
+    onceItIsReadAndEmpty: { textShownToTheUser: 'No data items yet.' },
+    whenItCouldNotBeRead: { textShownToTheUser: 'The data items could not be read.' },
 };

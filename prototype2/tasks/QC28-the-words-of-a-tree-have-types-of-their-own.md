@@ -3,7 +3,7 @@ code: QC28
 title: 'The words of a tree have types that say what they are: the name in the log, and the text shown to the user'
 kind: change
 test-level: none
-status: todo
+status: done
 requirements: []
 ---
 
@@ -31,5 +31,9 @@ Each type is a record of one field (`{ nameInTheLog }`, `{ textShownToTheUser }`
 
 ## Definition of Done
 
-- [ ] The name in the log and the texts shown to the user have types of their own, and no field of the words of a tree is a `string`.
-- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+- [x] The name in the log and the texts shown to the user have types of their own, and no field of the words of a tree is a `string`.
+- [x] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+
+## Notes
+
+2026-12-28: a pure refactoring, done with QC28 and QC29 together, in `src/gui/trees/tree-view.tsx` and the words of each view. The words of a tree are `TheNameOfATreeInTheLog` (`{ nameInTheLog }`) and `ATextShownToTheUser` (`{ textShownToTheUser }`); the stage `not read` became `not read, with a reason`, which holds the reason as a text shown to the user, and `not read, with no reason`. The hook takes the record of the name, and depends on its text. The tests of each view were unchanged, and cover every stage. Type check, linter and stylelint passed; Vitest suite passed (40 tests), coverage 100%; Playwright suite passed (15 tests).

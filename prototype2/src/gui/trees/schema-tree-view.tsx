@@ -18,8 +18,8 @@ export function SchemaTreeView(props: { readonly schemaTreeOperations: SchemaTre
 
 /** What the view says about the Schema tree (ST-9, G-35). */
 const THE_WORDS_OF_THE_SCHEMA_TREE: TheWordsOfATree = {
-    nameOfTheTreeInTheLog: 'The Schema tree',
-    whileItIsBeingRead: 'Loading the schema items…',
-    onceItIsReadAndEmpty: 'No schema items yet.',
-    whenItCouldNotBeRead: 'The schema items could not be read.',
+    nameOfTheTreeInTheLog: { nameInTheLog: 'The Schema tree' },
+    whileItIsBeingRead: { textShownToTheUser: 'Loading the schema items…' },
+    onceItIsReadAndEmpty: { textShownToTheUser: 'No schema items yet.' },
+    whenItCouldNotBeRead: { textShownToTheUser: 'The schema items could not be read.' },
 };

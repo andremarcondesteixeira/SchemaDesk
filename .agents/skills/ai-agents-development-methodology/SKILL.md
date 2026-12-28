@@ -61,6 +61,29 @@ untested and explain afterwards.
 | **Integration** | That several parts work together: components with the GUI state, the reducers and the core, or the GUI with a storage. | Vitest and React Testing Library, on jsdom, next to the code (`*.integration.test.ts[x]`). |
 | **Unit** | That one part does its job alone: a core function, a reducer case, a selector, one component. | Vitest, next to the code (`*.test.ts[x]`). Components through React Testing Library. |
 
+### Acceptance tests are for what the user perceives, and nothing else
+
+The owner's rule:
+
+> Dont write acceptance tests for technical implementation details, like
+> wheter the app uses css layers. Only write acceptance tests for user
+> perceived behavior.
+
+An acceptance test says what the user sees, does and gets: the panels side by
+side, the navigation panel's width, a folder that opens, the words of an error,
+the font the text is drawn in. Ask of each one: **would the user notice if
+this broke?** If not, it is not an acceptance test, however real the browser
+it runs in.
+
+So no acceptance test checks how the page is built: how the stylesheets are
+organized (cascade layers, tokens, `!important`), which policy headers or meta
+elements the page has, where a file is loaded from, which element or library
+draws a part of the page, or what the page reads from `document.styleSheets`,
+`document.fonts` or the requests it makes. Such a rule of the code is a change
+that is not a feature (see "A change that is not a feature" below): it is
+enforced by the compiler or the linter when one of them can, or else held by
+the review of the Quality Check, never by an acceptance test.
+
 ## Visual regressions: snapshot tests
 
 The owner's rule:
@@ -185,7 +208,8 @@ code says where it sits.
 ### A change that is not a feature
 
 Some tasks change nothing the user can see or do: a linter rule that refuses a
-forbidden import, a build setting, a refactoring. Such a task has no
+forbidden import, a build setting, a refactoring, the way the stylesheets are
+organized. Such a task has no
 acceptance test, because there is nothing for the user to accept. It still
 follows the cycle:
 
@@ -195,8 +219,9 @@ follows the cycle:
 - a pure refactoring adds no test. Every suite is green before it and after it,
   and coverage stays at 100%.
 
-When you are unsure whether a task is a feature, it is one: start it with an
-acceptance test.
+When you are unsure whether a task is a feature, ask whether the user would
+notice if it broke. If they would, it is one: start it with an acceptance
+test.
 
 ## The correct reason for a failure
 

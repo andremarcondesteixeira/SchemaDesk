@@ -1,5 +1,5 @@
 /**
- * T01.01.01: TypeScript's strict options that `strict` does not turn on (T-5).
+ * TypeScript's strict options that `strict` does not turn on (T-5).
  *
  * This file is read by the type check: each `@ts-expect-error` line must be refused by TypeScript. When an
  * option is turned off, the line is accepted, the `@ts-expect-error` above it is unused, and the type check

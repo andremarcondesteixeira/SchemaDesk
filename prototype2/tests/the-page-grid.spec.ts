@@ -1,5 +1,5 @@
 /**
- * T01.02: the page is one grid of three columns (G-1, T-4).
+ * The page is one grid of three columns (G-1, T-4).
  * It starts with the navigation panel 24rem wide (G-2), and with a resize handle that promises no drag
  * before it can be dragged.
  */

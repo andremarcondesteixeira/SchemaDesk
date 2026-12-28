@@ -1,5 +1,5 @@
 /**
- * T01: the application opens with its two panels side by side.
+ * The application opens with its two panels side by side.
  */
 import { expect, test } from '@playwright/test';
 import { boxOf } from './box-of';

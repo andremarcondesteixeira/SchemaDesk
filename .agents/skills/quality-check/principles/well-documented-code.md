@@ -48,6 +48,12 @@ file as a newcomer would.
   belongs in the history of the repository, not in the file.
 - Documentation that contradicts the code or other documentation.
 - Commented-out code standing where an explanation should be.
+- A task code of the task board (`T03.02`, `QC04.01`) in a comment of any code
+  file: source, test, stylesheet, configuration or page. The owner's rule is
+  that task codes are never mentioned in code comments: the comment must say
+  its reason in its own words, and the commit message is where a change is
+  traced to its task. A requirement code of the specification (`G-1`, `T-4`)
+  is not a task code, and is not reported.
 - An explanation placed where its reader will not find it.
 - Text that is vague or that assumes knowledge the reader has no means of
   getting.

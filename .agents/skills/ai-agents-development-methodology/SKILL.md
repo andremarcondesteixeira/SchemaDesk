@@ -238,6 +238,18 @@ README before you create or change a task.
 - **Every task has a task code** that says where it is nested (`T03`, `T03.02`,
   `T03.02.01`). Refer to a task by its code, in the task files, in your reports
   and in commit messages.
+- **A task code is never written in a code comment.** The owner's rule:
+
+  > Task codes should NEVER be mentioned in code comments.
+
+  That holds for every file that is code: source, tests, stylesheets,
+  configuration, the page itself. The task board is a record of how the code
+  was built; the code says what it is and why, and must read without the board
+  open. So a comment says the reason in its own words ("the handle gets its
+  resize cursor once it can be dragged"), not "comes with T10.02". To trace a
+  line back to its task, the commit message names the task. A requirement code
+  of the specification (`G-1`, `T-4`) is not a task code, and a comment may
+  give one, since the specification describes the software and not the work.
 - **The tasks are created from the specification** (`prototype2/SPECIFICATION.md`).
   Each top-level task names the requirements it carries out (`G-22`, `D-12`).
   Nested tasks are created as the cycle goes in.

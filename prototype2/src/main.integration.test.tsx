@@ -1,5 +1,5 @@
 /**
- * T01.07: the script that index.html loads draws the application into the page's element.
+ * The script that index.html loads draws the application into the page's element.
  */
 import { screen } from '@testing-library/react';
 import { act } from 'react';

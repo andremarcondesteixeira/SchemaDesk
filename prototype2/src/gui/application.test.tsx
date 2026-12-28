@@ -1,6 +1,5 @@
 /**
- * T01.06: the application renders its two panels.
- * T01.02.01: between them, the resize handle, in that order.
+ * The application renders its two panels, with the resize handle between them.
  */
 import { render, screen } from '@testing-library/react';
 import { expect, test } from 'vitest';

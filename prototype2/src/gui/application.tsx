@@ -8,7 +8,7 @@ export function Application(): ReactElement {
     return (
         <div className="application">
             <nav className="navigation-panel" />
-            {/* The handle does nothing yet: dragging it and its keys come with T10 */}
+            {/* The handle does nothing yet: it cannot be dragged, and has no keys (G-70, G-71) */}
             <div className="resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize the navigation panel" />
             <main className="main-panel" />
         </div>

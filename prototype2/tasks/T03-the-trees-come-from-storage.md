@@ -27,7 +27,7 @@ Needs T02 for the layer panels. The storage interface and its in-memory implemen
 
 ## Tradeoffs
 
-Whether storage keeps whole trees or one change at a time was deferred (OQ-4): it is decided in T03.02, with the knowledge of what the first features need.
+Whether storage keeps whole trees or one change at a time was deferred (OQ-4), and the owner decided it in T03.02: one operation per change. T03 needs only the reading of each tree.
 
 ## Definition of Done
 

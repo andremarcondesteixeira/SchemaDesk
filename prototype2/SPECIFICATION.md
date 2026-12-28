@@ -146,7 +146,7 @@ and allows the user to interact with the app."*
 | ID | Requirement |
 | --- | --- |
 | ST-1 | Storage keeps **the Schema tree with everything it can hold, and the Data tree with everything it can hold**: every folder, and every saved entry with its kind, name and folder. |
-| ST-2 | Its operations are separate for each layer, with that layer's own types. There is no method that takes a layer as an argument. Whether the operations store whole trees or one change at a time is decided when storage is built (deferred, OQ-4). |
+| ST-2 | Its operations are separate for each layer, with that layer's own types. There is no method that takes a layer as an argument. **Storage has one operation for each kind of change** (store a new folder, store a move, store a saved entry), each added when a feature first needs it, and each tree is read whole, once, at start (ST-9). (Decided when storage was built, OQ-4.) |
 | ST-3 | The in-memory implementation keeps the trees in memory only. The application starts with both trees empty, with no example content, and reloading the page starts from empty trees again (decided in review, OQ-3). |
 | ST-4 | **A folder is stored as soon as it is created, even empty.** |
 | ST-5 | **Every change the user makes is stored as soon as possible.** Creating a folder, moving a tree item and saving a draft are each stored right away. |
@@ -326,7 +326,7 @@ or what the owner decided in review.
 | OQ-1 | Prototype 1's unfinished refactoring was committed as `8eff448` ("Interrupted claude work"), and does not compile at that commit. Is prototype 1 frozen as it is, or should it go back to its last working commit? **Moot:** prototype 1 was deleted (commit 3c57dd4). |
 | OQ-2 | Does D-12 (no two items with the same name in a folder) cover folders and entries together, as in prototype 1? The decision log of 2026-12-09 says "no 2 entries". | **Decided:** no two folders with the same name in the same parent folder, and no two entries either. See D-12. |
 | OQ-3 | Should the in-memory storage start with example trees, so that there is something to look at, or empty? | **Decided:** empty. See ST-3. |
-| OQ-4 | The storage interface: whole trees (read the Schema tree, write the Schema tree), or one operation per change (store a folder, store a move, store a saved entry)? | **Deferred** to when storage is built (task T03.02). See ST-2. |
+| OQ-4 | The storage interface: whole trees (read the Schema tree, write the Schema tree), or one operation per change (store a folder, store a move, store a saved entry)? | **Decided:** one operation per change. See ST-2. |
 | OQ-5 | Ctrl+S with nothing to save: announce "Nothing to save.", or stay silent? | **Dropped** with the care for assistive technology: it does nothing (G-62). |
 | OQ-6 | Should closing a draft's tab ask for confirmation first? | **Decided:** yes, it asks first. See G-63. |
 | OQ-7 | The focus ring on a highlighted row is 2.8:1 in prototype 1, where 3:1 is required. Which colors? | **Dropped** with the care for assistive technology. |

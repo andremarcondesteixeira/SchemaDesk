@@ -12,6 +12,30 @@ an item's identifier where a folder's was.
 The owner wrote "EVER". There is no exemption for cost or for convenience:
 "it is only used here" and "it is just a string" are not reasons.
 
+## Where it applies: the application's own code, and nowhere else
+
+The owner's rule:
+
+> No primitive obsession applies to the application's own code: don't try to
+> fix HTML and CSS and JS, don't try to fix third-party tools.
+
+So the principle judges the TypeScript the project writes for its own
+behavior: the application's modules and their types, and the helpers its tests
+share. It does not judge:
+
+- **HTML, CSS and JavaScript themselves**: the markup and its attributes, the
+  stylesheets and their values, and the platform's own APIs (the DOM, the
+  JavaScript built-ins), which take and give primitives by their nature;
+- **third-party tools**: the configuration of the build, the tests, the
+  linter, TypeScript and npm (`vite.config.ts`, `playwright.config.ts`,
+  `tsconfig.json`, `package.json`, the linter's configuration), and the APIs
+  of the libraries, which take the primitives their authors chose.
+
+Report none of these, and propose no wrapper type for them. Where the
+application's own code holds a meaningful value up to the point where it hands
+it to the platform or a tool, judge the application's side only (see the last
+item of "Do not report").
+
 ## Report as a violation
 
 - An identifier, a name, a key, a path, a URL, a colour, an email address or any

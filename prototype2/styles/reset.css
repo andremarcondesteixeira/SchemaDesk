@@ -1,0 +1,9 @@
+/*
+ * The `reset` layer: the browser's defaults that get in the way (S-CSS-2).
+ */
+@layer reset {
+    /* The browser's margin around the page would leave a gap between the window and the page grid */
+    body {
+        margin: 0;
+    }
+}

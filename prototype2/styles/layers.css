@@ -1,0 +1,6 @@
+/*
+ * The order of the cascade layers, declared once, and loaded before every other stylesheet
+ * (S-CSS-1). A rule in a later layer wins over a rule in an earlier one, whatever their
+ * selectors, so no rule needs `!important` to win (S-CSS-3).
+ */
+@layer reset, tokens, base, layout, components, states;

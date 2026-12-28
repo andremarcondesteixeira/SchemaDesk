@@ -4,8 +4,12 @@ The stylesheets, in vanilla CSS. Each is linked from `index.html` with a
 `<link>` element, and never imported from a script: Vite would put an imported
 stylesheet in the page as a `<style>` element, which the page's content
 security policy refuses (T-9). Every rule is in a cascade layer (S-CSS-1,
-S-CSS-2).
+S-CSS-2), and the stylesheets are linked in the order of their layers. Outside
+`tokens.css`, a color, a space or a size is always a token (S-CSS-4).
 
 | File | What it holds |
 | --- | --- |
+| `layers.css` | The order of the six layers, declared once; linked first (S-CSS-1). |
+| `reset.css` | The `reset` layer: the browser's defaults that get in the way, such as the margin around the page. |
+| `tokens.css` | The `tokens` layer: the custom properties every other layer takes its colors, spaces and sizes from (S-CSS-4). |
 | `layout.css` | The `layout` layer: the page grid (G-1, T-4), with the navigation panel's starting width (G-2). |

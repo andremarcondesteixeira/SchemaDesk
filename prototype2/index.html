@@ -6,6 +6,10 @@
     <title>SchemaDesk</title>
     <!-- TypeScript and JSX, served and compiled by Vite: open this page with `npm start`, not from disk -->
     <!-- Stylesheets are linked here, never imported from scripts: Vite would put an imported one inline, as a <style> element -->
+    <!-- The first stylesheet declares the order of the cascade layers; the others follow in that order -->
+    <link rel="stylesheet" href="/styles/layers.css">
+    <link rel="stylesheet" href="/styles/reset.css">
+    <link rel="stylesheet" href="/styles/tokens.css">
     <link rel="stylesheet" href="/styles/layout.css">
     <script type="module" src="/src/main.tsx"></script>
 </head>

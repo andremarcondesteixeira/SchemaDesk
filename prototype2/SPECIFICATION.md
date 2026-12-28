@@ -81,7 +81,7 @@ for the same things.
 | S-CSS-1 | One file declares the order of the layers, and is loaded first: `@layer reset, tokens, base, layout, components, states;` |
 | S-CSS-2 | `reset`: the browser defaults that get in the way. `tokens`: the custom properties (colors, spaces, sizes, radii, font). `base`: elements with no class (body, buttons, inputs). `layout`: the page grid and the panels. `components`: one file per component, its classes named after it. `states`: selected, preview, drop target, refused drop, cut, focus ring. |
 | S-CSS-3 | No `!important`. A rule that must win goes in a later layer. |
-| S-CSS-4 | Every color, space and size comes from a token. The tokens of prototype 1 (`prototype/styles/tokens.css`) are the starting point. |
+| S-CSS-4 | Every color, space and size comes from a token. The tokens of prototype 1 are the starting point: prototype 1 is gone from the working tree, and its tokens are in git history (`git show d57c388:prototype/styles/tokens.css`). A token is added when a style first needs it. |
 
 ## 4. The core: application layers, trees and their rules
 
@@ -321,7 +321,7 @@ or what the owner decided in review.
 
 | # | Question | Assumed for now |
 | --- | --- | --- |
-| OQ-1 | Prototype 1's unfinished refactoring was committed as `8eff448` ("Interrupted claude work"), and does not compile at that commit. Is prototype 1 frozen as it is, or should it go back to its last working commit? | Frozen as it is, as a reference. |
+| OQ-1 | Prototype 1's unfinished refactoring was committed as `8eff448` ("Interrupted claude work"), and does not compile at that commit. Is prototype 1 frozen as it is, or should it go back to its last working commit? **Moot:** prototype 1 was deleted (commit 3c57dd4), and stays in git history only, as a reference. |
 | OQ-2 | Does D-12 (no two items with the same name in a folder) cover folders and entries together, as in prototype 1? The decision log of 2026-12-09 says "no 2 entries". | **Decided:** no two folders with the same name in the same parent folder, and no two entries either. See D-12. |
 | OQ-3 | Should the in-memory storage start with example trees, so that there is something to look at, or empty? | **Decided:** empty. See ST-3. |
 | OQ-4 | The storage interface: whole trees (read the Schema tree, write the Schema tree), or one operation per change (store a folder, store a move, store a saved entry)? | **Deferred** to when storage is built (task T03.02). See ST-2. |

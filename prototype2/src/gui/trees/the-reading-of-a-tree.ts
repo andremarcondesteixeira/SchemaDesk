@@ -18,8 +18,8 @@ export type TheReadingOfATree =
  * A tree holds no tree item yet, so what the reading gives is not kept.
  *
  * @param readTheTree The operation of storage that reads the tree. Another operation reads the
- *     tree again, and the reading of the earlier one is then no longer wanted: what it gives is
- *     not shown.
+ *     tree again: the tree is being read until the new operation answers, and the reading of the
+ *     earlier one is no longer wanted, so what it gives is not shown.
  * @param nameOfTheTreeInTheLog The tree, as the log names it when the reading fails, such as
  *     "The Schema tree".
  * @returns Where the reading is. When storage fails, the whole failure is logged on the console,
@@ -28,14 +28,16 @@ export type TheReadingOfATree =
  *     and from anything else no reason is taken.
  */
 export function useTheReadingOfATree(readTheTree: () => Promise<unknown>, nameOfTheTreeInTheLog: string): TheReadingOfATree {
-    const [readingOfTheTree, setReadingOfTheTree] = useState<TheReadingOfATree>({ stage: 'being read' });
+    // How the latest reading ended, with the operation it was made with: the reading of any other
+    // operation, a new one, has not ended yet, so it is being read
+    const [endOfTheReading, setEndOfTheReading] = useState<{ readonly ofTheOperation: () => Promise<unknown>; readonly whereItEnded: TheReadingOfATree } | undefined>(undefined);
     useEffect(() => {
         // Once the operation changes, or the view is gone, this reading is no longer wanted: what
         // it gives late must not replace what the reading that came after it gave
         let theReadingIsStillWanted = true;
         const showIfTheReadingIsStillWanted = (whereTheReadingEnded: TheReadingOfATree): void => {
             if (theReadingIsStillWanted) {
-                setReadingOfTheTree(whereTheReadingEnded);
+                setEndOfTheReading({ ofTheOperation: readTheTree, whereItEnded: whereTheReadingEnded });
             }
         };
         readTheTree().then(
@@ -51,5 +53,5 @@ export function useTheReadingOfATree(readTheTree: () => Promise<unknown>, nameOf
             theReadingIsStillWanted = false;
         };
     }, [readTheTree, nameOfTheTreeInTheLog]);
-    return readingOfTheTree;
+    return endOfTheReading?.ofTheOperation === readTheTree ? endOfTheReading.whereItEnded : { stage: 'being read' };
 }

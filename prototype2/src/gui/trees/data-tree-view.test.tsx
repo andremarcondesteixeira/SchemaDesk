@@ -58,3 +58,12 @@ test('when storage cannot read the Data tree, the whole failure is logged for th
     expect(logOfErrors).toHaveBeenCalledWith('The Data tree could not be read from storage:', failureThatIsNoError);
     logOfErrors.mockRestore();
 });
+
+test('given another storage, after the earlier one answered, the Data tree is said to be loading until the new one answers', async () => {
+    const { rerender } = render(<DataTreeView dataTreeStorage={{ readTheDataTree: async () => THE_EMPTY_DATA_TREE }} />);
+    expect(await screen.findByText('No data items yet.')).toBeDefined();
+
+    rerender(<DataTreeView dataTreeStorage={{ readTheDataTree: () => new Promise(() => {}) }} />);
+
+    expect(screen.getByText('Loading the data items…')).toBeDefined();
+});

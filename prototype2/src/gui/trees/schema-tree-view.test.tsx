@@ -58,3 +58,12 @@ test('when storage cannot read the Schema tree, the whole failure is logged for 
     expect(logOfErrors).toHaveBeenCalledWith('The Schema tree could not be read from storage:', failureThatIsNoError);
     logOfErrors.mockRestore();
 });
+
+test('given another storage, after the earlier one answered, the Schema tree is said to be loading until the new one answers', async () => {
+    const { rerender } = render(<SchemaTreeView schemaTreeStorage={{ readTheSchemaTree: async () => THE_EMPTY_SCHEMA_TREE }} />);
+    expect(await screen.findByText('No schema items yet.')).toBeDefined();
+
+    rerender(<SchemaTreeView schemaTreeStorage={{ readTheSchemaTree: () => new Promise(() => {}) }} />);
+
+    expect(screen.getByText('Loading the schema items…')).toBeDefined();
+});

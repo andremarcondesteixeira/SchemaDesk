@@ -32,9 +32,4 @@ Selecting with the keys opens nothing (G-34), as in Visual Studio Code: opening 
 ## Definition of Done
 
 - [ ] The user can select any tree item and expand and collapse folders, with the mouse and with the keys.
-- [ ] Its acceptance test was seen failing for the correct reason, then passing.
-- [ ] Every task nested in it is `done` or `dropped`.
-- [ ] It has unit tests, and integration tests unless a task file says why one was left out.
-- [ ] Every suite passes, coverage is 100 %, and the type check and the linter pass.
-- [ ] This file records the red and the green, and its status is `done`.
-- [ ] Committed, with the task code in the commit message.
+- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).

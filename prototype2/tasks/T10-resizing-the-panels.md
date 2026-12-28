@@ -32,9 +32,4 @@ How the real widths are measured was dropped from the specification: the limits 
 ## Definition of Done
 
 - [ ] The user can resize the panels with the pointer and the keys, within the limits.
-- [ ] Its acceptance test was seen failing for the correct reason, then passing.
-- [ ] Every task nested in it is `done` or `dropped`.
-- [ ] It has unit tests, and integration tests unless a task file says why one was left out.
-- [ ] Every suite passes, coverage is 100 %, and the type check and the linter pass.
-- [ ] This file records the red and the green, and its status is `done`.
-- [ ] Committed, with the task code in the commit message.
+- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).

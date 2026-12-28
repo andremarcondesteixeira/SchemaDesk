@@ -239,13 +239,10 @@ If there are no findings, say so plainly, and still give the table.
 Then ask the user which findings to correct. Do not correct anything on your own
 initiative: the Quality Check reports, and the user decides.
 
-**The one exception is work that follows the development methodology**
-(skill `ai-agents-development-methodology`). There, the question is not asked:
-each finding becomes a task on the task board, as that skill says, and is
-corrected as a task. A conflict between principles, and a finding whose fix
-would change a requirement, still go to the user.
+**The one exception is work that follows the development methodology**: the
+skill `ai-agents-development-methodology` says, under "After each commit", how
+the findings become tasks there instead.
 
-Outside that exception: When the user has
-chosen, make the corrections as ordinary work under the project's rules. The
-commit that holds them gets a Quality Check of its own, like every other
-commit.
+In any other work, once the user has chosen which findings to correct, make
+the corrections as ordinary work under the project's rules. The commit that
+holds them gets a Quality Check of its own, like every other commit.

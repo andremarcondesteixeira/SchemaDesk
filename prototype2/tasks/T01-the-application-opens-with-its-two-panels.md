@@ -32,9 +32,4 @@ The tools are set up before the first test can run, which is the only work of th
 ## Definition of Done
 
 - [ ] The page opens in the browser with the navigation panel on the left and the main panel on the right.
-- [ ] Its acceptance test was seen failing for the correct reason, then passing.
-- [ ] Every task nested in it is `done` or `dropped`.
-- [ ] It has unit tests, and integration tests unless a task file says why one was left out.
-- [ ] Every suite passes, coverage is 100 %, and the type check and the linter pass.
-- [ ] This file records the red and the green, and its status is `done`.
-- [ ] Committed, with the task code in the commit message.
+- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).

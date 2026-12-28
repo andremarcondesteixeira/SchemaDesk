@@ -86,11 +86,8 @@ The choices the task makes, what each one costs, and what was given up for it.
 
 ## Definition of Done
 
-- [ ] Its test was seen failing for the correct reason, then passing.
 - [ ] Down selects the next visible tree item, and skips what is inside a collapsed folder.
-- [ ] Every suite passes, coverage is 100 %, the type check and the linter pass.
-- [ ] This file records the red and the green, and its status is `done`.
-- [ ] Committed, with the task code in the commit message.
+- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
 
 ## Test
 
@@ -117,7 +114,7 @@ Anything that the next person to work on this task needs to know.
 | `code` | `T03.02` | The task code. The same as at the start of the file name. |
 | `title` | text | What the task makes true, as a sentence about the software. |
 | `kind` | `feature`, `change` | A `feature` changes what the user can see or do. A `change` does not: a linter rule, a build setting, a refactoring. |
-| `test-level` | `acceptance`, `integration`, `unit`, `check`, `none` | The level of this task's own test. A top-level `feature` is always `acceptance`. A nested task's level is the same as its parent's or lower. `check` is for a `change` that a tool verifies: the compiler, the linter, or the coverage threshold refusing what it must refuse. `none` is only for a pure refactoring. |
+| `test-level` | `acceptance`, `integration`, `unit`, `check`, `none` | The level of this task's own test. A top-level `feature` is always `acceptance`. A nested task's level is the same as its parent's or lower. `check` is for a `change` that a tool verifies: the compiler, the linter, or the coverage threshold refusing what it must refuse. `none` is for a task with no test of its own: a pure refactoring, a change to text that runs nothing (documentation, the task files), or a `QC<nn>` run task. The tasks nested in a `QC<nn>` task have the level of their own fix, whatever the run task's level is. |
 | `status` | `todo`, `doing`, `done`, `blocked`, `dropped` | The task's column on the board (see below). |
 | `requirements` | list of IDs | The requirements of the specification that the task carries out. It is required for a top-level `T` task, and may be left empty for a nested task and for a `QC` task, whose Justification names the principles instead. |
 | `blocked-by` | text | Only when `status` is `blocked`: what it waits for, such as an open question of the specification (`OQ-5`) or another task (`T02`). |
@@ -131,7 +128,7 @@ Anything that the next person to work on this task needs to know.
 | **Justification** | When the task is created. Why it is worth doing: the requirements it carries out, and why. |
 | **Context** | When the task is created. Where it sits: its parent, what it needs first, the code it touches, what is already decided. |
 | **Tradeoffs** | When the task is created. The choices it makes and what they cost. When a choice is made later, while the task is worked on, it is added here. |
-| **Definition of Done** | When the task is created. A checklist: the observable outcomes of this task, then the items every task has (test seen red then green; every suite green with 100 % coverage; the task file up to date; committed). Each item is ticked (`[x]`) once it holds. The task is `done` only when every item is ticked. |
+| **Definition of Done** | When the task is created. A checklist: the observable outcomes of this task, then one line saying that the common items hold (see below). Each item is ticked (`[x]`) once it holds. The task is `done` only when every item is ticked. |
 | **Test** | When the test is written: the file, and the test's name exactly as it is in the code. A task with several tests of the same level lists each one, and has a **Red** and a **Green** line for each. |
 | **Integration test** | Only in a `feature` task whose integration test was left out. Say why, in one sentence. |
 | **Red** | When the test has been run and seen failing for the correct reason: the date, and the failure quoted in a line or two. When code was broken on purpose to see the test fail, say how. |
@@ -140,6 +137,29 @@ Anything that the next person to work on this task needs to know.
 
 **The six sections from Description to Definition of Done are required** in every task file,
 nested tasks included. A task that lacks one is not ready to start.
+
+### The common items of the Definition of Done
+
+Every task has these items, and they are written here only. A task's
+Definition of Done lists its own items, and ends with the line:
+
+```markdown
+- [ ] The common items of the Definition of Done hold ([README](README.md#the-common-items-of-the-definition-of-done)).
+```
+
+That line is ticked when all of these hold:
+
+1. **Its own test was seen failing for the correct reason, then passing**, at
+   its `test-level`. For a `check` task: the tool was seen accepting what it
+   must refuse, then refusing it. A `none` task has no test, and skips this
+   item and the red and green of item 5.
+2. **Every task nested in it is `done` or `dropped`.**
+3. **A top-level `feature` has unit tests**, and integration tests unless one
+   of its task files says, under **Integration test**, why one was left out.
+4. **Every suite passes, coverage is 100 %, and the type check and the linter
+   pass.**
+5. **This file records the red and the green, and its status is `done`.**
+6. **Committed, with the task code in the commit message.**
 
 ## The columns of the board
 
@@ -158,5 +178,5 @@ was interrupted resumes from here.
 To see a column, search the front matter, for example:
 
 ```
-grep -l "^status: doing" prototype2/tasks/T*.md
+grep -l "^status: doing" prototype2/tasks/*.md
 ```

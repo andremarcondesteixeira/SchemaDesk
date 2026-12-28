@@ -229,7 +229,9 @@ README before you create or change a task.
   the missing sections first. That holds for a nested task created in the
   middle of a cycle too.
 - **A task is done when its Definition of Done holds**, every item of it,
-  checked one by one.
+  checked one by one. The items that every task has are written once, in the
+  README's "The common items of the Definition of Done"; a task's own
+  Definition of Done refers to them in one line.
 - **A task is a feature or a specific change.** Each test written in the cycle
   belongs to exactly one task: an acceptance test to a feature's task, an
   integration test or a unit test to a task nested inside it.
@@ -306,15 +308,17 @@ The owner's rule:
    nested in one new task for the run:
    - The run's task is `QC<nn>`, numbered one after the other (`QC01`, `QC02`).
      Its title names the commit that was reviewed. Its kind is `change`, and its
-     test level is `none`.
+     test level is `none`, since it holds no code of its own. The tasks nested
+     in it are not bound by that level.
    - Each finding is a task nested in it (`QC01.01`, `QC01.02`). Its title says
      what will be true once the finding is corrected.
    - A finding task has the six sections like any other task. The
      Justification names the principle or principles and quotes the evidence.
      The Context gives the location. The Tradeoffs give the proposed fix and
      what it costs.
-   - Its kind is `change` when no behavior changes (most findings), and its
-     test level is `none` for a pure refactoring. It is `feature` when the
+   - Its kind is `change` when no behavior changes (most findings). Its test
+     level is the level of the test that shows the fix, and `none` for a pure
+     refactoring or a correction of text that runs nothing. It is `feature` when the
      finding is a bug the user can meet. Then it starts with a test that
      reproduces the bug, as any fix does.
 3. **The finding tasks are done next**, before the work goes on with the next

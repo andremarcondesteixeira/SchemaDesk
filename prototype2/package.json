@@ -11,9 +11,10 @@
     "test:unit": "vitest run --coverage",
     "test:watch": "vitest",
     "test:acceptance": "playwright test",
-    "check": "tsc --noEmit && oxlint",
+    "check": "tsc --noEmit && oxlint && stylelint \"styles/**/*.css\"",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint"
+    "lint": "oxlint",
+    "lint:styles": "stylelint \"styles/**/*.css\""
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^6.0.0",
@@ -30,6 +31,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.3.0",
     "oxlint": "^1.99.0",
+    "stylelint": "^18.3.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

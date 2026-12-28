@@ -5,7 +5,9 @@ The stylesheets, in vanilla CSS. Each is linked from `index.html` with a
 stylesheet in the page as a `<style>` element, which the page's content
 security policy refuses (T-9). Every rule is in a cascade layer (S-CSS-1,
 S-CSS-2), and the stylesheets are linked in the order of their layers. Outside
-`tokens.css`, a color, a space or a size is always a token (S-CSS-4).
+`tokens.css`, a color, a space or a size is always a token (S-CSS-4). Stylelint
+(`npm run lint:styles`) refuses an `!important`, and a length or a color written
+outside `tokens.css`.
 
 | File | What it holds |
 | --- | --- |

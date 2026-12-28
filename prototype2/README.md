@@ -16,10 +16,11 @@ its runner, enter the folder from the root of the repository
 | Command | What it does |
 | --- | --- |
 | `npm start` | Starts the dev server at http://127.0.0.1:4174 and opens the page. The page must be served: opened from disk, it does not run. |
-| `npm test` | Everything, in order: the type check, the linter, the unit and integration tests with coverage, then the acceptance tests. This is what must pass before a commit. |
-| `npm run check` | The type check and the linter. |
+| `npm test` | Everything, in order: the type check, the linters, the unit and integration tests with coverage, then the acceptance tests. This is what must pass before a commit. |
+| `npm run check` | The type check and the two linters: oxlint for the TypeScript, stylelint for the stylesheets. |
 | `npm run typecheck` | The type check alone (`tsc --noEmit`). |
-| `npm run lint` | The linter alone (oxlint). |
+| `npm run lint` | The linter of the TypeScript alone (oxlint). |
+| `npm run lint:styles` | The linter of the stylesheets alone (stylelint). |
 | `npm run test:unit` | The unit and integration tests (Vitest), with coverage. It fails below 100 % on any file of `src/`. |
 | `npm run test:watch` | The same tests, run again on each change. |
 | `npm run test:acceptance` | The acceptance tests (Playwright), in Chromium. It starts the dev server, or uses the one `npm start` runs. |
@@ -44,10 +45,11 @@ The first time, Playwright needs its browser: `npx playwright install chromium`.
 | [`tasks/`](tasks/README.md) | The task board. |
 | `SPECIFICATION.md` | What the prototype must do. |
 | `index.html` | The page. It holds the Content-Security-Policy, links the stylesheets and loads `src/main.tsx`. |
-| `package.json` | The npm scripts above, and the packages. React and React DOM are the only packages the page runs. |
+| `package.json` | The npm scripts above, and the packages. React, React DOM and the font's package (`@fontsource/atkinson-hyperlegible`) are the only packages the page uses. |
 | `tsconfig.json` | The TypeScript options: strict, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. |
 | `vite.config.ts` | The dev server, the build, and Vitest with its 100 % coverage threshold. It also exports the URL of the dev server, for Playwright. |
 | `vitest.setup.ts` | What runs around every Vitest test: removing what a test rendered. |
 | `playwright.config.ts` | Playwright: the browser, the window size, the dev server it starts, and snapshot comparisons that allow no pixel to differ. |
-| `oxlint.config.ts` | The linter's rules, among them the import rules between the architectural layers (A-1 to A-5): one override for `src/core/`, one for `src/storage/` and one for `src/gui/`, built from the patterns they share. |
+| `oxlint.config.ts` | The rules of the TypeScript linter, among them the import rules between the architectural layers (A-1 to A-5): one override for `src/core/`, one for `src/storage/` and one for `src/gui/`, built from the patterns they share. |
+| `stylelint.config.ts` | The linter of the stylesheets: no `!important` (S-CSS-3), and no length or color written outside `styles/tokens.css` (S-CSS-4). |
 | `.gitignore` | What npm, the build and the test runs write, which is not committed. |

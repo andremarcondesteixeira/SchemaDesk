@@ -46,4 +46,5 @@ The tools are set up before the first test can run, which is the only work of th
 
 2026-12-28: passed, once T01.06 and T01.02 were green. Vitest suite (100 % coverage) and Playwright suite passed.
 2026-12-28: with every nested task done (the last, T01.05, the Content-Security-Policy), the Vitest suite at 100 % coverage, the type check, the linter and the 15 acceptance tests passed.
+2026-12-28: done again once T01.09 was done: the technical acceptance tests were replaced by stylelint and the review of the Quality Check; every suite passed, with 6 acceptance tests.
 

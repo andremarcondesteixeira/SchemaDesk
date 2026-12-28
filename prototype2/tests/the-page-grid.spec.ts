@@ -1,5 +1,7 @@
 /**
  * T01.02: the page is one grid of three columns (G-1, T-4).
+ * It starts with the navigation panel 24rem wide (G-2), and with a resize handle that promises no drag
+ * before it can be dragged.
  */
 import { expect, test } from '@playwright/test';
 import { boxOf } from './box-of';
@@ -22,4 +24,19 @@ test('the navigation panel, the resize handle and the main panel are side by sid
         expect(column.y).toBe(0);
         expect(column.height).toBe(window?.height);
     }
+});
+
+test('the navigation panel starts 24rem wide', async ({ page }) => {
+    await page.goto('/');
+
+    const navigationPanel = await boxOf(page.getByRole('navigation'));
+    const rootFontSizeInPixels = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).fontSize));
+    expect(navigationPanel.width).toBe(24 * rootFontSizeInPixels);
+});
+
+test('the resize handle shows no resize cursor before it can be dragged', async ({ page }) => {
+    await page.goto('/');
+
+    // The resize cursor comes once dragging the handle resizes the panels (G-70)
+    await expect(page.getByRole('separator', { name: 'Resize the navigation panel' })).not.toHaveCSS('cursor', 'col-resize');
 });

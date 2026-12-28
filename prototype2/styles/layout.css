@@ -12,12 +12,10 @@
 
     .application {
         display: grid;
-        /* The navigation panel's starting width and its limits come with T10.01 */
-        grid-template-columns: 20rem 0.375rem 1fr;
+        /* The navigation panel starts 24rem wide (G-2) */
+        grid-template-columns: 24rem 0.375rem 1fr;
         height: 100%;
     }
 
-    .resize-handle {
-        cursor: col-resize;
-    }
+    /* The resize handle gets its resize cursor once it can be dragged (G-70), not before */
 }

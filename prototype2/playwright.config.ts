@@ -3,9 +3,7 @@
  * Playwright starts the Vite dev server, or reuses one already running (npm start).
  */
 import { defineConfig, devices } from '@playwright/test';
-import { DEV_SERVER_PORT } from './vite.config';
-
-const BASE_URL = `http://127.0.0.1:${DEV_SERVER_PORT}`;
+import { DEV_SERVER_URL } from './vite.config';
 
 export default defineConfig({
     testDir: './tests',
@@ -15,11 +13,11 @@ export default defineConfig({
     reporter: 'list',
     webServer: {
         command: 'npx vite',
-        url: BASE_URL,
+        url: DEV_SERVER_URL,
         reuseExistingServer: true,
     },
     use: {
-        baseURL: BASE_URL,
+        baseURL: DEV_SERVER_URL,
         trace: 'retain-on-failure',
     },
     projects: [

@@ -1,0 +1,53 @@
+# SchemaDesk, prototype 2
+
+A prototype of SchemaDesk in React and TypeScript, with vanilla CSS (cascade
+layers, Grid and Flexbox). What it must do is in
+[`SPECIFICATION.md`](SPECIFICATION.md). How it is built, test first, is in the
+skill
+[`ai-agents-development-methodology`](../.agents/skills/ai-agents-development-methodology/SKILL.md),
+and the work, one task at a time, is on the board in [`tasks/`](tasks/README.md).
+
+## Running it
+
+Run these in this folder, after `npm install`. If Vitest says it cannot find
+its runner, enter the folder from the root of the repository
+(`cd <repository> && cd prototype2`) and try again.
+
+| Command | What it does |
+| --- | --- |
+| `npm start` | Starts the dev server at http://127.0.0.1:4174 and opens the page. The page must be served: opened from disk, it does not run. |
+| `npm test` | Everything, in order: the type check, the linter, the unit and integration tests with coverage, then the acceptance tests. This is what must pass before a commit. |
+| `npm run check` | The type check and the linter. |
+| `npm run typecheck` | The type check alone (`tsc --noEmit`). |
+| `npm run lint` | The linter alone (oxlint). |
+| `npm run test:unit` | The unit and integration tests (Vitest), with coverage. It fails below 100 % on any file of `src/`. |
+| `npm run test:watch` | The same tests, run again on each change. |
+| `npm run test:acceptance` | The acceptance tests (Playwright), in Chromium. It starts the dev server, or uses the one `npm start` runs. |
+| `npm run build` | The check, then a build of the page into `dist/`. |
+
+The first time, Playwright needs its browser: `npx playwright install chromium`.
+
+## The codes in comments and file names
+
+| Code | What it is | Where it is defined |
+| --- | --- | --- |
+| `G-1`, `T-4`, `A-3`, `D-12`, `S-CSS-2`, `Q-7`, `OQ-4` | A requirement or an open question of the specification. The letters are its section: G for the GUI, T for technology, A for architecture, D for the core and its rules, S for styles, Q for quality, OQ for open questions. | [`SPECIFICATION.md`](SPECIFICATION.md) |
+| `T01`, `T03.02`, `QC04.01` | A task: a feature or a change, and the cycle of tests that builds it. | [`tasks/`](tasks/README.md), one file per task |
+
+## What is where
+
+| Path | What it holds |
+| --- | --- |
+| [`src/`](src/README.md) | The application, with its unit and integration tests next to the code they test. |
+| [`styles/`](styles/README.md) | The stylesheets, in cascade layers. |
+| [`tests/`](tests/README.md) | The acceptance tests, which drive the page in a real browser. |
+| [`tasks/`](tasks/README.md) | The task board. |
+| `SPECIFICATION.md` | What the prototype must do. |
+| `index.html` | The page. It links the stylesheets and loads `src/main.tsx`. |
+| `package.json` | The npm scripts above, and the packages. React and React DOM are the only packages the page runs. |
+| `tsconfig.json` | The TypeScript options: strict, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. |
+| `vite.config.ts` | The dev server, the build, and Vitest with its 100 % coverage threshold. It also exports the dev server's address. |
+| `vitest.setup.ts` | What runs around every Vitest test: removing what a test rendered. |
+| `playwright.config.ts` | Playwright: the browser, the window size, and the dev server it starts. |
+| `.oxlintrc.json` | The linter's rules. |
+| `.gitignore` | What npm, the build and the test runs write, which is not committed. |

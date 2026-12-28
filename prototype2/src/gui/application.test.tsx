@@ -13,10 +13,15 @@ test('the application renders a navigation panel and a main panel', () => {
     expect(screen.getByRole('main')).toBeDefined();
 });
 
+/** Whether `earlier` comes before `later` in the document, wherever each of them is nested. */
+function comesBefore(earlier: Element, later: Element): boolean {
+    return (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+}
+
 test('the resize handle is between the navigation panel and the main panel', () => {
-    const { container } = render(<Application />);
+    render(<Application />);
 
     const resizeHandle = screen.getByRole('separator', { name: 'Resize the navigation panel' });
-    const columnsOfThePage = [...(container.firstElementChild?.children ?? [])];
-    expect(columnsOfThePage).toEqual([screen.getByRole('navigation'), resizeHandle, screen.getByRole('main')]);
+    expect(comesBefore(screen.getByRole('navigation'), resizeHandle)).toBe(true);
+    expect(comesBefore(resizeHandle, screen.getByRole('main'))).toBe(true);
 });

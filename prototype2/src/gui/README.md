@@ -1,0 +1,10 @@
+# src/gui
+
+The React components: what the user sees and does. A component draws what it
+is given and passes on what the user does. It never decides a business rule
+itself (A-11), and never creates a storage: it receives one (A-3).
+
+| File | What it holds |
+| --- | --- |
+| `application.tsx` | The whole page: the navigation panel, the resize handle and the main panel, the three columns of the page grid (G-1). |
+| `application.test.tsx` | Its unit tests: the two panels are there, and the resize handle is between them. |
